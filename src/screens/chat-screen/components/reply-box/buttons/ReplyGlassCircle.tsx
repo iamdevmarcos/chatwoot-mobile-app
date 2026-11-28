@@ -11,6 +11,7 @@ export const ReplyGlassCircle = ({ children }: PropsWithChildren) => {
     <View style={tailwind.style('h-9 w-9 items-center justify-center')}>
       {useLiquidGlass ? (
         <GlassView
+          pointerEvents="none"
           colorScheme={tailwind.isDark ? 'dark' : 'light'}
           glassEffectStyle="regular"
           isInteractive

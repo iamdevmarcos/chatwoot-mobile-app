@@ -42,30 +42,30 @@ export const ReplySendOrMicButton = ({
 
   return (
     <View style={tailwind.style('h-9 w-9')}>
-      {showMic ? (
-        <Animated.View style={micStyle} pointerEvents={showSend ? 'none' : 'auto'}>
+      {showMic && !showSend ? (
+        <Animated.View style={micStyle}>
           <VoiceRecordButton glass onPress={onMic} />
         </Animated.View>
       ) : null}
-      <Animated.View
-        pointerEvents={showSend ? 'auto' : 'none'}
-        style={[tailwind.style('absolute inset-0'), sendStyle]}>
-        <Pressable
-          onPress={onSend}
-          accessibilityRole="button"
-          style={({ pressed }) =>
-            tailwind.style(
-              'h-9 w-9 rounded-full items-center justify-center',
-              isPrivateMessage ? 'bg-amber-700' : 'bg-[#70F250]',
-              pressed && 'opacity-80',
-            )
-          }>
-          <Icon
-            icon={<SendIcon strokeWidth={2.4} stroke={isPrivateMessage ? 'white' : '#0C0C0C'} />}
-            size={20}
-          />
-        </Pressable>
-      </Animated.View>
+      {showSend ? (
+        <Animated.View style={[tailwind.style('absolute inset-0'), sendStyle]}>
+          <Pressable
+            onPress={onSend}
+            accessibilityRole="button"
+            style={({ pressed }) =>
+              tailwind.style(
+                'h-9 w-9 rounded-full items-center justify-center',
+                isPrivateMessage ? 'bg-amber-700' : 'bg-[#70F250]',
+                pressed && 'opacity-80',
+              )
+            }>
+            <Icon
+              icon={<SendIcon strokeWidth={2.4} stroke={isPrivateMessage ? 'white' : '#0C0C0C'} />}
+              size={20}
+            />
+          </Pressable>
+        </Animated.View>
+      ) : null}
     </View>
   );
 };

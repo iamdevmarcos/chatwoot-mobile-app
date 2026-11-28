@@ -126,6 +126,14 @@ export interface SendMessagePayload {
   toEmails?: string;
 }
 
+export interface PendingAttachment {
+  id: string;
+  fileType?: string;
+  dataUrl?: string;
+  contentType?: string;
+  extension?: string | null;
+}
+
 export interface PendingMessage extends SendMessagePayload {
   content: string | null;
   id: string;
@@ -133,7 +141,7 @@ export interface PendingMessage extends SendMessagePayload {
   status: typeof MESSAGE_STATUS.PROGRESS;
   createdAt: number;
   messageType: typeof MESSAGE_TYPES.OUTGOING;
-  attachments: { id: string }[] | null;
+  attachments: PendingAttachment[] | null;
   senderId: number;
   senderType: string;
 }

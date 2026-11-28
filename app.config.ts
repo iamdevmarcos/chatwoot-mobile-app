@@ -1,4 +1,5 @@
 import { ConfigContext, ExpoConfig } from 'expo/config';
+const noPush = process.env.NO_PUSH === 'true';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   return {
@@ -11,14 +12,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     scheme: 'chatwootapp',
     ios: {
       supportsTablet: true,
-      bundleIdentifier: 'com.chatwoot.app',
+      bundleIdentifier: 'com.marcos.criachat',
       infoPlist: {
+        UIViewControllerBasedStatusBarAppearance: true,
         NSCameraUsageDescription:
           'This app requires access to the camera to upload images and videos.',
         NSPhotoLibraryUsageDescription:
           'This app requires access to the photo library to upload images.',
         NSMicrophoneUsageDescription:
-          'This app requires access to the microphone for voice calls and voice notes.',
+          'O CriaChat usa o microfone para chamadas e para gravar mensagens de áudio.',
         NSAppleMusicUsageDescription:
           'This app does not use Apple Music, but a system API may require this permission.',
         UIBackgroundModes: ['fetch', 'remote-notification', 'audio', 'voip'],
@@ -26,12 +28,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       // Please use the relative path to the google-services.json file
       googleServicesFile: process.env.EXPO_PUBLIC_IOS_GOOGLE_SERVICES_FILE || undefined,
-      entitlements: { 'aps-environment': 'production' },
-      associatedDomains: ['applinks:app.chatwoot.com'],
+      entitlements: noPush ? {} : { 'aps-environment': 'production' },
+      associatedDomains: noPush ? undefined : ['applinks:app.chatwoot.com'],
     },
     android: {
       adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#70F250' },
-      package: 'com.chatwoot.app',
+      package: 'com.marcos.criachat',
       permissions: [
         'android.permission.CAMERA',
         'android.permission.RECORD_AUDIO',
@@ -125,6 +127,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
       './with-ffmpeg-pod.js',
+      './with-legacy-audio-storage.js',
       './with-android-notification-channel.js',
       './with-notifee-maven-repo.js',
       './with-ios-modular-headers.js',

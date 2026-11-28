@@ -5,6 +5,7 @@ import { Pressable } from 'react-native';
 import { Icon } from '@/components-next/common';
 import { VoiceNote } from '@/svg-icons';
 import { useScaleAnimation } from '@/utils';
+import i18n from '@/i18n';
 import { VoiceRecordButtonProps } from '../types';
 import { ReplyGlassCircle } from './ReplyGlassCircle';
 import { voiceNoteIconEnterAnimation, voiceNoteIconExitAnimation } from '@/utils/customAnimations';
@@ -14,7 +15,11 @@ export const VoiceRecordButton = ({ glass = false, ...props }: VoiceRecordButton
   const { animatedStyle, handlers } = useScaleAnimation();
 
   return (
-    <Pressable {...props} {...handlers}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.START')}
+      {...props}
+      {...handlers}>
       <Animated.View
         entering={glass ? undefined : voiceNoteIconEnterAnimation}
         exiting={glass ? undefined : voiceNoteIconExitAnimation}

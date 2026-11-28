@@ -34,6 +34,46 @@ describe('createPendingMessage', () => {
     expect(pendingMessage.senderType).toBe(SENDER_TYPES.USER);
     expect(pendingMessage.messageType).toBe(MESSAGE_TYPES.OUTGOING);
   });
+
+  it('shows the recorded voice note locally while the upload is still in progress', () => {
+    const pendingMessage = createPendingMessage({
+      conversationId: 1,
+      message: '',
+      private: false,
+      sender: { id: 7, thumbnail: '' },
+      file: {
+        uri: 'file:///cache/audio-0.m4a',
+        type: 'audio/m4a',
+        fileName: 'audio-0.m4a',
+      },
+    } as SendMessagePayload);
+
+    expect(pendingMessage.attachments).toEqual([
+      {
+        id: pendingMessage.id,
+        fileType: 'audio',
+        dataUrl: 'file:///cache/audio-0.m4a',
+        contentType: 'audio/m4a',
+        extension: 'm4a',
+      },
+    ]);
+  });
+
+  it('does not treat a photo as a voice note preview', () => {
+    const pendingMessage = createPendingMessage({
+      conversationId: 1,
+      message: '',
+      private: false,
+      sender: { id: 7, thumbnail: '' },
+      file: {
+        uri: 'file:///cache/photo.jpg',
+        type: 'image/jpeg',
+        fileName: 'photo.jpg',
+      },
+    } as SendMessagePayload);
+
+    expect(pendingMessage.attachments).toEqual([{ id: pendingMessage.id }]);
+  });
 });
 
 describe('hasMessageFailedWithExternalError', () => {

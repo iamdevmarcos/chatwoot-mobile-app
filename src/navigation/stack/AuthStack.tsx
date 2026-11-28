@@ -6,6 +6,7 @@ import Login from '@/screens/auth/LoginScreen';
 import ForgotPassword from '@/screens/auth/ForgotPassword';
 import MFAScreen from '@/screens/auth/MFAScreen';
 import LoginPreviewScreen from '@/screens/auth/LoginPreviewScreen';
+import ChatPreviewScreen from '@/screens/auth/ChatPreviewScreen';
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -13,6 +14,12 @@ export type AuthStackParamList = {
   ConfigureURL: undefined;
   MFAScreen: undefined;
   LoginPreview: undefined;
+  ChatPreview: {
+    title: string;
+    initials: string;
+    avatarColor: string;
+    hasStatusRing: boolean;
+  };
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -23,6 +30,8 @@ export const AuthStack = () => {
       <Stack.Screen
         options={{
           headerShown: false,
+          statusBarStyle: 'dark',
+          contentStyle: { backgroundColor: '#FFFFFF' },
         }}
         name="Login"
         component={Login}
@@ -61,17 +70,26 @@ export const AuthStack = () => {
         component={MFAScreen}
       />
       {__DEV__ ? (
-        <Stack.Screen
-          options={{
-            headerShown: true,
-            headerBackTitle: 'Voltar',
-            headerBackVisible: true,
-            headerShadowVisible: false,
-            title: 'Prévia',
-          }}
-          name="LoginPreview"
-          component={LoginPreviewScreen}
-        />
+        <>
+          <Stack.Screen
+            options={{
+              headerShown: false,
+              statusBarStyle: 'dark',
+              contentStyle: { backgroundColor: '#FFFFFF' },
+            }}
+            name="LoginPreview"
+            component={LoginPreviewScreen}
+          />
+          <Stack.Screen
+            options={{
+              headerShown: false,
+              statusBarStyle: 'dark',
+              contentStyle: { backgroundColor: '#F3EEE4' },
+            }}
+            name="ChatPreview"
+            component={ChatPreviewScreen}
+          />
+        </>
       ) : null}
     </Stack.Navigator>
   );

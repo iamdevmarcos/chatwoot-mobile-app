@@ -1,6 +1,10 @@
-import { MESSAGE_TYPES, MESSAGE_STATUS, SENDER_TYPES } from '@/constants';
+import { ATTACHMENT_TYPES, MESSAGE_TYPES, MESSAGE_STATUS, SENDER_TYPES } from '@/constants';
 import { SendMessagePayload } from '@/store/conversation/conversationTypes';
-import type { PendingMessage, MessageBuilderPayload } from '@/store/conversation/conversationTypes';
+import type {
+  AttachmentFile,
+  PendingMessage,
+  MessageBuilderPayload,
+} from '@/store/conversation/conversationTypes';
 import type { Message } from '@/types';
 import { hasOneDayPassed } from './dateTimeUtils';
 
@@ -13,12 +17,33 @@ export const getUuid = () =>
     return v.toString(16);
   });
 
+const AUDIO_CONTENT_PREFIX = 'audio/';
+
+function fileExtension(fileName: string): string | null {
+  const dot = fileName.lastIndexOf('.');
+  if (dot <= 0 || dot === fileName.length - 1) return null;
+  return fileName.slice(dot + 1).toLowerCase();
+}
+
+function pendingAttachments(file: AttachmentFile | undefined, id: string) {
+  if (!file) return null;
+  if (!file.type.startsWith(AUDIO_CONTENT_PREFIX)) return [{ id }];
+  return [
+    {
+      id,
+      fileType: ATTACHMENT_TYPES.AUDIO,
+      dataUrl: file.uri,
+      contentType: file.type,
+      extension: fileExtension(file.fileName),
+    },
+  ];
+}
+
 export const createPendingMessage = (data: SendMessagePayload): PendingMessage => {
   const timestamp = Math.floor(new Date().getTime() / 1000);
   const tempMessageId = getUuid();
 
   const { message, file, sender } = data;
-  const tempAttachments = [{ id: tempMessageId }];
   const pendingMessage = {
     ...data,
     content: message || null,
@@ -27,7 +52,7 @@ export const createPendingMessage = (data: SendMessagePayload): PendingMessage =
     status: MESSAGE_STATUS.PROGRESS,
     createdAt: timestamp,
     messageType: MESSAGE_TYPES.OUTGOING,
-    attachments: file ? tempAttachments : null,
+    attachments: pendingAttachments(file, tempMessageId),
     // The sender in the payload has no type, so the message cannot be attributed to the current
     // user once it leaves the progress state. Stamp it here so a failed message stays on the right.
     senderId: sender?.id,

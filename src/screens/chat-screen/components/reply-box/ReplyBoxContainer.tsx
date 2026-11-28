@@ -550,8 +550,9 @@ const BottomSheetContent = () => {
   };
 
   const onPressVoiceRecordIcon = () => {
-    setIsVoiceRecorderOpen(true);
+    Keyboard.dismiss();
     setAddMenuOptionSheetState(false);
+    setIsVoiceRecorderOpen(true);
   };
 
   const shouldShowCannedResponses = messageContent?.charAt(0) === '/';
@@ -736,7 +737,11 @@ const BottomSheetContent = () => {
         )}
 
         {isVoiceRecorderOpen ? (
-          <AudioRecorder onRecordingComplete={onRecordingComplete} audioFormat={audioFormat()} />
+          <AudioRecorder
+            onRecordingComplete={onRecordingComplete}
+            onDismiss={() => setIsVoiceRecorderOpen(false)}
+            audioFormat={audioFormat()}
+          />
         ) : null}
         {!isVoiceRecorderOpen ? (
           <Animated.View
