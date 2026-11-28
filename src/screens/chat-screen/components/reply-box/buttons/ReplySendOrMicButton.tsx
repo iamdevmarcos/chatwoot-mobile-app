@@ -56,11 +56,14 @@ export const ReplySendOrMicButton = ({
           style={({ pressed }) =>
             tailwind.style(
               'h-9 w-9 rounded-full items-center justify-center',
-              isPrivateMessage ? 'bg-amber-700' : 'bg-blue-800',
+              isPrivateMessage ? 'bg-amber-700' : 'bg-[#70F250]',
               pressed && 'opacity-80',
             )
           }>
-          <Icon icon={<SendIcon strokeWidth={2.4} />} size={20} />
+          <Icon
+            icon={<SendIcon strokeWidth={2.4} stroke={isPrivateMessage ? 'white' : '#0C0C0C'} />}
+            size={20}
+          />
         </Pressable>
       </Animated.View>
     </View>

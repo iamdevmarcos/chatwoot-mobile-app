@@ -1,300 +1,456 @@
-import React, { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { Animated, Image, Pressable, ScrollView, StatusBar, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import {
+  AccessibilityInfo,
+  Animated,
+  Image,
+  Pressable,
+  StatusBar,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import AnimatedReanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { EMAIL_REGEX } from '@/constants';
-import { EyeIcon, EyeSlash, LockIcon } from '@/svg-icons';
+import { EyeIcon, EyeSlash, LockKeyholeIcon, MailIcon } from '@/svg-icons';
 import { tailwind } from '@/theme';
 import i18n from '@/i18n';
-import { resetAuth } from '@/store/auth/authSlice';
+import { clearAuthError, resetAuth } from '@/store/auth/authSlice';
 import { authActions } from '@/store/auth/authActions';
 import { useAppDispatch, useAppSelector } from '@/hooks';
+import { selectIsLoggingIn, selectAuthError } from '@/store/auth/authSelectors';
+import { settingsActions } from '@/store/settings/settingsActions';
+import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
+import { useHaptic } from '@/utils';
+import { openURL } from '@/utils/urlUtils';
 
-import { BottomSheetHeader, LanguageList, Button, Icon, AuthButton } from '@/components-next';
-import { Sheet } from '@/components-next/common/sheet/Sheet';
-import {
-  selectInstallationUrl,
-  selectBaseUrl,
-  selectLocale,
-} from '@/store/settings/settingsSelectors';
-import { selectIsLoggingIn } from '@/store/auth/authSelectors';
-import { setLocale } from '@/store/settings/settingsSlice';
-import { useRefsContext } from '@/context/RefsContext';
-import { SsoUtils } from '@/utils/ssoUtils';
+import { AUTH_INPUT_ICON_COLOR, AuthInput, PasswordToggle } from './components/AuthInput';
+import { LoginPrimaryButton } from './components/LoginPrimaryButton';
+import { LoginTopGradient } from './components/LoginTopGradient';
 import { showMfaSetupRequiredAlert } from './utils/mfaSetupRequiredAlert';
+import { saveCredentialsForBiometric } from './utils/biometricLoginStorage';
 
 type FormData = {
   email: string;
   password: string;
 };
 
+const defaultInstallationUrl =
+  process.env.EXPO_PUBLIC_CHATWOOT_BASE_URL?.trim() || 'https://app.chatwoot.com';
+
+const DEV_MOCK_EMAIL = 'teste@gmail.com';
+const DEV_MOCK_PASSWORD = '1234';
+
+const TERMS_URL =
+  process.env.EXPO_PUBLIC_TERMS_URL?.trim() || 'https://cria.chat/termos-de-uso';
+const PRIVACY_URL =
+  process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() || 'https://cria.chat/politica-de-privacidade';
+
+function isDevMockLogin(email: string, password: string): boolean {
+  return (
+    __DEV__ &&
+    email.trim().toLowerCase() === DEV_MOCK_EMAIL &&
+    password === DEV_MOCK_PASSWORD
+  );
+}
+
 const LoginScreen = () => {
   const navigation = useNavigation();
+  const dispatch = useAppDispatch();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+
   const [showPassword, setShowPassword] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [loginSubmitError, setLoginSubmitError] = useState(false);
+
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const shakeX = useSharedValue(0);
+  const blockEnter = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+
+  const successHaptic = useHaptic('success');
+  const isLoggingIn = useAppSelector(selectIsLoggingIn);
+  const authError = useAppSelector(selectAuthError);
+  const installationUrl = useAppSelector(selectInstallationUrl);
+
   const {
     control,
     handleSubmit,
     formState: { errors },
   } = useForm<FormData>({
-    defaultValues: {
-      email: '',
-      password: '',
-    },
+    defaultValues: { email: '', password: '' },
   });
 
-  const { languagesModalSheetRef } = useRefsContext();
+  const emailValue = useWatch({ control, name: 'email' });
+  const passwordValue = useWatch({ control, name: 'password' });
 
-  const dispatch = useAppDispatch();
-  const isLoggingIn = useAppSelector(selectIsLoggingIn);
+  const isFormValid =
+    isDevMockLogin(emailValue ?? '', passwordValue ?? '') ||
+    (EMAIL_REGEX.test(emailValue?.trim() ?? '') && (passwordValue?.length ?? 0) >= 6);
 
-  const installationUrl = useAppSelector(selectInstallationUrl);
-  const baseUrl = useAppSelector(selectBaseUrl);
-  const activeLocale = useAppSelector(selectLocale);
+  const showCredentialsError = loginSubmitError || Boolean(authError);
 
-  useEffect(() => {
-    languagesModalSheetRef.current?.dismiss();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLocale]);
+  const shakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeX.value }],
+  }));
 
-  useEffect(() => {
-    dispatch(resetAuth());
-    if (!installationUrl) {
-      navigation.navigate('ConfigureURL' as never);
+  const runEntryAnimation = useCallback(() => {
+    if (reduceMotion) {
+      blockEnter.setValue(1);
+      return;
     }
-  }, [installationUrl, navigation, dispatch]);
+    Animated.timing(blockEnter, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+  }, [blockEnter, reduceMotion]);
 
-  const onSubmit = async (data: FormData) => {
-    const { email, password } = data;
-    // Clear any existing auth state before login
+  const runShake = useCallback(() => {
+    if (reduceMotion) {
+      return;
+    }
+    shakeX.value = withSequence(
+      withTiming(-8, { duration: 50 }),
+      withTiming(8, { duration: 50 }),
+      withTiming(-6, { duration: 50 }),
+      withTiming(6, { duration: 50 }),
+      withTiming(0, { duration: 50 }),
+    );
+  }, [reduceMotion, shakeX]);
+
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    runEntryAnimation();
+  }, [runEntryAnimation]);
+
+  useEffect(() => {
     dispatch(resetAuth());
+    void dispatch(settingsActions.setInstallationUrl(defaultInstallationUrl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch]);
 
-    try {
-      const result = await dispatch(authActions.login({ email, password })).unwrap();
+  useEffect(() => {
+    if (authError) {
+      setLoginSubmitError(true);
+      runShake();
+    }
+  }, [authError, runShake]);
 
-      if ('mfa_setup_required' in result) {
-        showMfaSetupRequiredAlert(installationUrl);
+  const completeLoginSuccess = useCallback(
+    async (email: string, password: string) => {
+      setLoginSubmitError(false);
+      dispatch(clearAuthError());
+      successHaptic?.();
+      await saveCredentialsForBiometric(email, password);
+    },
+    [dispatch, successHaptic],
+  );
+
+  const performLogin = useCallback(
+    async (data: FormData) => {
+      const { email, password } = data;
+
+      if (isDevMockLogin(email, password)) {
+        setLoginSubmitError(false);
+        dispatch(clearAuthError());
+        successHaptic?.();
+        navigation.navigate('LoginPreview' as never);
         return;
       }
 
-      // Check if MFA is required in the response
-      if ('mfa_required' in result && result.mfa_required) {
-        // Navigate directly to MFA screen with the token
-        navigation.navigate('MFAScreen' as never);
+      dispatch(resetAuth());
+
+      try {
+        const result = await dispatch(authActions.login({ email, password })).unwrap();
+
+        if ('mfa_setup_required' in result) {
+          showMfaSetupRequiredAlert(installationUrl);
+          return;
+        }
+
+        if ('mfa_required' in result && result.mfa_required) {
+          navigation.navigate('MFAScreen' as never);
+          return;
+        }
+
+        await completeLoginSuccess(email, password);
+      } catch {
+        setLoginSubmitError(true);
+        runShake();
       }
-      // If MFA not required, the auth state will be updated and
-      // the app will automatically navigate to the dashboard
-    } catch {
-      // Login error is handled by Redux and displayed in the UI
-    }
+    },
+    [completeLoginSuccess, dispatch, installationUrl, navigation, runShake, successHaptic],
+  );
+
+  const onSubmit = (data: FormData) => {
+    void performLogin(data);
   };
 
-  // TODO: Change this condition based on EE check
-  // Show SSO login button only if installation URL contains app.chatwoot.com
-  const showSsoLogin = installationUrl.includes('app.chatwoot.com');
-
-  const openResetPassword = () => {
-    navigation.navigate('ResetPassword' as never);
-  };
-
-  const openConfigInstallationURL = () => {
-    navigation.navigate('ConfigureURL' as never);
-  };
-
-  const onChangeLanguage = (locale: string) => {
-    dispatch(setLocale(locale));
-  };
-
-  const handleSsoLogin = async () => {
-    if (!installationUrl) {
+  const handleEnterPress = () => {
+    const email = emailValue ?? '';
+    const password = passwordValue ?? '';
+    if (isDevMockLogin(email, password)) {
+      void performLogin({ email, password });
       return;
     }
-
-    try {
-      const result = await SsoUtils.loginWithSSO(installationUrl);
-
-      if (result.type === 'success' && result.url) {
-        const ssoParams = SsoUtils.parseCallbackUrl(result.url);
-        await SsoUtils.handleSsoCallback(ssoParams, dispatch);
-      }
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (error) {
-      // SSO login error handled silently
-    }
+    handleSubmit(onSubmit)();
   };
 
+  const blockAnimatedStyle = {
+    opacity: blockEnter,
+    transform: [
+      {
+        translateY: blockEnter.interpolate({
+          inputRange: [0, 1],
+          outputRange: [reduceMotion ? 0 : 8, 0],
+        }),
+      },
+    ],
+  };
+
+  const gradientHeight = windowHeight * 0.52;
+  const scrollMinHeight = windowHeight - insets.top - insets.bottom;
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={tailwind.style('flex-1 bg-white')}>
-      <StatusBar
-        translucent
-        backgroundColor={tailwind.color('bg-white')}
-        barStyle={'dark-content'}
-      />
-      <View style={tailwind.style('flex-1 bg-white')}>
-        <KeyboardAwareScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          bottomOffset={24}
-          contentContainerStyle={tailwind.style('px-6 pt-24 pb-8')}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+      }}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      <LoginTopGradient height={gradientHeight} />
+
+      <KeyboardAwareScrollView
+        keyboardShouldPersistTaps="always"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        bottomOffset={24}
+        style={tailwind.style('flex-1')}
+        contentContainerStyle={{
+          minHeight: scrollMinHeight,
+          justifyContent: 'center',
+          paddingHorizontal: 24,
+          paddingBottom: 72,
+        }}>
+        <Animated.View
+          style={[
+            {
+              width: '100%',
+              maxWidth: 400,
+              alignSelf: 'center',
+              alignItems: 'center',
+            },
+            blockAnimatedStyle,
+          ]}>
           <Image
-            // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
-            source={require('@/assets/images/logo.png')}
-            style={tailwind.style('w-10 h-10')}
+            source={require('@/assets/images/PNG/Logo/cria.chat - Logo horizontal Preto.png')}
+            style={{ height: 44, width: 200, maxWidth: '100%' }}
             resizeMode="contain"
+            accessibilityLabel="cria.chat"
           />
-          <View style={tailwind.style('pt-6 gap-4')}>
-            <Animated.Text style={tailwind.style('text-2xl text-gray-950 font-inter-semibold-20')}>
-              {i18n.t('LOGIN.TITLE')}
-            </Animated.Text>
-            <Animated.Text
-              style={tailwind.style(
-                'font-inter-normal-20 leading-[18px] tracking-[0.32px] text-gray-900',
-              )}>
-              {i18n.t('LOGIN.DESCRIPTION', { baseUrl })}
-            </Animated.Text>
-          </View>
 
-          {showSsoLogin && (
-            <View>
-              <AuthButton
-                text={i18n.t('LOGIN.LOGIN_VIA_SSO')}
-                icon={<LockIcon />}
-                handlePress={handleSsoLogin}
-                disabled={isLoggingIn}
-                variant="outline"
-                style={tailwind.style('mt-8')}
-              />
+          <Text
+            style={{
+              marginTop: 24,
+              fontSize: 28,
+              lineHeight: 34,
+              fontFamily: 'Inter-600-20',
+              color: '#0C0C0C',
+              letterSpacing: -0.56,
+              textAlign: 'center',
+            }}>
+            {i18n.t('LOGIN.TITLE')}
+          </Text>
 
-              <View style={tailwind.style('flex-row items-center my-6')}>
-                <View style={tailwind.style('flex-1 h-px bg-gray-300')} />
-                <Animated.Text style={tailwind.style('px-4 text-sm text-gray-600')}>
-                  OR
-                </Animated.Text>
-                <View style={tailwind.style('flex-1 h-px bg-gray-300')} />
-              </View>
-            </View>
-          )}
+          <Text
+            style={{
+              marginTop: 8,
+              fontSize: 16,
+              lineHeight: 22,
+              color: '#5C5C5C',
+              textAlign: 'center',
+              maxWidth: 320,
+            }}>
+            {i18n.t('LOGIN.SUBTITLE')}
+          </Text>
 
-          <Controller
-            control={control}
-            rules={{
-              required: i18n.t('LOGIN.EMAIL_REQUIRED'),
-              pattern: {
-                value: EMAIL_REGEX,
-                message: i18n.t('LOGIN.EMAIL_ERROR'),
-              },
-            }}
-            render={({ field: { onChange, onBlur, value } }) => (
-              <View style={tailwind.style('pt-2 gap-2')}>
-                <Animated.Text style={tailwind.style('font-inter-420-20 text-gray-950')}>
-                  {i18n.t('LOGIN.EMAIL')}
-                </Animated.Text>
-                <TextInput
-                  style={[
-                    tailwind.style(
-                      'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
-                      'py-2 px-3 rounded-xl text-gray-950 bg-blackA-A4',
-                      'h-10',
-                    ),
-                  ]}
-                  onBlur={onBlur}
-                  onChangeText={onChange}
+          <View style={{ width: '100%', marginTop: 32 }}>
+            <Controller
+              control={control}
+              name="email"
+              rules={{
+                required: i18n.t('LOGIN.EMAIL_REQUIRED'),
+                pattern: {
+                  value: EMAIL_REGEX,
+                  message: i18n.t('LOGIN.EMAIL_ERROR'),
+                },
+              }}
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AuthInput
+                  ref={emailRef}
                   value={value}
-                  placeholderTextColor={tailwind.color('text-gray-900')}
+                  onBlur={onBlur}
+                  onChangeText={text => {
+                    onChange(text);
+                    if (loginSubmitError) {
+                      setLoginSubmitError(false);
+                    }
+                    if (authError) {
+                      dispatch(clearAuthError());
+                    }
+                  }}
+                  placeholder="Digite seu e-mail"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  returnKeyType="next"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
+                  hasError={Boolean(errors.email)}
+                  errorMessage={errors.email?.message}
+                  leftIcon={
+                    <MailIcon stroke={AUTH_INPUT_ICON_COLOR} strokeWidth={1.5} />
+                  }
                 />
-                {errors.email && (
-                  <Animated.Text style={tailwind.style('font-inter-normal-20 text-ruby-900')}>
-                    {errors.email.message}
-                  </Animated.Text>
-                )}
-              </View>
-            )}
-            name="email"
-          />
+              )}
+            />
 
-          <Controller
-            control={control}
-            rules={{
-              required: i18n.t('LOGIN.PASSWORD_REQUIRED'),
-              minLength: {
-                value: 6,
-                message: i18n.t('LOGIN.PASSWORD_ERROR'),
-              },
-            }}
-            render={({ field: { onChange, onBlur, value } }) => (
-              <View style={tailwind.style('pt-8 gap-2')}>
-                <Animated.Text style={tailwind.style('font-inter-420-20  text-gray-950')}>
-                  {i18n.t('LOGIN.PASSWORD')}
-                </Animated.Text>
-                <View style={tailwind.style('relative')}>
-                  <TextInput
-                    style={[
-                      tailwind.style(
-                        'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
-                        'py-2 pl-3 pr-10 rounded-xl text-gray-950 bg-blackA-A4',
-                        'h-10',
-                      ),
-                    ]}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    value={value}
-                    placeholderTextColor={tailwind.color('text-gray-500')}
-                    secureTextEntry={!showPassword}
-                  />
-                  <Pressable
-                    style={tailwind.style('absolute right-4 top-2.5')}
-                    onPress={() => setShowPassword(!showPassword)}>
-                    <Icon size={20} icon={showPassword ? <EyeIcon /> : <EyeSlash />} />
-                  </Pressable>
-                </View>
-                {errors.password && (
-                  <Animated.Text style={tailwind.style('text-ruby-900')}>
-                    {errors.password.message}
-                  </Animated.Text>
-                )}
-              </View>
-            )}
-            name="password"
-          />
+            <View style={{ height: 12 }} />
 
-          <Pressable style={tailwind.style('pt-1 mb-8')} onPress={openResetPassword}>
-            <Animated.Text style={tailwind.style('text-blue-800 font-inter-medium-24 text-right')}>
-              {i18n.t('LOGIN.FORGOT_PASSWORD')}
-            </Animated.Text>
-          </Pressable>
+            <Controller
+              control={control}
+              name="password"
+              rules={{
+                required: i18n.t('LOGIN.PASSWORD_REQUIRED'),
+                validate: value => {
+                  if (isDevMockLogin(emailValue ?? '', value)) {
+                    return true;
+                  }
+                  return (value?.length ?? 0) >= 6 || i18n.t('LOGIN.PASSWORD_ERROR');
+                },
+              }}
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AuthInput
+                  ref={passwordRef}
+                  value={value}
+                  onBlur={onBlur}
+                  onChangeText={text => {
+                    onChange(text);
+                    if (loginSubmitError) {
+                      setLoginSubmitError(false);
+                    }
+                    if (authError) {
+                      dispatch(clearAuthError());
+                    }
+                  }}
+                  placeholder="Sua senha"
+                  secureTextEntry={!showPassword}
+                  autoComplete="password"
+                  textContentType="password"
+                  returnKeyType="go"
+                  onSubmitEditing={() => {
+                    if (isFormValid) {
+                      handleEnterPress();
+                    }
+                  }}
+                  hasError={Boolean(errors.password) || showCredentialsError}
+                  errorMessage={
+                    errors.password?.message ??
+                    (showCredentialsError ? i18n.t('LOGIN.LOGIN_ERROR') : undefined)
+                  }
+                  leftIcon={
+                    <LockKeyholeIcon stroke={AUTH_INPUT_ICON_COLOR} />
+                  }
+                  rightAccessory={
+                    <PasswordToggle
+                      showPassword={showPassword}
+                      onToggle={() => setShowPassword(current => !current)}
+                      icon={<EyeIcon />}
+                      hiddenIcon={<EyeSlash />}
+                    />
+                  }
+                />
+              )}
+            />
 
-          <Button
-            text={isLoggingIn ? i18n.t('LOGIN.LOGIN_LOADING') : i18n.t('LOGIN.LOGIN')}
-            handlePress={handleSubmit(onSubmit)}
-          />
+            <View style={{ height: 20 }} />
 
+            <AnimatedReanimated.View style={shakeStyle}>
+              <LoginPrimaryButton
+                label={i18n.t('LOGIN.LOGIN')}
+                disabled={!isFormValid}
+                isLoading={isLoggingIn}
+                reduceMotion={reduceMotion}
+                onPress={handleEnterPress}
+              />
+            </AnimatedReanimated.View>
+          </View>
+        </Animated.View>
+      </KeyboardAwareScrollView>
+
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: Math.max(insets.bottom, 8),
+          paddingHorizontal: 24,
+          alignItems: 'center',
+          backgroundColor: '#FFFFFF',
+        }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}>
           <Pressable
-            style={tailwind.style('flex-row justify-center items-center mt-6')}
-            onPress={openConfigInstallationURL}>
-            <Animated.Text style={tailwind.style('text-sm text-gray-900')}>
-              {i18n.t('LOGIN.CHANGE_URL')}
-            </Animated.Text>
+            onPress={() => void openURL({ URL: TERMS_URL })}
+            accessibilityRole="link"
+            accessibilityLabel={i18n.t('LOGIN.FOOTER_TERMS')}
+            hitSlop={8}
+            style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
+              {i18n.t('LOGIN.FOOTER_TERMS')}
+            </Text>
           </Pressable>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: '#767676' }}>·</Text>
           <Pressable
-            style={tailwind.style('flex-row justify-center items-center mt-4')}
-            onPress={() => languagesModalSheetRef.current?.present()}>
-            <Animated.Text style={tailwind.style('text-sm text-gray-900')}>
-              {i18n.t('LOGIN.CHANGE_LANGUAGE')}
-            </Animated.Text>
+            onPress={() => void openURL({ URL: PRIVACY_URL })}
+            accessibilityRole="link"
+            accessibilityLabel={i18n.t('LOGIN.FOOTER_PRIVACY')}
+            hitSlop={8}
+            style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
+              {i18n.t('LOGIN.FOOTER_PRIVACY')}
+            </Text>
           </Pressable>
-        </KeyboardAwareScrollView>
+        </View>
       </View>
-      <Sheet ref={languagesModalSheetRef} detents={[0.7]} scrollable>
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <BottomSheetHeader headerText={i18n.t('SETTINGS.SET_LANGUAGE')} />
-          <LanguageList onChangeLanguage={onChangeLanguage} currentLanguage={activeLocale} />
-        </ScrollView>
-      </Sheet>
-    </SafeAreaView>
+    </View>
   );
 };
 

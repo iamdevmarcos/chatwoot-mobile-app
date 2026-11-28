@@ -127,10 +127,10 @@ const variantBaseMap = {
 
 const darkVariantBaseMap: Record<string, string> = {
   ...variantBaseMap,
-  [MESSAGE_VARIANTS.USER]: 'bg-[#25292C]',
-  [MESSAGE_VARIANTS.AGENT]: 'bg-[#153E68]',
-  [MESSAGE_VARIANTS.BOT]: 'bg-[#153E68]',
-  [MESSAGE_VARIANTS.TEMPLATE]: 'bg-[#153E68]',
+  [MESSAGE_VARIANTS.USER]: 'bg-[#083F3A]',
+  [MESSAGE_VARIANTS.AGENT]: 'bg-[#1F1F1F]',
+  [MESSAGE_VARIANTS.BOT]: 'bg-[#1F1F1F]',
+  [MESSAGE_VARIANTS.TEMPLATE]: 'bg-[#1F1F1F]',
   [MESSAGE_VARIANTS.PRIVATE]: 'bg-[#332B1C]',
 };
 

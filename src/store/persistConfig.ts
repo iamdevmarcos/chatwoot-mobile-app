@@ -4,7 +4,16 @@ import type { Reducer } from '@reduxjs/toolkit';
 import { getStoredState, persistReducer, type PersistedState } from 'redux-persist';
 import authSlice from '@/store/auth/authSlice';
 import settingsSlice from '@/store/settings/settingsSlice';
+import type { SettingsState } from '@/store/settings/settingsTypes';
 import { repairPersistedWebSocketUrl } from '@/store/settings/settingsUtils';
+
+const repairPersistedLocale = (state: SettingsState): SettingsState => {
+  const repaired = repairPersistedWebSocketUrl(state);
+  if (!repaired.uiFlags.isLocaleSet && repaired.localeValue === 'en') {
+    return { ...repaired, localeValue: 'pt_BR' };
+  }
+  return repaired;
+};
 
 export const ROOT_PERSIST_KEY = 'Root';
 export const ROOT_PERSIST_VERSION = 2;
@@ -89,5 +98,5 @@ export const persistedAuthSlice = persistSessionReducer('auth', authSlice);
 export const persistedSettingsSlice = persistSessionReducer(
   'settings',
   settingsSlice,
-  repairPersistedWebSocketUrl,
+  repairPersistedLocale,
 );

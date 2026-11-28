@@ -14,7 +14,7 @@
   },
   "CONFIGURE_URL": {
     "ENTER_URL": "URL de instalação",
-    "DESCRIPTION": "Se você estiver usando uma instalação auto-hospedada do Chatwoot, insira o URL do servidor. Caso contrário, use app.chatwoot.com.",
+    "DESCRIPTION": "Se você estiver usando uma instalação auto-hospedada do cria.chat, insira o URL do servidor. Caso contrário, use app.chatwoot.com.",
     "URL_ERROR": "Insira uma URL válida",
     "URL_REQUIRED": "URL é obrigatório",
     "CONNECT": "Conectar",
@@ -23,8 +23,15 @@
   },
   "LOGIN": {
     "TITLE": "Acesse sua conta",
+    "SUBTITLE": "Entre para acompanhar suas conversas e assumir quando precisar.",
+    "TAGLINE": "O seu vendedor de plantão.",
     "DESCRIPTION": "Você está conectado a {{baseUrl}}.",
-    "EMAIL": "e-mail",
+    "EMAIL": "E-mail",
+    "LOGIN_ERROR": "E-mail ou senha incorretos",
+    "FORGOT_PASSWORD_SHORT": "Esqueci minha senha",
+    "BIOMETRIC_LOGIN": "Entrar com biometria",
+    "FOOTER_TERMS": "Termos de uso",
+    "FOOTER_PRIVACY": "Política de privacidade",
     "PASSWORD": "Senha",
     "EMAIL_REQUIRED": "E-mail é obrigatório",
     "EMAIL_ERROR": "Digite um e-mail válido",
@@ -437,8 +444,8 @@
   },
   "SERVER_UPGRADE": {
     "TITLE": "Atualização do servidor necessária",
-    "WARNING_FOR_AGENT": "Parece que você está usando um servidor Chatwoot não suportado para o seu aplicativo móvel. Por favor, entre em contato com seu administrador para atualizar o servidor Chatwoot.",
-    "WARNING_FOR_ADMIN": "Parece que você está usando um servidor Chatwoot não suportado para o seu aplicativo móvel. Fazer o upgrade para a versão do servidor %{minimumVersion} ou posterior é necessário."
+    "WARNING_FOR_AGENT": "Parece que você está usando um servidor cria.chat não suportado para o seu aplicativo móvel. Por favor, entre em contato com seu administrador para atualizar o servidor cria.chat.",
+    "WARNING_FOR_ADMIN": "Parece que você está usando um servidor cria.chat não suportado para o seu aplicativo móvel. Fazer o upgrade para a versão do servidor %{minimumVersion} ou posterior é necessário."
   },
   "EXIT": {
     "TITLE": "Sair",

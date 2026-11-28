@@ -24,8 +24,8 @@ export const AuthButton = ({
 }: AuthButtonProps) => {
   const tailwind = useTailwind();
   const getButtonStyles = () => {
-    const baseStyles = 'py-[11px] flex-row items-center justify-center rounded-[13px]';
-    const variantStyles = variant === 'filled' ? 'bg-blue-800' : 'bg-gray-50';
+    const baseStyles = 'py-[11px] flex-row items-center justify-center rounded-full';
+    const variantStyles = variant === 'filled' ? 'bg-[#70F250]' : 'bg-gray-50';
     const disabledStyles = disabled ? 'opacity-50' : '';
 
     return tailwind.style(baseStyles, variantStyles, disabledStyles);
@@ -33,7 +33,7 @@ export const AuthButton = ({
 
   const getTextStyles = () => {
     const baseStyles = 'ml-2 text-base font-medium';
-    const colorStyles = variant === 'filled' ? 'text-white' : 'text-gray-950';
+    const colorStyles = variant === 'filled' ? 'text-[#0C0C0C]' : 'text-gray-950';
 
     return tailwind.style(baseStyles, colorStyles);
   };

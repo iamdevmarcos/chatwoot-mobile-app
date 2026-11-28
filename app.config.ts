@@ -2,7 +2,7 @@ import { ConfigContext, ExpoConfig } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   return {
-    name: 'Chatwoot',
+    name: 'CriaChat',
     slug: process.env.EXPO_PUBLIC_APP_SLUG || 'chatwoot-mobile',
     version: '4.11.6',
     orientation: 'portrait',
@@ -25,12 +25,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ITSAppUsesNonExemptEncryption: false,
       },
       // Please use the relative path to the google-services.json file
-      googleServicesFile: process.env.EXPO_PUBLIC_IOS_GOOGLE_SERVICES_FILE,
+      googleServicesFile: process.env.EXPO_PUBLIC_IOS_GOOGLE_SERVICES_FILE || undefined,
       entitlements: { 'aps-environment': 'production' },
       associatedDomains: ['applinks:app.chatwoot.com'],
     },
     android: {
-      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#ffffff' },
+      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#70F250' },
       package: 'com.chatwoot.app',
       permissions: [
         'android.permission.CAMERA',
@@ -42,7 +42,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'android.permission.MANAGE_OWN_CALLS',
       ],
       // Please use the relative path to the google-services.json file
-      googleServicesFile: process.env.EXPO_PUBLIC_ANDROID_GOOGLE_SERVICES_FILE,
+      googleServicesFile: process.env.EXPO_PUBLIC_ANDROID_GOOGLE_SERVICES_FILE || undefined,
       intentFilters: [
         {
           action: 'VIEW',
@@ -76,16 +76,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     owner: 'chatwoot',
     plugins: [
+      'expo-secure-store',
       'expo-font',
       'expo-image',
       'expo-status-bar',
       [
         'expo-splash-screen',
         {
-          image: './assets/splash.png',
+          image: './assets/splash-icon.png',
           resizeMode: 'contain',
-          backgroundColor: '#ffffff',
-          enableFullScreenImage_legacy: true,
+          backgroundColor: '#70F250',
+          imageWidth: 200,
         },
       ],
       [
@@ -112,6 +113,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           // compileSdk/targetSdk 36 = Expo SDK 54 / RN 0.81 default (Android 16).
           // notifee (issue #808) needs compileSdk >= 35, satisfied by 36.
+          ios: {
+            enableSceneSupport: true,
+          },
           android: {
             minSdkVersion: 24,
             compileSdkVersion: 36,
@@ -124,7 +128,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       './with-android-notification-channel.js',
       './with-notifee-maven-repo.js',
       './with-ios-modular-headers.js',
-      './with-ios-scene-lifecycle.js',
     ],
   };
 };

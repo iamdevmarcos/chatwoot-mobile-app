@@ -16,8 +16,8 @@ type ButtonProps = {
 };
 
 const getButtonStyles = (tailwind: ThemeTailwind, isPrimary: boolean, pressed: boolean) => {
-  const baseStyles = 'py-[11px] flex items-center justify-center rounded-[13px]';
-  const variantStyles = isPrimary ? 'bg-blue-800' : tailwind.isDark ? 'bg-gray-200' : 'bg-gray-50';
+  const baseStyles = 'py-[11px] flex items-center justify-center rounded-full';
+  const variantStyles = isPrimary ? 'bg-[#70F250]' : tailwind.isDark ? 'bg-gray-200' : 'bg-gray-50';
   const pressedStyles = isPrimary ? 'opacity-95' : pressed ? 'bg-gray-100' : '';
 
   return tailwind.style(baseStyles, variantStyles, pressedStyles);
@@ -28,7 +28,7 @@ const getTextStyles = (tailwind: ThemeTailwind, isPrimary: boolean, isDestructiv
   const colorStyles = isPrimary
     ? isDestructive
       ? 'text-tomato-800'
-      : 'text-white'
+      : 'text-[#0C0C0C]'
     : isDestructive
       ? 'text-ruby-800'
       : 'text-gray-950';
@@ -76,7 +76,7 @@ export const Button = ({
         </Animated.Text>
         {isLoading ? (
           <ActivityIndicator
-            color={tailwind.color(isPrimary ? 'text-white' : 'text-gray-950')}
+            color={tailwind.color(isPrimary ? 'text-[#0C0C0C]' : 'text-gray-950')}
             style={tailwind.style('absolute inset-0')}
           />
         ) : null}

@@ -1,6 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import {
+  Image,
   StatusBar,
   Text,
   Platform,
@@ -48,7 +49,6 @@ import { useRefsContext } from '@/context';
 import {
   AppearanceIcon,
   ChatIcon,
-  ChatwootIcon,
   NotificationIcon,
   PhoneOutlineIcon,
   SwitchIcon,
@@ -363,7 +363,14 @@ const SettingsScreen = () => {
     {
       hasChevron: true,
       title: i18n.t('SETTINGS.CHAT_WITH_US'),
-      icon: <ChatwootIcon />,
+      icon: (
+        <Image
+          source={require('@/assets/images/PNG/Símbolo/cria.chat - Simbolo Principal - Verde.png')}
+          style={{ width: 24, height: 24 }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
+      ),
       subtitle: '',
       subtitleType: 'light',
       onPressListItem: () => toggleWidget(true),

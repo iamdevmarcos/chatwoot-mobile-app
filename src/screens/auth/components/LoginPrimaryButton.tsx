@@ -1,0 +1,72 @@
+import React, { useCallback } from 'react';
+import { Pressable, Text } from 'react-native';
+import Animated from 'react-native-reanimated';
+
+import { useScaleAnimation } from '@/utils';
+
+import { LoadingSymbol } from './LoadingSymbol';
+
+interface LoginPrimaryButtonProps {
+  label: string;
+  disabled: boolean;
+  isLoading: boolean;
+  reduceMotion: boolean;
+  onPress: () => void;
+}
+
+export function LoginPrimaryButton({
+  label,
+  disabled,
+  isLoading,
+  reduceMotion,
+  onPress,
+}: LoginPrimaryButtonProps) {
+  const { handlers, animatedStyle } = useScaleAnimation({
+    type: 'timing',
+    value: 0.97,
+    config: { duration: 120 },
+  });
+
+  const handlePress = useCallback(() => {
+    if (!disabled && !isLoading) {
+      onPress();
+    }
+  }, [disabled, isLoading, onPress]);
+
+  const backgroundColor = disabled ? '#EDEDED' : '#70F250';
+  const textColor = disabled ? '#9A9A9A' : '#0C0C0C';
+
+  return (
+    <Animated.View style={[animatedStyle, { width: '100%' }]}>
+      <Pressable
+        onPress={handlePress}
+        disabled={disabled || isLoading}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: disabled || isLoading, busy: isLoading }}
+        accessibilityLabel={label}
+        style={{
+          height: 56,
+          borderRadius: 28,
+          backgroundColor,
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: '100%',
+        }}
+        {...handlers}>
+        {isLoading ? (
+          <LoadingSymbol reduceMotion={reduceMotion} />
+        ) : (
+          <Text
+            style={{
+              color: textColor,
+              fontSize: 16,
+              lineHeight: 20,
+              fontFamily: 'Inter-600-20',
+            }}>
+            {label}
+          </Text>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}

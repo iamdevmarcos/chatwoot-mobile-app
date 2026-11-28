@@ -5,12 +5,14 @@ import ConfigInstallationURL from '@/screens/auth/ConfigURLScreen';
 import Login from '@/screens/auth/LoginScreen';
 import ForgotPassword from '@/screens/auth/ForgotPassword';
 import MFAScreen from '@/screens/auth/MFAScreen';
+import LoginPreviewScreen from '@/screens/auth/LoginPreviewScreen';
 
 export type AuthStackParamList = {
   Login: undefined;
   ResetPassword: undefined;
   ConfigureURL: undefined;
   MFAScreen: undefined;
+  LoginPreview: undefined;
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -58,6 +60,19 @@ export const AuthStack = () => {
         name="MFAScreen"
         component={MFAScreen}
       />
+      {__DEV__ ? (
+        <Stack.Screen
+          options={{
+            headerShown: true,
+            headerBackTitle: 'Voltar',
+            headerBackVisible: true,
+            headerShadowVisible: false,
+            title: 'Prévia',
+          }}
+          name="LoginPreview"
+          component={LoginPreviewScreen}
+        />
+      ) : null}
     </Stack.Navigator>
   );
 };

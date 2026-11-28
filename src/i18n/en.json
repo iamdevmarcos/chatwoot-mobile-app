@@ -14,7 +14,7 @@
   },
   "CONFIGURE_URL": {
     "ENTER_URL": "Installation URL",
-    "DESCRIPTION": "If you are using a self-hosted Chatwoot installation, input your server URL. Otherwise, use app.chatwoot.com.",
+    "DESCRIPTION": "If you are using a self-hosted cria.chat installation, input your server URL. Otherwise, use app.chatwoot.com.",
     "URL_ERROR": "Enter a valid URL",
     "URL_REQUIRED": "URL is required",
     "CONNECT": "Connect",
@@ -46,7 +46,7 @@
     "CHANGE_URL": "Change URL",
     "MFA_SETUP_REQUIRED": {
       "TITLE": "Two-factor authentication required",
-      "MESSAGE": "Your account requires two-factor authentication. Sign in to Chatwoot on the web to set it up, then come back here.",
+      "MESSAGE": "Your account requires two-factor authentication. Sign in to cria.chat on the web to set it up, then come back here.",
       "OPEN_WEB": "Open web app",
       "DISMISS": "OK"
     }
@@ -401,7 +401,7 @@
       "INCOMING_CALL": "Incoming call",
       "UNKNOWN_CALLER": "Unknown caller",
       "END_CALL_TO_SWITCH_ACCOUNT": "End the call to switch accounts",
-      "MICROPHONE_BLOCKED_TITLE": "Microphone is off for Chatwoot",
+      "MICROPHONE_BLOCKED_TITLE": "Microphone is off for CriaChat",
       "MICROPHONE_BLOCKED_BODY": "Calls need the microphone. Turn it on in Settings to place and answer calls from the app.",
       "OPEN_SETTINGS": "Open settings",
       "NOT_NOW": "Not now",
@@ -427,7 +427,7 @@
       "ANSWERING_THIS_ENDS_CURRENT": "Answering this ends your ongoing call",
       "TAP_HINT": "Tap a call to answer or decline. Silencing all dismisses them for you. They keep ringing for other agents.",
       "RINGING_FOR": "Ringing for %{duration}",
-      "CALL_SCREEN_TITLE": "Chatwoot Audio",
+      "CALL_SCREEN_TITLE": "CriaChat Audio",
       "VIEW": "View",
       "HOLD": "Hold",
       "ROUTE_EARPIECE": "Earpiece",
@@ -642,7 +642,7 @@
     "CHANGE_TEAMS": "Conversation team changed"
   },
   "ERRORS": {
-    "COMMON_ERROR": "Could not connect to Chatwoot Server, Please try again later",
+    "COMMON_ERROR": "Could not connect to cria.chat Server, Please try again later",
     "UNABLE_TO_OPEN_LINK": "Could not open this link",
     "OfFLINE": "You must connect to Wi-fi or a cellular network to get online again",
     "CANNOT_FETCH": "There was an error fetching the information, please try again",
@@ -657,8 +657,8 @@
   },
   "SERVER_UPGRADE": {
     "TITLE": "Server upgrade required",
-    "WARNING_FOR_AGENT": "It seems like you are using unsupported Chatwoot server for your mobile app. Please contact your admin to upgrade your Chatwoot server.",
-    "WARNING_FOR_ADMIN": "It seems like you are using unsupported Chatwoot server for your mobile app. Upgrading to server version %{minimumVersion} or later is required."
+    "WARNING_FOR_AGENT": "It seems like you are using unsupported cria.chat server for your mobile app. Please contact your admin to upgrade your cria.chat server.",
+    "WARNING_FOR_ADMIN": "It seems like you are using unsupported cria.chat server for your mobile app. Upgrading to server version %{minimumVersion} or later is required."
   },
   "EXIT": {
     "TITLE": "Exit",
