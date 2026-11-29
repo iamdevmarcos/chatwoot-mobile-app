@@ -1,5 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import { AuthService } from './authService';
+import type { User } from '@/types/User';
+import { AuthService, type SessionCheck } from './authService';
 import type {
   LoginPayload,
   LoginResponse,
@@ -11,6 +12,7 @@ import type {
   AvailabilityPayload,
   WorkPreferencesPayload,
   ProfileResponse,
+  ProfileAvatarFile,
   ApiErrorResponse,
   SetActiveAccountPayload,
   SsoAuthPayload,
@@ -66,6 +68,18 @@ export const authActions = {
     AuthService.updateWorkPreferences,
   ),
 
+  updateProfileAvatar: createAuthThunk<User, ProfileAvatarFile>(
+    'auth/updateProfileAvatar',
+    AuthService.updateProfileAvatar,
+    I18n.t('SETTINGS.PROFILE_PICTURE_ERROR'),
+  ),
+
+  deleteProfileAvatar: createAuthThunk<User, void>(
+    'auth/deleteProfileAvatar',
+    () => AuthService.deleteProfileAvatar(),
+    I18n.t('SETTINGS.PROFILE_PICTURE_ERROR'),
+  ),
+
   setActiveAccount: createAuthThunk<ProfileResponse, SetActiveAccountPayload>(
     'auth/setActiveAccount',
     AuthService.setActiveAccount,
@@ -75,5 +89,11 @@ export const authActions = {
     'auth/loginWithSso',
     AuthService.loginWithSso,
     I18n.t('ERRORS.AUTH'),
+  ),
+
+  signOut: createAsyncThunk('auth/signOut', () => AuthService.signOut()),
+
+  validateSession: createAsyncThunk<SessionCheck>('auth/validateSession', () =>
+    AuthService.validateSession(),
   ),
 };

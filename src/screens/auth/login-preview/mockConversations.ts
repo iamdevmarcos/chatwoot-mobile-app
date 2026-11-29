@@ -1,3 +1,5 @@
+import { Assignee, ChannelId, LabelId } from './inboxCatalog';
+
 export type PreviewKind = 'text' | 'photo';
 
 export interface MockConversation {
@@ -10,6 +12,10 @@ export interface MockConversation {
   avatarColor: string;
   hasStatusRing: boolean;
   previewKind: PreviewKind;
+  assignee: Assignee;
+  unattended: boolean;
+  channelId: ChannelId;
+  labelId: LabelId | null;
 }
 
 const RED = '#E5484D';
@@ -32,6 +38,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: RED,
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'unassigned',
+    unattended: true,
+    channelId: 'instagram',
+    labelId: 'acompanhar',
   },
   {
     id: '102',
@@ -43,6 +53,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: FOREST,
     hasStatusRing: true,
     previewKind: 'text',
+    assignee: 'mine',
+    unattended: false,
+    channelId: 'comercial',
+    labelId: 'cliente',
   },
   {
     id: '103',
@@ -55,6 +69,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: VIOLET,
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'unassigned',
+    unattended: true,
+    channelId: 'auth',
+    labelId: null,
   },
   {
     id: '104',
@@ -67,6 +85,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: RED,
     hasStatusRing: false,
     previewKind: 'photo',
+    assignee: 'mine',
+    unattended: false,
+    channelId: 'comercial-us',
+    labelId: 'lead',
   },
   {
     id: '105',
@@ -78,6 +100,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: '#C9251B',
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'unassigned',
+    unattended: true,
+    channelId: 'auth',
+    labelId: null,
   },
   {
     id: '106',
@@ -90,6 +116,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: BLUE,
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'unassigned',
+    unattended: false,
+    channelId: 'facebook',
+    labelId: 'curioso',
   },
   {
     id: '107',
@@ -102,6 +132,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: '#C13584',
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'mine',
+    unattended: false,
+    channelId: 'instagram',
+    labelId: 'cliente',
   },
   {
     id: '108',
@@ -114,6 +148,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: FOREST,
     hasStatusRing: false,
     previewKind: 'photo',
+    assignee: 'unassigned',
+    unattended: true,
+    channelId: 'comercial',
+    labelId: 'acompanhar',
   },
   {
     id: '109',
@@ -125,6 +163,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: TEAL,
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'mine',
+    unattended: false,
+    channelId: 'email',
+    labelId: 'comunidade-rh',
   },
   {
     id: '110',
@@ -136,6 +178,10 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: INK,
     hasStatusRing: false,
     previewKind: 'text',
+    assignee: 'unassigned',
+    unattended: false,
+    channelId: 'facebook-organico',
+    labelId: 'lead',
   },
   {
     id: '111',
@@ -147,5 +193,9 @@ export const MOCK_CONVERSATIONS: MockConversation[] = [
     avatarColor: ORANGE,
     hasStatusRing: true,
     previewKind: 'text',
+    assignee: 'mine',
+    unattended: false,
+    channelId: 'comercial-us',
+    labelId: 'curioso',
   },
 ];

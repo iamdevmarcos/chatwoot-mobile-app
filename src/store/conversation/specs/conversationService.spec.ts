@@ -51,6 +51,58 @@ describe('ConversationService', () => {
     });
   });
 
+  it('sends inbox, labels and unattended when the list is filtered', async () => {
+    (apiService.get as jest.Mock).mockResolvedValueOnce({
+      data: conversationListResponse,
+    });
+
+    await ConversationService.getConversations({
+      status: 'open',
+      assigneeType: 'me',
+      page: 2,
+      sortBy: 'latest',
+      inboxId: 4,
+      labels: ['cliente'],
+      conversationType: 'unattended',
+    });
+
+    expect(apiService.get).toHaveBeenCalledWith('conversations', {
+      params: {
+        inbox_id: 4,
+        assignee_type: 'me',
+        status: 'open',
+        page: 2,
+        sort_by: 'latest',
+        labels: ['cliente'],
+        conversation_type: 'unattended',
+      },
+    });
+  });
+
+  it('omits an empty label list so the API does not filter every conversation out', async () => {
+    (apiService.get as jest.Mock).mockResolvedValueOnce({
+      data: conversationListResponse,
+    });
+
+    await ConversationService.getConversations({
+      status: 'open',
+      assigneeType: 'all',
+      page: 1,
+      sortBy: 'latest',
+      labels: [],
+    });
+
+    expect(apiService.get).toHaveBeenCalledWith('conversations', {
+      params: {
+        inbox_id: null,
+        assignee_type: 'all',
+        status: 'open',
+        page: 1,
+        sort_by: 'latest',
+      },
+    });
+  });
+
   it('should fetch conversation', async () => {
     (apiService.get as jest.Mock).mockResolvedValueOnce({
       data: conversation,

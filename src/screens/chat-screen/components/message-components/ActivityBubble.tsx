@@ -14,13 +14,21 @@ export const ActivityBubble = (props: ActivityBubbleProps) => {
   const tailwind = useTailwind();
   const { text, timeStamp } = props;
   return (
-    <Animated.View style={tailwind.style('flex flex-row flex-wrap justify-center py-1 px-10')}>
-      <Animated.Text
-        style={tailwind.style(
-          'text-cxs font-inter-420-20 tracking-[0.32px] leading-[18px] text-blackA-A11 text-center',
-        )}>
-        {expandTabs(text || '')} {unixTimestampToReadableTime(timeStamp)}
-      </Animated.Text>
+    <Animated.View style={tailwind.style('items-center py-1 px-8')}>
+      <Animated.View style={tailwind.style('bg-white rounded-lg px-2.5 py-1 max-w-full')}>
+        <Animated.Text
+          style={tailwind.style(
+            'text-cxs font-inter-420-20 tracking-[0.16px] leading-[16px] text-[#667781] text-center',
+          )}>
+          {expandTabs(text || '')}
+        </Animated.Text>
+        <Animated.Text
+          style={tailwind.style(
+            'text-cxs font-inter-420-20 leading-[14px] text-[#667781] text-center mt-0.5',
+          )}>
+          {unixTimestampToReadableTime(timeStamp)}
+        </Animated.Text>
+      </Animated.View>
     </Animated.View>
   );
 };

@@ -23,11 +23,11 @@ import {
   stopPlayer,
   type Callback,
 } from '../audio-recorder';
-import { MESSAGE_VARIANTS } from '@/constants';
 import { useDispatch } from 'react-redux';
 import { useAppSelector } from '@/hooks';
 import { preparePlayableAudio } from '@/utils/audioConverter';
 import { iosNeedsConversion } from '@/utils/audioSource';
+import { audioControlTheme } from './audioBubbleTheme';
 
 // eslint-disable-next-line react/display-name
 export const PlayIcon = React.memo(({ fill, fillOpacity }: IconProps) => {
@@ -60,8 +60,8 @@ type AudioPlayerProps = AudioBubbleProps;
 export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   const tailwind = useTailwind();
   const { audioSrc, contentType, extension, variant } = props;
-  const onFilledBubble = variant === MESSAGE_VARIANTS.USER || variant === MESSAGE_VARIANTS.ERROR;
-  const iconColor = onFilledBubble ? 'white' : tailwind.color('text-gray-950');
+  const controls = audioControlTheme(variant, tailwind.isDark);
+  const iconColor = controls.iconColor;
 
   const [isSoundLoading, setIsSoundLoading] = useState(false);
   const [isAudioPlaying, setAudioPlaying] = useState(false);
@@ -184,23 +184,19 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
 
   const sliderProps = useMemo(
     () => ({
-      trackColor: onFilledBubble
-        ? 'bg-whiteA-A9'
-        : tailwind.isDark
-          ? 'bg-whiteA-A6'
-          : 'bg-gray-500',
-      filledTrackColor: onFilledBubble ? 'bg-white' : 'bg-blue-700',
-      knobStyle: onFilledBubble ? 'border-blue-300' : 'border-blue-700',
+      trackColor: controls.trackColor,
+      filledTrackColor: controls.filledTrackColor,
+      knobStyle: controls.knobStyle,
       manualSeekTo,
       currentPosition,
       totalDuration,
       pauseAudio,
     }),
-    [onFilledBubble, tailwind, manualSeekTo, currentPosition, totalDuration, pauseAudio],
+    [controls, manualSeekTo, currentPosition, totalDuration, pauseAudio],
   );
 
   if (hasConversionFailed) {
-    const failureColor = onFilledBubble ? 'text-white' : 'text-gray-900';
+    const failureColor = controls.failureColor;
     // Tapping the failure row runs the preparation again.
     return (
       <Pressable
@@ -216,28 +212,26 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   }
 
   return (
-    <View style={tailwind.style('w-full flex flex-row items-center flex-1')}>
-      <Pressable disabled={isSoundLoading} hitSlop={10} onPress={togglePlayback}>
+    <View style={tailwind.style('min-w-[220px] w-full flex flex-row items-center flex-1')}>
+      <Pressable
+        disabled={isSoundLoading}
+        hitSlop={10}
+        onPress={togglePlayback}
+        style={tailwind.style(
+          'h-8 w-8 rounded-full items-center justify-center',
+          controls.buttonClass,
+        )}>
         {isSoundLoading ? (
           <Animated.View>
-            <Spinner size={13} stroke={iconColor} />
+            <Spinner size={14} stroke={iconColor} />
           </Animated.View>
         ) : isCurrentAudioSrcPlaying ? (
-          <Animated.View
-            style={tailwind.style('pl-0.5 pr-0.5')}
-            entering={FadeIn}
-            exiting={FadeOut}>
-            <Icon
-              icon={<PauseIcon fillOpacity={onFilledBubble ? '1' : '0.565'} fill={iconColor} />}
-              size={13}
-            />
+          <Animated.View entering={FadeIn} exiting={FadeOut}>
+            <Icon icon={<PauseIcon fillOpacity="1" fill={iconColor} />} size={12} />
           </Animated.View>
         ) : (
-          <Animated.View
-            style={tailwind.style('pl-0.5 pr-0.5')}
-            entering={FadeIn}
-            exiting={FadeOut}>
-            <PlayIcon fillOpacity={onFilledBubble ? '1' : '0.565'} fill={iconColor} />
+          <Animated.View style={tailwind.style('pl-0.5')} entering={FadeIn} exiting={FadeOut}>
+            <PlayIcon fillOpacity="1" fill={iconColor} />
           </Animated.View>
         )}
       </Pressable>

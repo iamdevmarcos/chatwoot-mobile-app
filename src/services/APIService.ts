@@ -8,17 +8,11 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
+import { resolveRequestUrl } from '@/api/resolveRequestUrl';
+import type { ApiScope } from '@/api/routes';
 import { getStore } from '@/store/storeAccessor';
 import I18n from '@/i18n';
 import { showToast } from '@/utils/toastUtils';
-
-const nonAccountRoutes = [
-  'profile',
-  'profile/availability',
-  'notification_subscriptions',
-  'profile/set_active_account',
-  'profile/work_preferences',
-];
 
 // True when a request was made for an account other than the one now active (e.g. it was
 // in flight when the user switched accounts), so its response/error should be ignored.
@@ -50,6 +44,8 @@ function deviceHeaders(): Record<string, string> {
 export type AccountScopedRequestConfig = AxiosRequestConfig & {
   accountId?: number;
   quietStatuses?: number[];
+  apiScope?: ApiScope;
+  silent?: boolean;
 };
 
 const namesItsAccount = (config?: AxiosRequestConfig) =>
@@ -91,13 +87,13 @@ class APIService {
         const store = getStore();
         const state = store.getState();
         config.baseURL = state.settings?.installationUrl;
-        const accountId =
-          (config as AccountScopedRequestConfig).accountId ?? state.auth.user?.account_id;
-        if (accountId && config.url !== undefined && !nonAccountRoutes.includes(config.url)) {
-          config.url = `api/v1/accounts/${accountId}/${config.url}`;
-        } else if (nonAccountRoutes.includes(config.url || '')) {
-          config.url = `api/v1/${config.url}`;
-        }
+        const scoped = config as AccountScopedRequestConfig;
+        const accountId = scoped.accountId ?? state.auth.user?.account_id;
+        config.url = resolveRequestUrl({
+          url: config.url,
+          apiScope: scoped.apiScope,
+          accountId,
+        });
         return {
           ...config,
           headers: {
@@ -128,11 +124,12 @@ class APIService {
         if (!namesItsAccount(error.config) && isForPreviousAccount(error.config?.url)) {
           return Promise.reject(new axios.CanceledError('Ignoring error for a previous account'));
         }
+        const scoped = error.config as AccountScopedRequestConfig | undefined;
         if (error.response?.status === 401) {
           const store = getStore();
           store.dispatch({ type: 'auth/logout' });
-        } else {
-          const quiet = (error.config as AccountScopedRequestConfig | undefined)?.quietStatuses;
+        } else if (!scoped?.silent) {
+          const quiet = scoped?.quietStatuses;
           if (!quiet?.includes(error.response?.status ?? -1)) {
             showToast({ message: I18n.t('ERRORS.COMMON_ERROR') });
           }

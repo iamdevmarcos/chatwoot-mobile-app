@@ -6,6 +6,8 @@ import { mockUser } from './authMockData';
 jest.mock('@/store/auth/authService', () => ({
   AuthService: {
     login: jest.fn(),
+    signOut: jest.fn(),
+    validateSession: jest.fn(),
   },
 }));
 
@@ -82,6 +84,46 @@ describe('Auth Actions', () => {
       // Check if correct actions were dispatched
       const actions = dispatch.mock.calls.map(call => call[0].type);
       expect(actions).toEqual([authActions.login.pending.type, authActions.login.rejected.type]);
+    });
+  });
+
+  describe('signOut action', () => {
+    it('asks the server to end the session', async () => {
+      (AuthService.signOut as jest.Mock).mockResolvedValueOnce(undefined);
+      const dispatch = jest.fn();
+
+      await authActions.signOut()(dispatch, jest.fn(), undefined);
+
+      expect(AuthService.signOut).toHaveBeenCalled();
+      expect(dispatch.mock.calls.map(call => call[0].type)).toEqual([
+        authActions.signOut.pending.type,
+        authActions.signOut.fulfilled.type,
+      ]);
+    });
+
+    it('rejects when the server sign out fails', async () => {
+      (AuthService.signOut as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+      const dispatch = jest.fn();
+
+      await authActions.signOut()(dispatch, jest.fn(), undefined);
+
+      expect(dispatch.mock.calls.map(call => call[0].type)).toEqual([
+        authActions.signOut.pending.type,
+        authActions.signOut.rejected.type,
+      ]);
+    });
+  });
+
+  describe('validateSession action', () => {
+    it('returns unauthorized without throwing so the caller can keep the screen quiet', async () => {
+      (AuthService.validateSession as jest.Mock).mockResolvedValueOnce('unauthorized');
+      const dispatch = jest.fn();
+
+      await authActions.validateSession()(dispatch, jest.fn(), undefined);
+
+      const fulfilled = dispatch.mock.calls[1][0];
+      expect(fulfilled.type).toBe(authActions.validateSession.fulfilled.type);
+      expect(fulfilled.payload).toBe('unauthorized');
     });
   });
 });

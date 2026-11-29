@@ -1,3 +1,7 @@
+import axios from 'axios';
+import { Platform } from 'react-native';
+
+import { apiRoutes, routeConfig } from '@/api/routes';
 import { apiService } from '@/services/APIService';
 import type { User } from '@/types/User';
 import type {
@@ -15,13 +19,22 @@ import type {
   SsoAuthPayload,
   SsoAuthResponse,
   WorkPreferencesPayload,
+  ProfileAvatarFile,
 } from './authTypes';
+
+export type SessionCheck = 'valid' | 'unauthorized' | 'offline';
+
+const SESSION_CHECK_TIMEOUT_MS = 8000;
 
 export class AuthService {
   static async login(
     credentials: LoginPayload,
   ): Promise<LoginResponse | MfaRequiredResponse | MfaSetupRequiredResponse> {
-    const response = await apiService.post<LoginApiResponse>('auth/sign_in', credentials);
+    const response = await apiService.post<LoginApiResponse>(
+      apiRoutes.auth.signIn.path,
+      credentials,
+      routeConfig(apiRoutes.auth.signIn),
+    );
 
     if (response.data.mfa_setup_required) {
       return { mfa_setup_required: true };
@@ -50,7 +63,11 @@ export class AuthService {
   static async verifyMfa(
     payload: MfaVerificationPayload,
   ): Promise<LoginResponse | MfaSetupRequiredResponse> {
-    const response = await apiService.post<LoginApiResponse>('auth/sign_in', payload);
+    const response = await apiService.post<LoginApiResponse>(
+      apiRoutes.auth.signIn.path,
+      payload,
+      routeConfig(apiRoutes.auth.signIn),
+    );
 
     // A redeemed device-verification code on an enforcing account still ends in the
     // setup challenge rather than a session.
@@ -67,31 +84,104 @@ export class AuthService {
       },
     };
   }
+  static async signOut(): Promise<void> {
+    await apiService.delete(
+      apiRoutes.auth.signOut.path,
+      routeConfig(apiRoutes.auth.signOut, { silent: true }),
+    );
+  }
+
+  static async validateSession(): Promise<SessionCheck> {
+    try {
+      await apiService.get(
+        apiRoutes.auth.validateToken.path,
+        routeConfig(apiRoutes.auth.validateToken, {
+          silent: true,
+          timeout: SESSION_CHECK_TIMEOUT_MS,
+        }),
+      );
+      return 'valid';
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        return 'unauthorized';
+      }
+      return 'offline';
+    }
+  }
+
   static async getProfile(): Promise<ProfileResponse> {
-    const response = await apiService.get<ProfileResponse>('profile');
+    const response = await apiService.get<ProfileResponse>(
+      apiRoutes.profile.show.path,
+      routeConfig(apiRoutes.profile.show),
+    );
     return response.data;
   }
   static async resetPassword(payload: ResetPasswordPayload): Promise<ResetPasswordResponse> {
-    const response = await apiService.post<ResetPasswordResponse>('auth/password', payload);
+    const response = await apiService.post<ResetPasswordResponse>(
+      apiRoutes.auth.password.path,
+      payload,
+      routeConfig(apiRoutes.auth.password),
+    );
     return response.data;
   }
+  static async updateProfileAvatar(file: ProfileAvatarFile): Promise<User> {
+    const formData = new FormData();
+    formData.append('profile[avatar]', {
+      uri: file.uri,
+      name: file.fileName,
+      type: file.type,
+    } as unknown as Blob);
+
+    const response = await apiService.put<User>(apiRoutes.profile.update.path, formData, {
+      ...routeConfig(apiRoutes.profile.update, { silent: true }),
+      headers: {
+        'Content-Type': Platform.OS === 'ios' ? file.type : 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
+  static async deleteProfileAvatar(): Promise<User> {
+    const response = await apiService.delete<User>(
+      apiRoutes.profile.deleteAvatar.path,
+      routeConfig(apiRoutes.profile.deleteAvatar, { silent: true }),
+    );
+    return response.data;
+  }
+
   static async updateAvailability(payload: AvailabilityPayload): Promise<ProfileResponse> {
-    const response = await apiService.post<ProfileResponse>('profile/availability', payload);
+    const response = await apiService.post<ProfileResponse>(
+      apiRoutes.profile.availability.path,
+      payload,
+      routeConfig(apiRoutes.profile.availability),
+    );
     return response.data;
   }
 
   static async updateWorkPreferences(payload: WorkPreferencesPayload): Promise<ProfileResponse> {
-    const response = await apiService.post<ProfileResponse>('profile/work_preferences', payload);
+    const response = await apiService.post<ProfileResponse>(
+      apiRoutes.profile.workPreferences.path,
+      payload,
+      routeConfig(apiRoutes.profile.workPreferences),
+    );
     return response.data;
   }
 
   static async setActiveAccount(payload: SetActiveAccountPayload): Promise<ProfileResponse> {
-    const response = await apiService.put<ProfileResponse>('profile/set_active_account', payload);
+    const response = await apiService.put<ProfileResponse>(
+      apiRoutes.profile.setActiveAccount.path,
+      payload,
+      routeConfig(apiRoutes.profile.setActiveAccount),
+    );
     return response.data;
   }
 
   static async loginWithSso(payload: SsoAuthPayload): Promise<SsoAuthResponse> {
-    const response = await apiService.post<{ data: User }>('auth/sign_in', payload);
+    const response = await apiService.post<{ data: User }>(
+      apiRoutes.auth.signIn.path,
+      payload,
+      routeConfig(apiRoutes.auth.signIn),
+    );
     return {
       user: response.data.data,
       headers: {

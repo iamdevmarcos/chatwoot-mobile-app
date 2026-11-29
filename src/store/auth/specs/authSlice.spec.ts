@@ -33,6 +33,7 @@ describe('Auth Slice', () => {
       isLoggingIn: false,
       isResettingPassword: false,
       isVerifyingMfa: false,
+      isUpdatingProfileAvatar: false,
     },
     headers: null,
     error: null,

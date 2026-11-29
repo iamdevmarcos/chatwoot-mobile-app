@@ -10,6 +10,7 @@ export interface AuthState {
     isLoggingIn: boolean;
     isResettingPassword: boolean;
     isVerifyingMfa: boolean;
+    isUpdatingProfileAvatar: boolean;
   };
   headers: AuthHeaders | null;
   error: string | null;
@@ -23,6 +24,7 @@ const initialState: AuthState = {
     isLoggingIn: false,
     isResettingPassword: false,
     isVerifyingMfa: false,
+    isUpdatingProfileAvatar: false,
   },
   headers: null,
   error: null,
@@ -45,6 +47,7 @@ export const authSlice = createSlice({
         isLoggingIn: false,
         isResettingPassword: false,
         isVerifyingMfa: false,
+        isUpdatingProfileAvatar: false,
       };
     },
     clearAuthError: state => {
@@ -192,6 +195,32 @@ export const authSlice = createSlice({
           ...state.user,
           ...action.payload.user,
         };
+      })
+      .addCase(authActions.updateProfileAvatar.pending, state => {
+        state.uiFlags.isUpdatingProfileAvatar = true;
+      })
+      .addCase(authActions.updateProfileAvatar.fulfilled, (state, action) => {
+        state.uiFlags.isUpdatingProfileAvatar = false;
+        if (!state.user) {
+          return;
+        }
+        state.user = { ...state.user, ...action.payload };
+      })
+      .addCase(authActions.updateProfileAvatar.rejected, state => {
+        state.uiFlags.isUpdatingProfileAvatar = false;
+      })
+      .addCase(authActions.deleteProfileAvatar.pending, state => {
+        state.uiFlags.isUpdatingProfileAvatar = true;
+      })
+      .addCase(authActions.deleteProfileAvatar.fulfilled, (state, action) => {
+        state.uiFlags.isUpdatingProfileAvatar = false;
+        if (!state.user) {
+          return;
+        }
+        state.user = { ...state.user, ...action.payload };
+      })
+      .addCase(authActions.deleteProfileAvatar.rejected, state => {
+        state.uiFlags.isUpdatingProfileAvatar = false;
       })
       .addCase(authActions.verifyMfa.pending, state => {
         state.uiFlags.isVerifyingMfa = true;

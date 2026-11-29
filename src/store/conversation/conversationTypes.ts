@@ -40,6 +40,8 @@ export interface ConversationPayload {
   assigneeType: AssigneeTypes;
   sortBy: SortTypes;
   inboxId?: number;
+  labels?: string[];
+  conversationType?: 'unattended';
 }
 
 export interface ToggleConversationStatusPayload {

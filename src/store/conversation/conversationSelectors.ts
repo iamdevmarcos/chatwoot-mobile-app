@@ -97,7 +97,8 @@ export const getFilteredConversations = createDraftSafeSelector(
         const assignee = conversation.meta?.assignee;
 
         const shouldFilter = shouldApplyFilters(conversation, filters);
-        const isAssignedToMe = assignee && assignee.id === userId;
+        const isAssignedToMe =
+          assignee && userId != null && Number(assignee.id) === Number(userId);
         const isChatMine = isAssignedToMe && shouldFilter;
         return isChatMine;
       });

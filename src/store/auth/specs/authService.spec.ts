@@ -1,3 +1,5 @@
+import axios from 'axios';
+
 import { AuthService } from '@/store/auth/authService';
 import { apiService } from '@/services/APIService';
 import { mockUser } from './authMockData';
@@ -45,7 +47,9 @@ describe('AuthService', () => {
 
       const result = await AuthService.login(credentials);
 
-      expect(apiService.post).toHaveBeenCalledWith('auth/sign_in', credentials);
+      expect(apiService.post).toHaveBeenCalledWith('auth/sign_in', credentials, {
+        apiScope: 'root',
+      });
       expect(result).toEqual({
         user: mockUser,
         headers: mockHeaders,
@@ -116,7 +120,7 @@ describe('AuthService', () => {
 
       const result = await AuthService.getProfile();
 
-      expect(apiService.get).toHaveBeenCalledWith('profile');
+      expect(apiService.get).toHaveBeenCalledWith('profile', { apiScope: 'profile' });
       expect(result).toEqual(mockResponse.data);
     });
 
@@ -138,7 +142,7 @@ describe('AuthService', () => {
 
       const result = await AuthService.resetPassword(payload);
 
-      expect(apiService.post).toHaveBeenCalledWith('auth/password', payload);
+      expect(apiService.post).toHaveBeenCalledWith('auth/password', payload, { apiScope: 'root' });
       expect(result).toEqual(mockResponse.data);
     });
 
@@ -152,6 +156,40 @@ describe('AuthService', () => {
     });
   });
 
+  describe('updateProfileAvatar', () => {
+    it('uploads the avatar via multipart PUT on profile', async () => {
+      const file = { uri: 'file://photo.jpg', fileName: 'photo.jpg', type: 'image/jpeg' };
+      const mockResponse = { data: mockUser };
+
+      (apiService.put as jest.Mock).mockResolvedValueOnce(mockResponse);
+
+      const result = await AuthService.updateProfileAvatar(file);
+
+      expect(apiService.put).toHaveBeenCalledWith(
+        'profile',
+        expect.any(FormData),
+        expect.objectContaining({ apiScope: 'profile', silent: true }),
+      );
+      expect(result).toEqual(mockResponse.data);
+    });
+  });
+
+  describe('deleteProfileAvatar', () => {
+    it('deletes the avatar via DELETE on profile/avatar', async () => {
+      const mockResponse = { data: { ...mockUser, avatar_url: '' } };
+
+      (apiService.delete as jest.Mock).mockResolvedValueOnce(mockResponse);
+
+      const result = await AuthService.deleteProfileAvatar();
+
+      expect(apiService.delete).toHaveBeenCalledWith('profile/avatar', {
+        apiScope: 'profile',
+        silent: true,
+      });
+      expect(result).toEqual(mockResponse.data);
+    });
+  });
+
   describe('updateAvailability', () => {
     it('should make a POST request to update availability endpoint', async () => {
       const payload = { profile: { availability: 'available', account_id: '1' } };
@@ -161,7 +199,9 @@ describe('AuthService', () => {
 
       const result = await AuthService.updateAvailability(payload);
 
-      expect(apiService.post).toHaveBeenCalledWith('profile/availability', payload);
+      expect(apiService.post).toHaveBeenCalledWith('profile/availability', payload, {
+        apiScope: 'profile',
+      });
       expect(result).toEqual(mockResponse.data);
     });
 
@@ -172,6 +212,59 @@ describe('AuthService', () => {
       (apiService.post as jest.Mock).mockRejectedValueOnce(error);
 
       await expect(AuthService.updateAvailability(payload)).rejects.toThrow(error);
+    });
+  });
+
+  describe('signOut', () => {
+    it('deletes the device session on the host root', async () => {
+      (apiService.delete as jest.Mock).mockResolvedValueOnce({ data: {} });
+
+      await AuthService.signOut();
+
+      expect(apiService.delete).toHaveBeenCalledWith('auth/sign_out', {
+        apiScope: 'root',
+        silent: true,
+      });
+    });
+
+    it('rejects when the server refuses the sign out', async () => {
+      const error = new Error('sign out failed');
+      (apiService.delete as jest.Mock).mockRejectedValueOnce(error);
+
+      await expect(AuthService.signOut()).rejects.toThrow(error);
+    });
+  });
+
+  describe('validateSession', () => {
+    it('returns valid when the cached token is accepted', async () => {
+      (apiService.get as jest.Mock).mockResolvedValueOnce({ data: { success: true } });
+
+      await expect(AuthService.validateSession()).resolves.toBe('valid');
+      expect(apiService.get).toHaveBeenCalledWith('auth/validate_token', {
+        apiScope: 'root',
+        silent: true,
+        timeout: 8000,
+      });
+    });
+
+    it('returns unauthorized when the cached token is rejected', async () => {
+      const error = new axios.AxiosError('unauthorized');
+      error.response = {
+        status: 401,
+        data: {},
+        statusText: 'Unauthorized',
+        headers: {},
+        config: { headers: {} as never },
+      };
+      (apiService.get as jest.Mock).mockRejectedValueOnce(error);
+
+      await expect(AuthService.validateSession()).resolves.toBe('unauthorized');
+    });
+
+    it('keeps the cached session when the server cannot be reached', async () => {
+      (apiService.get as jest.Mock).mockRejectedValueOnce(new Error('network'));
+
+      await expect(AuthService.validateSession()).resolves.toBe('offline');
     });
   });
 });

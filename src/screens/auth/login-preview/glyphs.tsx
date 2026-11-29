@@ -156,6 +156,165 @@ export function CaretGlyph({ color, size = 10 }: GlyphProps) {
   );
 }
 
+export function DocumentGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M7 3.5h6.5L18 8v11.5A1.5 1.5 0 0 1 16.5 21h-9A1.5 1.5 0 0 1 6 19.5v-14A1.5 1.5 0 0 1 7.5 4"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M13.2 3.8V8.2H18M8.5 12.5h7M8.5 16h4.5"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function MediaGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 8.5h11.5A1.5 1.5 0 0 1 17 10v8.5A1.5 1.5 0 0 1 15.5 20H4A1.5 1.5 0 0 1 2.5 18.5V10A1.5 1.5 0 0 1 4 8.5z"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M7 8.2V6.5A1.5 1.5 0 0 1 8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 16h-2.6"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M5.2 16.2l2.6-2.4 1.8 1.6 2.2-2.2 2.6 3"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function PinGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 21s6-5.1 6-10a6 6 0 1 0-12 0c0 4.9 6 10 6 10z"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="11" r="2" stroke={color} strokeWidth={1.7} />
+    </Svg>
+  );
+}
+
+export function ListGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M10 7h9M10 12h9M10 17h9" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path
+        d="M4.5 7.2l1.2 1.2 2-2.2M4.5 12.2l1.2 1.2 2-2.2M4.5 17.2l1.2 1.2 2-2.2"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function SignatureGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 16.5c2.2-3.2 3.4-3.4 4.6-1.2 1.1 2 1.6 2.2 2.8.2 1-1.6 1.6-1.2 2.6.6 1 1.6 2.2 1.2 3.4-1.4"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path d="M4 19.5h16" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function NoteGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M7 3.8h8.2L19 7.6V19a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 19V5.3A1.5 1.5 0 0 1 7.5 3.8H7z"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M15 3.9V8h4.1M8.5 12h7M8.5 15.5h4.5"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CheckGlyph({ color, size = 18 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 12.5 9.2 16.7 19 7.5"
+        stroke={color}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function MailGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 7.5h16v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-10z"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path d="M4.5 8 12 13.5 19.5 8" stroke={color} strokeWidth={1.7} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export function PeopleGlyph({ color, size = 22 }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="9" cy="9" r="2.4" stroke={color} strokeWidth={1.7} />
+      <Circle cx="16" cy="10" r="1.8" stroke={color} strokeWidth={1.7} />
+      <Path
+        d="M4.6 17.2c.5-2.2 2.2-3.3 4.4-3.3s3.9 1.1 4.4 3.3"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M14 14.2c.7-.4 1.5-.6 2.3-.4 1.3.3 2.2 1.4 2.6 2.9"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 export function ChatsGlyph({ color, size = 22 }: GlyphProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

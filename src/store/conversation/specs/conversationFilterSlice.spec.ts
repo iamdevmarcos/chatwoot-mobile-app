@@ -25,7 +25,7 @@ describe('conversationFilter reducer', () => {
       );
 
       expect(nextState.filters.status).toBe('resolved');
-      expect(nextState.filters.assignee_type).toBe(defaultFilterState.assignee_type);
+      expect(nextState.filters.assignee_type).toBe('all');
       expect(nextState.filters.sort_by).toBe(defaultFilterState.sort_by);
       expect(nextState.filters.inbox_id).toBe(defaultFilterState.inbox_id);
     });

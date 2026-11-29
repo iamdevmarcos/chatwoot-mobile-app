@@ -1,11 +1,19 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useMemo, useState } from 'react';
-import { ImageSourcePropType, Text, View, ViewProps } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  ImageSourcePropType,
+  Pressable,
+  Text,
+  View,
+  ViewProps,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { AvailabilityStatus } from '@/types/common/AvailabilityStatus';
 
 import { cx, styleAdapter } from '@/utils';
 import { userStatusList } from '@/constants';
+import { CameraIcon } from '@/svg-icons';
 
 function getInitials(name: string) {
   if (!name) {
@@ -87,23 +95,33 @@ export interface UserAvatarProps extends ViewProps {
    * @default "text-white"
    */
   parentsBackground: string;
+  onPress?: () => void;
+  isUpdating?: boolean;
 }
 
 export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
   const tailwind = useTailwind();
-  const { name, src, status, parentsBackground = 'text-white', style, ...boxProps } = props;
+  const {
+    name,
+    src,
+    status,
+    parentsBackground = 'text-white',
+    onPress,
+    isUpdating = false,
+    style,
+    ...boxProps
+  } = props;
 
   const isSourceAvailable = useMemo(() => (src ? true : false), [src]);
   const [imageAvailable, setImageAvailable] = useState(isSourceAvailable);
   const loadFallback = () => setImageAvailable(false);
 
-  return (
-    <View
-      style={[
-        tailwind.style('relative items-center justify-center bg-gray-100 rounded-full h-24 w-24'),
-        styleAdapter(style),
-      ]}
-      {...boxProps}>
+  useEffect(() => {
+    setImageAvailable(isSourceAvailable);
+  }, [isSourceAvailable]);
+
+  const content = (
+    <>
       {imageAvailable && src ? (
         <AvatarImage src={src} handleFallback={loadFallback} />
       ) : name ? (
@@ -116,7 +134,50 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
           {getInitials(name)}
         </Text>
       ) : null}
+      {isUpdating ? (
+        <View
+          style={tailwind.style(
+            'absolute inset-0 items-center justify-center rounded-full bg-black/35',
+          )}>
+          <ActivityIndicator color="#FFFFFF" />
+        </View>
+      ) : null}
+      {onPress && !isUpdating ? (
+        <View
+          style={tailwind.style(
+            'absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full border-[1.5px] border-white bg-gray-900',
+          )}>
+          <View style={tailwind.style('h-4 w-4')}>
+            <CameraIcon stroke="#FFFFFF" />
+          </View>
+        </View>
+      ) : null}
       {status && <AvatarStatus parentsBackground={parentsBackground} status={status} />}
+    </>
+  );
+
+  const containerStyle = [
+    tailwind.style('relative items-center justify-center bg-gray-100 rounded-full h-24 w-24'),
+    styleAdapter(style),
+  ];
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name}
+        disabled={isUpdating}
+        onPress={onPress}
+        style={containerStyle}
+        {...boxProps}>
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={containerStyle} {...boxProps}>
+      {content}
     </View>
   );
 };

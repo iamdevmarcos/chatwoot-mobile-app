@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { authActions } from '@/store/auth/authActions';
+import { logout } from '@/store/auth/authSlice';
 import { setSentryUser } from '@/utils/sentryUtils';
 
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -23,6 +24,8 @@ import { CONVERSATION_PERMISSIONS } from 'constants/permissions';
 import { ConversationStack, SettingsStack, InboxStack } from '../stack';
 
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
+import { selectFilters } from '@/store/conversation/conversationFilterSlice';
+import { conversationActions } from '@/store/conversation/conversationActions';
 import { settingsActions } from '@/store/settings/settingsActions';
 import { selectChatwootVersion } from '@/store/settings/settingsSelectors';
 import { checkServerSupport } from '@/utils/serverUtils';
@@ -55,22 +58,49 @@ export const Tabs = () => {
   const userId = useAppSelector(selectUserId);
   const accountId = useAppSelector(selectCurrentUserAccountId);
   const webSocketUrl = useAppSelector(selectWebSocketUrl);
+  const filters = useAppSelector(selectFilters);
 
   useEffect(() => {
-    // Here is the place we are loading all the data for the app first time first time or user switches account
-    dispatch(authActions.getProfile());
-    const inboxesLoaded = dispatch(inboxActions.fetchInboxes());
-    askForPermissions(inboxesLoaded);
-    initActionCable();
-    dispatch(labelActions.fetchLabels());
-    dispatch(setCurrentState('none'));
-    dispatch(clearSelection());
-    dispatch(dashboardAppActions.index());
-    dispatch(customAttributeActions.index());
-    dispatch(accountActions.show());
-    initAnalytics();
-    initSentry();
-    initPushNotifications();
+    let cancelled = false;
+
+    const boot = async () => {
+      const session = await dispatch(authActions.validateSession()).unwrap();
+      if (cancelled) {
+        return;
+      }
+      if (session === 'unauthorized') {
+        dispatch(logout());
+        return;
+      }
+
+      dispatch(authActions.getProfile());
+      dispatch(
+        conversationActions.fetchConversations({
+          status: filters.status,
+          assigneeType: filters.assignee_type,
+          page: 1,
+          sortBy: filters.sort_by,
+          inboxId: parseInt(filters.inbox_id, 10) || 0,
+        }),
+      );
+      const inboxesLoaded = dispatch(inboxActions.fetchInboxes());
+      askForPermissions(inboxesLoaded);
+      initActionCable();
+      dispatch(labelActions.fetchLabels());
+      dispatch(setCurrentState('none'));
+      dispatch(clearSelection());
+      dispatch(dashboardAppActions.index());
+      dispatch(customAttributeActions.index());
+      dispatch(accountActions.show());
+      initAnalytics();
+      initSentry();
+      initPushNotifications();
+    };
+
+    void boot();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -156,7 +186,7 @@ export const Tabs = () => {
     <SideToolbarProvider>
       <Tab.Navigator
         tabBar={CustomTabBar}
-        initialRouteName="Inbox"
+        initialRouteName="Conversations"
         sceneContainerStyle={
           sideTabBar
             ? {

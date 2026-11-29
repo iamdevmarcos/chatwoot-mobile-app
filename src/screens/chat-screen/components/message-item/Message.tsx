@@ -106,22 +106,22 @@ type MessageWrapperProps = {
 
 const variantTextMap = {
   [MESSAGE_VARIANTS.PRIVATE]: 'text-amber-900',
-  [MESSAGE_VARIANTS.AGENT]: 'text-gray-700',
-  [MESSAGE_VARIANTS.USER]: 'text-white',
-  [MESSAGE_VARIANTS.BOT]: 'text-gray-700',
-  [MESSAGE_VARIANTS.TEMPLATE]: 'text-gray-700',
+  [MESSAGE_VARIANTS.AGENT]: 'text-gray-950',
+  [MESSAGE_VARIANTS.USER]: 'text-gray-950',
+  [MESSAGE_VARIANTS.BOT]: 'text-gray-950',
+  [MESSAGE_VARIANTS.TEMPLATE]: 'text-gray-950',
   [MESSAGE_VARIANTS.ERROR]: 'text-white',
-  [MESSAGE_VARIANTS.EMAIL]: 'text-gray-700',
+  [MESSAGE_VARIANTS.EMAIL]: 'text-gray-950',
 };
 
 const variantBaseMap = {
-  [MESSAGE_VARIANTS.AGENT]: 'bg-gray-100',
+  [MESSAGE_VARIANTS.AGENT]: 'bg-[#D8F5C8]',
   [MESSAGE_VARIANTS.PRIVATE]: 'bg-amber-100',
-  [MESSAGE_VARIANTS.USER]: 'bg-blue-700',
-  [MESSAGE_VARIANTS.BOT]: 'bg-blue-100',
-  [MESSAGE_VARIANTS.TEMPLATE]: 'bg-blue-100',
+  [MESSAGE_VARIANTS.USER]: 'bg-white',
+  [MESSAGE_VARIANTS.BOT]: 'bg-[#D8F5C8]',
+  [MESSAGE_VARIANTS.TEMPLATE]: 'bg-[#D8F5C8]',
   [MESSAGE_VARIANTS.ERROR]: 'bg-ruby-700',
-  [MESSAGE_VARIANTS.EMAIL]: 'bg-gray-100',
+  [MESSAGE_VARIANTS.EMAIL]: 'bg-white',
   [MESSAGE_VARIANTS.UNSUPPORTED]: 'bg-amber-100 border border-dashed border-amber-700',
 };
 
@@ -191,6 +191,9 @@ const MessageWrapper = ({
   const hasAvatar = IOS_DESIGN
     ? shouldShowAvatar && !item.sameSenderAsBelow
     : !shouldGroupWithPrevious && shouldShowAvatar;
+  const isCompactAudio =
+    !item.content?.trim() &&
+    !!item.attachments?.some(attachment => attachment.fileType === 'audio');
   const isIndented = IOS_DESIGN
     ? shouldShowAvatar && !!item.sameSenderAsBelow
     : shouldGroupWithPrevious && orientation === ORIENTATION.LEFT;
@@ -251,7 +254,8 @@ const MessageWrapper = ({
           <BubbleContainer style={[tailwind.style('relative'), isTargetMessage && zoomStyle]}>
             <View
               style={tailwind.style(
-                'relative pl-3 pr-2.5 py-2 rounded-2xl overflow-hidden',
+                'relative pl-3 pr-2.5 rounded-2xl overflow-hidden',
+                isCompactAudio ? 'pt-1.5 pb-1' : 'py-2',
                 `${variant === MESSAGE_VARIANTS.EMAIL ? `max-w-[${EMAIL_WIDTH}px]` : `max-w-[${textMaxWidth}px]`}`,
                 bubbleClass,
                 variantBorderMap[variant],
@@ -283,7 +287,9 @@ const MessageWrapper = ({
               {(IOS_DESIGN || !shouldGroupWithPrevious) && (
                 <View
                   style={tailwind.style(
-                    'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline',
+                    isCompactAudio
+                      ? 'mt-1 flex flex-row items-center'
+                      : 'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline',
                     shouldShowSenderName ? 'justify-between' : 'justify-end',
                   )}>
                   {shouldShowSenderName ? (

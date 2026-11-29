@@ -1,7 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-import ConversationScreen from '@/screens/conversations/ConversationScreen';
+import ChatsHomeScreen from '@/screens/chats/ChatsHomeScreen';
 
 export type ConversationStackParamList = {
   ConversationScreen: undefined;
@@ -15,7 +15,7 @@ export const ConversationStack = () => {
       <Stack.Screen
         options={{ headerShown: false }}
         name="ConversationScreen"
-        component={ConversationScreen}
+        component={ChatsHomeScreen}
       />
     </Stack.Navigator>
   );

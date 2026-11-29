@@ -26,6 +26,7 @@ import { EyeIcon, EyeSlash, LockKeyholeIcon, MailIcon } from '@/svg-icons';
 import { tailwind } from '@/theme';
 import i18n from '@/i18n';
 import { clearAuthError, resetAuth } from '@/store/auth/authSlice';
+import { resetFilters } from '@/store/conversation/conversationFilterSlice';
 import { authActions } from '@/store/auth/authActions';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { selectIsLoggingIn, selectAuthError } from '@/store/auth/authSelectors';
@@ -48,21 +49,10 @@ type FormData = {
 const defaultInstallationUrl =
   process.env.EXPO_PUBLIC_CHATWOOT_BASE_URL?.trim() || 'https://app.chatwoot.com';
 
-const DEV_MOCK_EMAIL = 'teste@gmail.com';
-const DEV_MOCK_PASSWORD = '1234';
-
 const TERMS_URL =
   process.env.EXPO_PUBLIC_TERMS_URL?.trim() || 'https://cria.chat/termos-de-uso';
 const PRIVACY_URL =
   process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() || 'https://cria.chat/politica-de-privacidade';
-
-function isDevMockLogin(email: string, password: string): boolean {
-  return (
-    __DEV__ &&
-    email.trim().toLowerCase() === DEV_MOCK_EMAIL &&
-    password === DEV_MOCK_PASSWORD
-  );
-}
 
 const LoginScreen = () => {
   const navigation = useNavigation();
@@ -96,8 +86,7 @@ const LoginScreen = () => {
   const passwordValue = useWatch({ control, name: 'password' });
 
   const isFormValid =
-    isDevMockLogin(emailValue ?? '', passwordValue ?? '') ||
-    (EMAIL_REGEX.test(emailValue?.trim() ?? '') && (passwordValue?.length ?? 0) >= 6);
+    EMAIL_REGEX.test(emailValue?.trim() ?? '') && (passwordValue?.length ?? 0) >= 6;
 
   const showCredentialsError = loginSubmitError || Boolean(authError);
 
@@ -167,14 +156,6 @@ const LoginScreen = () => {
     async (data: FormData) => {
       const { email, password } = data;
 
-      if (isDevMockLogin(email, password)) {
-        setLoginSubmitError(false);
-        dispatch(clearAuthError());
-        successHaptic?.();
-        navigation.navigate('LoginPreview' as never);
-        return;
-      }
-
       dispatch(resetAuth());
 
       try {
@@ -190,6 +171,7 @@ const LoginScreen = () => {
           return;
         }
 
+        dispatch(resetFilters());
         await completeLoginSuccess(email, password);
       } catch {
         setLoginSubmitError(true);
@@ -204,12 +186,6 @@ const LoginScreen = () => {
   };
 
   const handleEnterPress = () => {
-    const email = emailValue ?? '';
-    const password = passwordValue ?? '';
-    if (isDevMockLogin(email, password)) {
-      void performLogin({ email, password });
-      return;
-    }
     handleSubmit(onSubmit)();
   };
 
@@ -343,12 +319,7 @@ const LoginScreen = () => {
               name="password"
               rules={{
                 required: i18n.t('LOGIN.PASSWORD_REQUIRED'),
-                validate: value => {
-                  if (isDevMockLogin(emailValue ?? '', value)) {
-                    return true;
-                  }
-                  return (value?.length ?? 0) >= 6 || i18n.t('LOGIN.PASSWORD_ERROR');
-                },
+                minLength: { value: 6, message: i18n.t('LOGIN.PASSWORD_ERROR') },
               }}
               render={({ field: { onChange, onBlur, value } }) => (
                 <AuthInput

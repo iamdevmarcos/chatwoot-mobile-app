@@ -35,7 +35,7 @@ export const TextBubble = (props: TextBubbleProps) => {
 
   const displayContent = hasTranslations && !showOriginal ? translatedText : content || '';
 
-  const toggleTextColor = variant === MESSAGE_VARIANTS.USER ? 'text-blue-200' : 'text-blue-700';
+  const toggleTextColor = 'text-blue-700';
 
   const renderContent = () => (
     <React.Fragment>

@@ -1,7 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useSplitView } from '@/navigation/split/SplitViewContext';
 import React, { useMemo } from 'react';
-import { Alert, Linking, Platform, Pressable, Text } from 'react-native';
+import { Platform, Pressable, Text } from 'react-native';
 import {
   pick,
   types as documentPickerTypes,
@@ -9,8 +9,7 @@ import {
   isErrorWithCode,
   type DocumentPickerResponse,
 } from '@react-native-documents/picker';
-import { Asset, launchCamera, launchImageLibrary } from 'react-native-image-picker';
-import { PERMISSIONS, request, RESULTS } from 'react-native-permissions';
+import type { Asset } from 'react-native-image-picker';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -26,86 +25,44 @@ import {
 } from '@/svg-icons';
 import { isAWhatsAppChannel, useHaptic, useScaleAnimation } from '@/utils';
 import { Icon } from '@/components-next/common';
-import { MAXIMUM_FILE_UPLOAD_SIZE } from '@/constants';
 import i18n from '@/i18n';
 import { showToast } from '@/utils/toastUtils';
-import { findFileSize } from '@/utils/fileUtils';
+import {
+  assetWithinUploadLimit,
+  pickFromCamera,
+  pickFromGallery,
+  pickPhotosAndVideos,
+} from '@/utils/conversationMediaPicker';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 
 export const handleOpenPhotosLibrary = async (dispatch: AppDispatch) => {
-  const pickedAssets = await launchImageLibrary({
-    quality: 1,
-    selectionLimit: 4,
-    mediaType: 'mixed',
-    presentationStyle: 'formSheet',
-  });
-  if (pickedAssets.didCancel) {
-  } else if (pickedAssets.errorCode) {
-    Alert.alert(
-      'Permission Denied',
-      pickedAssets.errorMessage ||
-        'The permission to access the photo library has been denied and cannot be requested again. Please enable it in your device settings if you wish to access photos from your library.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Open Settings',
-          onPress: () => {
-            // Open app settings
-            Linking.openSettings();
-          },
-        },
-      ],
-      { cancelable: false },
-    );
-  } else {
-    if (pickedAssets.assets && pickedAssets.assets?.length > 0) {
-      validateFileAndSetAttachments(dispatch, pickedAssets.assets[0]);
-    }
+  const assets = await pickFromGallery();
+  if (assets.length > 0) {
+    validateFileAndSetAttachments(dispatch, assets[0]);
   }
 };
 
 export const handleLaunchCamera = async (dispatch: AppDispatch) => {
-  request(Platform.OS === 'ios' ? PERMISSIONS.IOS.CAMERA : PERMISSIONS.ANDROID.CAMERA).then(
-    async result => {
-      if (RESULTS.BLOCKED === result) {
-        Alert.alert(
-          'Permission Denied',
-          'The permission to access the camera has been denied and cannot be requested again. Please enable it in your device settings if you wish to use the camera feature.',
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Open Settings',
-              onPress: () => {
-                // Open app settings
-                Linking.openSettings();
-              },
-            },
-          ],
-          { cancelable: false },
-        );
-      }
-      if (RESULTS.GRANTED === result) {
-        const imageResult = await launchCamera({
-          presentationStyle: 'formSheet',
-          mediaType: 'mixed',
-        });
-        if (imageResult.didCancel) {
-        } else if (imageResult.errorCode) {
-        } else {
-          if (imageResult.assets && imageResult.assets?.length > 0) {
-            validateFileAndSetAttachments(dispatch, imageResult.assets[0]);
-          }
-        }
-      }
-    },
-  );
+  const assets = await pickFromCamera();
+  if (assets.length > 0) {
+    validateFileAndSetAttachments(dispatch, assets[0]);
+  }
+};
+
+export const handlePickPhotosAndVideos = async (dispatch: AppDispatch) => {
+  const assets = await pickPhotosAndVideos();
+  const accepted: Asset[] = [];
+  for (const asset of assets) {
+    if (assetWithinUploadLimit(asset)) {
+      accepted.push(asset);
+    } else {
+      showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+    }
+  }
+  if (accepted.length) {
+    dispatch(updateAttachments(accepted));
+  }
 };
 
 /**
@@ -194,8 +151,7 @@ const TEMPLATES_MENU_OPTION = {
 };
 
 export const validateFileAndSetAttachments = async (dispatch: AppDispatch, attachment: Asset) => {
-  const { fileSize } = attachment;
-  if (fileSize !== undefined && findFileSize(fileSize) <= MAXIMUM_FILE_UPLOAD_SIZE) {
+  if (assetWithinUploadLimit(attachment)) {
     dispatch(updateAttachments([attachment]));
   } else {
     showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });

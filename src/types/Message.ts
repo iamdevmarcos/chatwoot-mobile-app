@@ -117,6 +117,7 @@ export interface Message {
   id: number;
   attachments: ImageMetadata[];
   content: string;
+  transcribedText?: string | null;
   contentAttributes?: MessageContentAttributes | null;
   contentType: ContentType;
   call?: MessageCall | null;

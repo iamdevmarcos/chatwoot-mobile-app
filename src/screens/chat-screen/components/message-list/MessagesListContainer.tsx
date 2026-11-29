@@ -326,7 +326,7 @@ export const MessagesListContainer = () => {
   // target lands on a recoverable empty state instead of a permanent spinner.
   if (messageId && isSearchLoading) {
     return (
-      <View style={tailwind.style('flex-1 bg-white justify-center items-center')}>
+      <View style={tailwind.style('flex-1 justify-center items-center')}>
         <ActivityIndicator />
       </View>
     );
@@ -334,7 +334,7 @@ export const MessagesListContainer = () => {
 
   return (
     <PlatformSpecificKeyboardWrapperComponent
-      style={tailwind.style('flex-1 bg-white')}
+      style={tailwind.style('flex-1')}
       interpolator="linear">
       <View
         style={[
@@ -359,7 +359,7 @@ export const MessagesListContainer = () => {
       {!isListVisible && messageId && (
         <View
           pointerEvents="none"
-          style={tailwind.style('flex-1 bg-white justify-center items-center absolute inset-0')}>
+          style={tailwind.style('flex-1 justify-center items-center absolute inset-0')}>
           <ActivityIndicator />
         </View>
       )}

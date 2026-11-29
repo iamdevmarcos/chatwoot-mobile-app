@@ -13,6 +13,7 @@ import { tailwind } from '@/theme';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { resetSettings } from '@/store/settings/settingsSlice';
 import { authActions } from '@/store/auth/authActions';
+import { resetFilters } from '@/store/conversation/conversationFilterSlice';
 import { resetAuth, clearAuthError } from '@/store/auth/authSlice';
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import i18n from '@/i18n';
@@ -102,6 +103,7 @@ const MFAScreen = () => {
         return;
       }
 
+      dispatch(resetFilters());
       verificationStatus.value = 'correct';
 
       // The app will automatically navigate to main app when user is set in auth state

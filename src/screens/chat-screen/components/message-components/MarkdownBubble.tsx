@@ -18,7 +18,7 @@ type MarkdownBubbleProps = {
 
 const variantTextMap = {
   [MESSAGE_VARIANTS.AGENT]: 'text-gray-950',
-  [MESSAGE_VARIANTS.USER]: 'text-white',
+  [MESSAGE_VARIANTS.USER]: 'text-gray-950',
   [MESSAGE_VARIANTS.BOT]: 'text-gray-950',
   [MESSAGE_VARIANTS.TEMPLATE]: 'text-gray-950',
   [MESSAGE_VARIANTS.ERROR]: 'text-white',

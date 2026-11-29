@@ -48,15 +48,29 @@ import type { AxiosRequestConfig } from 'axios';
 
 export class ConversationService {
   static async getConversations(payload: ConversationPayload): Promise<ConversationListResponse> {
-    const { status, assigneeType, page, sortBy, inboxId = 0 } = payload;
+    const { status, assigneeType, page, sortBy, inboxId = 0, labels, conversationType } = payload;
 
-    const params = {
+    const params: {
+      inbox_id: number | null;
+      assignee_type: ConversationPayload['assigneeType'];
+      status: ConversationPayload['status'];
+      page: number;
+      sort_by: ConversationPayload['sortBy'];
+      labels?: string[];
+      conversation_type?: ConversationPayload['conversationType'];
+    } = {
       inbox_id: inboxId || null,
       assignee_type: assigneeType,
-      status: status,
-      page: page,
+      status,
+      page,
       sort_by: sortBy,
     };
+    if (labels && labels.length > 0) {
+      params.labels = labels;
+    }
+    if (conversationType) {
+      params.conversation_type = conversationType;
+    }
     const response = await apiService.get<ConversationListAPIResponse>('conversations', {
       params,
     });

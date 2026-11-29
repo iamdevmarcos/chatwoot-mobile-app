@@ -292,9 +292,21 @@
     "READ_DOCS": "Ler documentação",
     "CHAT_WITH_US": "Fale conosco no chat",
     "LOGOUT": "Sair",
+    "LOGOUT_TITLE": "Sair da conta?",
+    "LOGOUT_MESSAGE": "A sessão deste aparelho será encerrada. Dá para entrar de novo quando quiser.",
+    "LOGOUT_CANCEL": "Cancelar",
     "SUBMIT": "Enviar",
     "SET_LANGUAGE": "Configurar Idioma",
-    "DEBUG_ACTIONS": "Ações de Depuração"
+    "DEBUG_ACTIONS": "Ações de Depuração",
+    "PROFILE_PICTURE_TITLE": "Foto do perfil",
+    "PROFILE_PICTURE_CAMERA": "Tirar foto",
+    "PROFILE_PICTURE_LIBRARY": "Escolher da galeria",
+    "PROFILE_PICTURE_REMOVE": "Remover foto",
+    "PROFILE_PICTURE_REMOVE_TITLE": "Remover foto do perfil?",
+    "PROFILE_PICTURE_REMOVE_MESSAGE": "O perfil vai mostrar suas iniciais no lugar da foto.",
+    "PROFILE_PICTURE_SUCCESS": "Foto do perfil atualizada",
+    "PROFILE_PICTURE_REMOVE_SUCCESS": "Foto do perfil removida",
+    "PROFILE_PICTURE_ERROR": "Não foi possível atualizar a foto. Tente novamente."
   },
   "NOTIFICATION": {
     "HEADER_TITLE": "Notificações",

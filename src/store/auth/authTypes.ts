@@ -61,6 +61,12 @@ export interface ProfileResponse {
   user: User;
 }
 
+export type ProfileAvatarFile = {
+  uri: string;
+  fileName: string;
+  type: string;
+};
+
 export interface WorkPreferencesPayload {
   profile: {
     account_id: number;

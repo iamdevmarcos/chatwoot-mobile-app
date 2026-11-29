@@ -7,20 +7,8 @@ import ForgotPassword from '@/screens/auth/ForgotPassword';
 import MFAScreen from '@/screens/auth/MFAScreen';
 import LoginPreviewScreen from '@/screens/auth/LoginPreviewScreen';
 import ChatPreviewScreen from '@/screens/auth/ChatPreviewScreen';
-
-export type AuthStackParamList = {
-  Login: undefined;
-  ResetPassword: undefined;
-  ConfigureURL: undefined;
-  MFAScreen: undefined;
-  LoginPreview: undefined;
-  ChatPreview: {
-    title: string;
-    initials: string;
-    avatarColor: string;
-    hasStatusRing: boolean;
-  };
-};
+export type { AuthStackParamList } from './authStackTypes';
+import type { AuthStackParamList } from './authStackTypes';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
@@ -32,6 +20,7 @@ export const AuthStack = () => {
           headerShown: false,
           statusBarStyle: 'dark',
           contentStyle: { backgroundColor: '#FFFFFF' },
+          gestureEnabled: false,
         }}
         name="Login"
         component={Login}

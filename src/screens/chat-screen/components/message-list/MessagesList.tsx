@@ -30,10 +30,10 @@ const DateSection = ({ item }: DateSectionProps) => {
   const tailwind = useTailwind();
   return (
     <Animated.View style={tailwind.style('flex flex-row justify-center items-center py-4')}>
-      <Animated.View style={tailwind.style('rounded-lg py-1 px-[7px] bg-blackA-A3')}>
+      <Animated.View style={tailwind.style('rounded-lg py-1 px-[7px] bg-white')}>
         <Animated.Text
           style={tailwind.style(
-            'text-cxs font-inter-420-20 tracking-[0.32px] text-blackA-A11 leading-[15px]',
+            'text-cxs font-inter-420-20 tracking-[0.32px] text-[#667781] leading-[15px]',
           )}>
           {item.date}
         </Animated.Text>
@@ -128,8 +128,10 @@ export const MessagesList = ({
   });
 
   return (
-    <Animated.View style={[tailwind.style('flex-1 min-h-10'), animatedFlashlistStyle]}>
+    <Animated.View
+      style={[tailwind.style('flex-1 min-h-10 bg-transparent'), animatedFlashlistStyle]}>
       <AnimatedFlashlist
+        style={{ backgroundColor: 'transparent' }}
         onLoad={() => {
           // Search navigation positions once items are drawn (measured), so
           // scroll-to-target lands accurately.

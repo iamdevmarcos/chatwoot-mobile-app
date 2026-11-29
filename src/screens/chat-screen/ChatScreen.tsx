@@ -42,6 +42,7 @@ import { IOS_DESIGN, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
 import { handOffToSplitView } from '@/navigation/split/splitHandoff';
 import { SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
+import { ChatWallpaper } from '@/screens/auth/login-preview/ChatWallpaper';
 import { PaneErrorState } from './PaneErrorState';
 
 export const ChatWindow = (props: ChatScreenProps) => {
@@ -114,10 +115,15 @@ const ChatScreenWrapper = (props: ChatScreenProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxId]);
 
+  const tailwind = useTailwind();
+
   return (
     <SlaPillVisibilityContext.Provider value={slaPillVisibility}>
-      <ChatHeaderContainer name={name || ''} imageSrc={{ uri: thumbnail || '' }} />
-      <ConversationPagerView {...props} />
+      <Animated.View style={tailwind.style('flex-1')}>
+        <ChatWallpaper />
+        <ChatHeaderContainer name={name || ''} imageSrc={{ uri: thumbnail || '' }} />
+        <ConversationPagerView {...props} />
+      </Animated.View>
     </SlaPillVisibilityContext.Provider>
   );
 };
@@ -195,7 +201,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     const screen = (
       <SafeAreaView
         edges={isInDetailPane ? ['top'] : ['top', 'left', 'right']}
-        style={tailwind.style('flex-1 bg-white')}>
+        style={[tailwind.style('flex-1'), { backgroundColor: '#F5F1EB' }]}>
         {isInDetailPane || sideTabBar ? <Animated.View style={{ height: paneTopMargin }} /> : null}
         {/* Remount the chat subtree when the conversation or account changes so its
             account-scoped data (agents, teams, participants, canned responses) refetches. */}

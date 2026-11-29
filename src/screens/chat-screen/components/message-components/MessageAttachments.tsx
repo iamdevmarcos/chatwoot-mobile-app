@@ -8,6 +8,7 @@ import { ImageMetadata, Message } from '@/types';
 import { Icon } from '@/components-next';
 import { ATTACHMENT_TYPES, ORIENTATION, TEXT_MAX_WIDTH } from '@/constants';
 import { groupAttachmentsByType } from '@/utils/attachmentUtils';
+import { messageAudioTranscript } from '@/utils/audioTranscript';
 import i18n from '@/i18n';
 
 import { ImageBubbleContainer, ImageThumbnail } from './ImageBubble';
@@ -47,6 +48,7 @@ export const MessageAttachments = (props: MessageAttachmentsProps) => {
   // contents are aligned inside each row instead.
   const rowAlignment = orientation === ORIENTATION.RIGHT ? 'justify-end' : 'justify-start';
   const { media, recordings, files, locations } = groupAttachmentsByType(attachments);
+  const transcript = recordings.length > 0 ? messageAudioTranscript(item) : null;
 
   // Thumbnails sit side by side and wrap; full-width media stacks.
   const mediaItemStyle = isThumbnail ? '' : `flex flex-row my-2 ${rowAlignment}`;
@@ -112,18 +114,31 @@ export const MessageAttachments = (props: MessageAttachmentsProps) => {
         </Animated.View>
       ) : null}
 
-      {recordings.map((attachment, index) => (
+      {recordings.length > 0 ? (
         <Animated.View
-          key={`audio-${attachment.id ?? index}`}
-          style={tailwind.style('flex flex-row items-center my-2', rowAlignment)}>
-          <AudioBubble
-            audioSrc={attachment.dataUrl}
-            contentType={attachment.contentType}
-            extension={attachment.extension}
-            variant={variant}
-          />
+          style={tailwind.style(rowAlignment === 'justify-end' ? 'items-end' : 'items-start')}>
+          {recordings.map((attachment, index) => (
+            <Animated.View
+              key={`audio-${attachment.id ?? index}`}
+              style={tailwind.style('w-full flex flex-row items-center', rowAlignment)}>
+              <AudioBubble
+                audioSrc={attachment.dataUrl}
+                contentType={attachment.contentType}
+                extension={attachment.extension}
+                variant={variant}
+              />
+            </Animated.View>
+          ))}
+          {transcript ? (
+            <Animated.Text
+              style={tailwind.style(
+                'mt-1 self-stretch rounded-lg bg-blackA-A4 px-2 py-1.5 text-xs italic leading-4 font-inter-normal-20 text-gray-950',
+              )}>
+              {transcript}
+            </Animated.Text>
+          ) : null}
         </Animated.View>
-      ))}
+      ) : null}
 
       {files.map((attachment, index) => (
         <Animated.View

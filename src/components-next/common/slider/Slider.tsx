@@ -112,11 +112,11 @@ export const Slider = (props: SliderProps) => {
     <Animated.View style={tailwind.style('flex flex-row flex-1 mx-1.5')}>
       <Animated.View
         onLayout={handleLayout}
-        style={tailwind.style('relative rounded-2xl flex-1 h-1', trackColor)}
+        style={tailwind.style('relative rounded-full flex-1 h-1.5', trackColor)}
       />
       <Animated.View
         style={[
-          tailwind.style('absolute rounded-2xl flex-1 w-1/2 h-1', filledTrackColor),
+          tailwind.style('absolute left-0 top-0 rounded-full h-1.5', filledTrackColor),
           animatedFilledTrack,
         ]}
       />
