@@ -16,4 +16,5 @@ export type Inbox = {
   voiceEnabled?: boolean;
   messageTemplates?: WhatsAppMessageTemplate[];
   contentTemplates?: TwilioContentTemplates;
+  hasSalesMethods?: boolean;
 };

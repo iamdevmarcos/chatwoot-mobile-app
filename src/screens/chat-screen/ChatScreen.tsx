@@ -44,6 +44,7 @@ import { SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
 import { ChatWallpaper, chatPaperColor } from '@/screens/auth/login-preview/ChatWallpaper';
 import { PaneErrorState } from './PaneErrorState';
+import { ConversationSidePanels } from './side-panels/ConversationSidePanels';
 
 export const ChatWindow = (props: ChatScreenProps) => {
   const tailwind = useTailwind();
@@ -122,6 +123,7 @@ const ChatScreenWrapper = (props: ChatScreenProps) => {
       <Animated.View style={tailwind.style('flex-1')}>
         <ChatHeaderContainer name={name || ''} imageSrc={{ uri: thumbnail || '' }} />
         <ConversationPagerView {...props} />
+        <ConversationSidePanels />
       </Animated.View>
     </SlaPillVisibilityContext.Provider>
   );

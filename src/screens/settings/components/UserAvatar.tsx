@@ -9,12 +9,18 @@ import {
   ViewProps,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { AvailabilityStatus } from '@/types/common/AvailabilityStatus';
 
-import { cx, styleAdapter } from '@/utils';
-import { userStatusList } from '@/constants';
+import { styleAdapter } from '@/utils';
 import { CameraIcon } from '@/svg-icons';
+import i18n from 'i18n';
 
+const AVATAR_SIZE = 144;
+const AVATAR_RADIUS = AVATAR_SIZE / 2;
+const CAMERA_BADGE_SIZE = 30;
+const CAMERA_ICON_SIZE = 16;
+const CAMERA_RING_WIDTH = 2.5;
+const BADGE_CENTER_OFFSET = AVATAR_RADIUS * 0.146;
+const CAMERA_BADGE_EDGE = BADGE_CENTER_OFFSET - CAMERA_BADGE_SIZE / 2;
 function getInitials(name: string) {
   if (!name) {
     return;
@@ -29,35 +35,6 @@ function getInitials(name: string) {
   return initials.toUpperCase();
 }
 
-const getBgColorBasedOnStatus = (status: AvailabilityStatus) => {
-  return userStatusList.find(value => value.status === status)?.statusColor || '';
-};
-
-const STATUS_INSET = 2;
-
-const AvatarStatus = ({
-  status,
-  parentsBackground,
-  side,
-}: {
-  status: AvailabilityStatus;
-  parentsBackground: string;
-  side: 'left' | 'right';
-}) => {
-  const tailwind = useTailwind();
-  const bgColor = getBgColorBasedOnStatus(status);
-  return (
-    <View
-      style={[
-        tailwind.style('absolute border-[1.5px] border-white bg-white rounded-full bottom-[2px]'),
-        side === 'left' ? { left: STATUS_INSET } : { right: STATUS_INSET },
-        { borderColor: tailwind.color(parentsBackground) },
-      ]}>
-      <View style={tailwind.style(cx('rounded-full h-4 w-4', bgColor))} />
-    </View>
-  );
-};
-
 const AvatarImage = ({
   src,
   handleFallback,
@@ -70,33 +47,15 @@ const AvatarImage = ({
   return (
     <Image
       source={source}
-      style={tailwind.style('rounded-full h-24 w-24')}
+      style={tailwind.style('rounded-full', { width: AVATAR_SIZE, height: AVATAR_SIZE })}
       onError={handleFallback}
     />
   );
 };
 
 export interface UserAvatarProps extends ViewProps {
-  /**
-   * The image source (either a remote URL or a local file resource).
-   * Check https://reactnative.dev/docs/image#imagesource
-   */
   src?: string | ImageSourcePropType;
-  /**
-   * Name prop used for `alt` & calculate placeholder initials.
-   */
   name: string;
-  /**
-   * Shows AvatarBadge with the given type
-   *
-   * @default none
-   */
-  status?: AvailabilityStatus;
-  /**
-   * StatusIndicator's Background Color & StatusIndicator Ring Color.
-   *
-   * @default "text-white"
-   */
   parentsBackground: string;
   onPress?: () => void;
   isUpdating?: boolean;
@@ -107,7 +66,6 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
   const {
     name,
     src,
-    status,
     parentsBackground = 'text-white',
     onPress,
     isUpdating = false,
@@ -115,6 +73,7 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
     ...boxProps
   } = props;
 
+  const ringColor = tailwind.color(parentsBackground) ?? '#FFFFFF';
   const isSourceAvailable = useMemo(() => (src ? true : false), [src]);
   const [imageAvailable, setImageAvailable] = useState(isSourceAvailable);
   const loadFallback = () => setImageAvailable(false);
@@ -147,26 +106,31 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
       ) : null}
       {onPress && !isUpdating ? (
         <View
-          style={tailwind.style(
-            'absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full border-[1.5px] border-white bg-gray-900',
-          )}>
-          <View style={tailwind.style('h-4 w-4')}>
+          pointerEvents="none"
+          style={[
+            tailwind.style(
+              'absolute items-center justify-center rounded-full bg-gray-900',
+            ),
+            {
+              width: CAMERA_BADGE_SIZE,
+              height: CAMERA_BADGE_SIZE,
+              right: CAMERA_BADGE_EDGE,
+              bottom: CAMERA_BADGE_EDGE,
+              borderWidth: CAMERA_RING_WIDTH,
+              borderColor: ringColor,
+            },
+          ]}>
+          <View style={{ width: CAMERA_ICON_SIZE, height: CAMERA_ICON_SIZE }}>
             <CameraIcon stroke="#FFFFFF" />
           </View>
         </View>
-      ) : null}
-      {status ? (
-        <AvatarStatus
-          parentsBackground={parentsBackground}
-          status={status}
-          side={onPress ? 'left' : 'right'}
-        />
       ) : null}
     </>
   );
 
   const containerStyle = [
-    tailwind.style('relative items-center justify-center bg-gray-100 rounded-full h-24 w-24'),
+    tailwind.style('relative items-center justify-center bg-gray-100 rounded-full'),
+    { width: AVATAR_SIZE, height: AVATAR_SIZE },
     styleAdapter(style),
   ];
 
@@ -174,7 +138,7 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={name}
+        accessibilityLabel={i18n.t('SETTINGS.PROFILE_PICTURE_A11Y')}
         disabled={isUpdating}
         onPress={onPress}
         style={containerStyle}

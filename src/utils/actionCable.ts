@@ -61,6 +61,10 @@ import { systemCall, systemEndReason } from '@/services/voice/systemCall';
 
 import { callActions } from '@/store/call/callActions';
 import { clearActiveCall, clearLocalCall } from '@/store/call/callSlice';
+import {
+  emitCommercialUpdated,
+  emitSalesMethodUpdated,
+} from '@/screens/chat-screen/side-panels/sidePanelEvents';
 
 interface ActionCableConfig {
   pubSubToken: string;
@@ -96,6 +100,12 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,
       'voice_call.ended': this.onVoiceCallEnded,
+      'sales_method.updated': this.onSalesMethodUpdated,
+      'crm.scheduled_action.updated': this.onCommercialUpdated,
+      'kanban.lead.created': this.onCommercialUpdated,
+      'kanban.lead.updated': this.onCommercialUpdated,
+      'kanban.lead.deleted': this.onCommercialUpdated,
+      'kanban.lead.moved': this.onCommercialUpdated,
 
       // TODO: Handle all these events later
       // 'conversation.contact_changed': this.onConversationContactChange,
@@ -322,6 +332,14 @@ class ActionCableConnector extends BaseActionCableConnector {
       clearTimeout(this.CancelTyping[conversationId]!);
       this.CancelTyping[conversationId] = null;
     }
+  };
+
+  onSalesMethodUpdated = (data: { conversation_id?: number }) => {
+    emitSalesMethodUpdated(data.conversation_id ?? null);
+  };
+
+  onCommercialUpdated = (data: { conversation_id?: number }) => {
+    emitCommercialUpdated(data.conversation_id ?? null);
   };
 
   onPresenceUpdate = (data: PresenceUpdateData) => {

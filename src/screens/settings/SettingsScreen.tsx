@@ -14,6 +14,7 @@ import i18n from 'i18n';
 
 import { BottomSheetHeader, Button, AvailabilityStatusList, SettingsList } from '@/components-next';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
+import { ProfileAvailabilityLabel } from './components/ProfileAvailabilityLabel';
 import { UserAvatar } from './components/UserAvatar';
 
 import { useRefsContext } from '@/context';
@@ -226,8 +227,7 @@ const SettingsScreen = () => {
         <Animated.View style={tailwind.style('flex justify-center items-center pt-4 gap-4')}>
           <UserAvatar
             src={displayAvatarUrl}
-            name={name}
-            status={availabilityStatus}
+            name={name ?? ''}
             parentsBackground={pageBackground}
             onPress={openPhotoOptions}
             isUpdating={isUpdatingAvatar}
@@ -236,6 +236,10 @@ const SettingsScreen = () => {
             <Animated.Text style={tailwind.style('text-[22px] font-inter-580-24 text-gray-950')}>
               {name}
             </Animated.Text>
+            <ProfileAvailabilityLabel
+              status={availabilityStatus}
+              surfaceBackground={pageBackground}
+            />
             <Animated.Text
               style={tailwind.style(
                 'text-[15px] font-inter-420-20 leading-[17.25px] text-gray-900',
