@@ -328,6 +328,9 @@ const conversationSlice = createSlice({
         }
         conversation.muted = false;
       })
+      .addCase(conversationActions.deleteConversation.fulfilled, (state, action) => {
+        conversationAdapter.removeOne(state, action.payload.conversationId);
+      })
       .addCase(conversationActions.markMessagesUnread.fulfilled, (state, action) => {
         const { conversationId, unreadCount, agentLastSeenAt } = action.payload;
         const conversation = state.entities[conversationId];

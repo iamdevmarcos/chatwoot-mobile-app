@@ -253,6 +253,20 @@ describe('conversation reducer', () => {
     expect(state.entities[conversation.id]?.status).toBe('resolved');
     expect(state.entities[conversation.id]?.updatedAt).toBe(200);
   });
+
+  it('removes a deleted conversation', () => {
+    let state = conversationReducer(undefined, addConversation(conversation));
+    state = conversationReducer(
+      state,
+      conversationActions.deleteConversation.fulfilled(
+        { conversationId: conversation.id },
+        'request-id',
+        { conversationId: conversation.id },
+      ),
+    );
+
+    expect(state.entities[conversation.id]).toBeUndefined();
+  });
 });
 
 describe('fetchPreviousMessages first load', () => {

@@ -172,6 +172,23 @@ describe('ConversationService', () => {
     expect(apiService.post).toHaveBeenCalledWith('conversations/1/mute');
   });
 
+  it('sends an email transcript', async () => {
+    await ConversationService.sendEmailTranscript({
+      conversationId: 1,
+      email: 'pedro@cria.chat',
+    });
+
+    expect(apiService.post).toHaveBeenCalledWith('conversations/1/transcript', {
+      email: 'pedro@cria.chat',
+    });
+  });
+
+  it('deletes a conversation', async () => {
+    await ConversationService.deleteConversation({ conversationId: 1 });
+
+    expect(apiService.delete).toHaveBeenCalledWith('conversations/1');
+  });
+
   it('should retry a message', async () => {
     (apiService.post as jest.Mock).mockResolvedValueOnce({ data: { id: 12 } });
 

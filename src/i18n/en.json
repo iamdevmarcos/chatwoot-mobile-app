@@ -99,6 +99,14 @@
       "SELECTED_COUNT": "%{count} Selected",
       "DONE": "Done",
       "MORE": "More",
+      "AI_STATUS": {
+        "TRIGGER": "AI status",
+        "TITLE": "AI status",
+        "SUBTITLE": "conversation #%{id}",
+        "ERROR_TITLE": "Couldn't load AI status",
+        "ERROR_DESCRIPTION": "We couldn't reach the AI service. Check your connection and try again.",
+        "RETRY": "Try again"
+      },
       "BACK_TO_MESSAGES": "Back to messages",
       "BACK": "Back",
       "VOICE_CALL_FAILED": "Could not start the call.",
@@ -261,6 +269,44 @@
     "NO_CONTENT": "No content available",
     "ASSIGN_CHANGE": "Conversation Assignee changed",
     "TEAM_CHANGE": "Conversation Team changed",
+    "MORE_ACTIONS": {
+      "RESOLVE": "Resolve",
+      "OPEN": "Open",
+      "REOPEN": "Reopen",
+      "SNOOZE": "Snooze",
+      "PENDING": "Mark as pending",
+      "SEARCH": "Search in conversation",
+      "MUTE": "Block contact",
+      "UNMUTE": "Unblock contact",
+      "SEND_TRANSCRIPT": "Send transcript",
+      "DELETE": "Delete conversation",
+      "MUTED": "Contact blocked",
+      "UNMUTED": "Contact unblocked"
+    },
+    "SEARCH_IN": {
+      "PLACEHOLDER": "Search messages and files",
+      "NO_RESULTS": "No results",
+      "LOAD_MORE": "Search in older messages"
+    },
+    "TRANSCRIPT": {
+      "TITLE": "Send transcript",
+      "DESC": "Choose who should receive the conversation transcript.",
+      "TO_CONTACT": "Send to contact",
+      "TO_ASSIGNEE": "Send to assignee",
+      "TO_OTHER": "Send to another email",
+      "EMAIL_PLACEHOLDER": "Email",
+      "SEND": "Send",
+      "SUCCESS": "Transcript sent",
+      "ERROR": "Couldn't send the transcript. Try again."
+    },
+    "DELETE": {
+      "TITLE": "Delete conversation #%{conversationId}?",
+      "DESCRIPTION": "This can't be undone.",
+      "CONFIRM": "Delete",
+      "CANCEL": "Cancel",
+      "SUCCESS": "Conversation deleted",
+      "ERROR": "Couldn't delete the conversation. Try again."
+    },
     "STATUS_CHANGE": "Conversation Status changed",
     "REQUIRED_ATTRIBUTES": {
       "TITLE": "Required info",

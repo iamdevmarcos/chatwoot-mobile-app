@@ -60,7 +60,17 @@
   "CONVERSATION": {
     "HEADER": {
       "TITLE": "Conversas",
-      "CLEAR_FILTER": "Limpar"
+      "CLEAR_FILTER": "Limpar",
+      "CLOSE": "Fechar",
+      "MORE": "Mais",
+      "AI_STATUS": {
+        "TRIGGER": "Status da IA",
+        "TITLE": "Status da IA",
+        "SUBTITLE": "conversa #%{id}",
+        "ERROR_TITLE": "Não foi possível carregar o status da IA",
+        "ERROR_DESCRIPTION": "Não conseguimos acessar o serviço de IA. Verifique sua conexão e tente novamente.",
+        "RETRY": "Tentar novamente"
+      }
     },
     "FILTERS": {
       "AGENT": {
@@ -184,6 +194,44 @@
     "NO_CONTENT": "Nenhum conteúdo disponível",
     "ASSIGN_CHANGE": "Responsável da conversa alterado",
     "TEAM_CHANGE": "Time alterado",
+    "MORE_ACTIONS": {
+      "RESOLVE": "Resolver",
+      "OPEN": "Abrir",
+      "REOPEN": "Reabrir",
+      "SNOOZE": "Adiar",
+      "PENDING": "Deixar pendente",
+      "SEARCH": "Buscar na conversa",
+      "MUTE": "Bloquear contato",
+      "UNMUTE": "Desbloquear contato",
+      "SEND_TRANSCRIPT": "Enviar transcrição",
+      "DELETE": "Excluir conversa",
+      "MUTED": "Contato bloqueado",
+      "UNMUTED": "Contato desbloqueado"
+    },
+    "SEARCH_IN": {
+      "PLACEHOLDER": "Buscar mensagens e arquivos",
+      "NO_RESULTS": "Nenhum resultado",
+      "LOAD_MORE": "Buscar em mensagens anteriores"
+    },
+    "TRANSCRIPT": {
+      "TITLE": "Enviar transcrição",
+      "DESC": "Escolha quem deve receber a transcrição da conversa.",
+      "TO_CONTACT": "Enviar para o contato",
+      "TO_ASSIGNEE": "Enviar para o responsável",
+      "TO_OTHER": "Enviar para outro e-mail",
+      "EMAIL_PLACEHOLDER": "E-mail",
+      "SEND": "Enviar",
+      "SUCCESS": "Transcrição enviada",
+      "ERROR": "Não foi possível enviar a transcrição. Tente novamente."
+    },
+    "DELETE": {
+      "TITLE": "Excluir conversa #%{conversationId}?",
+      "DESCRIPTION": "Esta ação não pode ser desfeita.",
+      "CONFIRM": "Excluir",
+      "CANCEL": "Cancelar",
+      "SUCCESS": "Conversa excluída",
+      "ERROR": "Não foi possível excluir a conversa. Tente novamente."
+    },
     "STATUS_CHANGE": "Situação da conversa alterada",
     "PRIORITY_CHANGE": "Prioridade da conversa alterada",
     "PARTICIPANT_CHANGE": "Participante da conversa alterado",

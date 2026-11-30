@@ -1,4 +1,5 @@
 export * from './Add';
+export * from './Bot';
 export * from './AddParticipant';
 export * from './AttachFile';
 export * from './Attachment';

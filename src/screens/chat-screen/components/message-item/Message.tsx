@@ -5,6 +5,8 @@ import Animated from 'react-native-reanimated';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
+import { selectUser, selectUserThumbnail } from '@/store/auth/authSelectors';
+import { selectAssignableAgentsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { useChatWindowContext } from '@/context';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { IOS_DESIGN, isPhoneNumberName, unixTimestampToReadableTime, useHaptic } from '@/utils';
@@ -36,34 +38,54 @@ import {
 } from '@/constants';
 import i18n from '@/i18n';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { CopyIcon, Trash, ReplyIcon, TranslateIcon } from '@/svg-icons';
+import { CopyIcon, Trash, ReplyIcon, TranslateIcon, LockIcon } from '@/svg-icons';
 import { setQuoteMessage } from '@/store/conversation/sendMessageSlice';
 import { inboxSupportsReplyTo, isAWhatsAppChannel } from '@/utils';
 import { MenuOption, MessageMenu } from '../message-menu';
 import { View, Text } from 'react-native';
 import { useContainerWidth } from '@/context';
-import { Avatar } from '@/components-next';
+import { Avatar, Icon } from '@/components-next';
 import { useTargetMessageAnimation } from './useTargetMessageAnimation';
 import { useMessageEntrance } from './useMessageEntrance';
 import { BubbleTail } from './BubbleTail';
 import { CaptainAvatar } from './CaptainAvatar';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsInDetailPane } from '@/navigation/split/SplitViewContext';
+import { messageBubbleBackgroundClass } from './messageBubbleTheme';
 
 // import { ImageMetadata } from '@/types';
 
 const BOT_SENDER_TYPES: string[] = [SENDER_TYPES.AGENT_BOT, SENDER_TYPES.CAPTAIN_ASSISTANT];
 
-const isBotSender = (senderType?: string) => !!senderType && BOT_SENDER_TYPES.includes(senderType);
+const isBotSender = (senderType?: string) => {
+  if (!senderType) {
+    return false;
+  }
+  const normalized = senderType.toLowerCase();
+  return (
+    normalized === SENDER_TYPES.AGENT_BOT.toLowerCase() ||
+    normalized === SENDER_TYPES.CAPTAIN_ASSISTANT.toLowerCase() ||
+    normalized === 'agentbot' ||
+    BOT_SENDER_TYPES.includes(senderType)
+  );
+};
 
-// Captain assistants are serialized with `avatarUrl`, the other sender types with `thumbnail`.
-const senderAvatarSource = (sender: Message['sender']) => {
+const senderAvatarUri = (sender: Message['sender']): string | null => {
   if (!sender) {
     return null;
   }
-  const avatarUrl = 'avatarUrl' in sender ? sender.avatarUrl : null;
-  const thumbnail = 'thumbnail' in sender ? sender.thumbnail : null;
-  return avatarUrl || thumbnail || null;
+  const extra = sender as { avatar_url?: string | null };
+  const candidates = [
+    'avatarUrl' in sender ? sender.avatarUrl : null,
+    'thumbnail' in sender ? sender.thumbnail : null,
+    extra.avatar_url,
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return null;
 };
 
 const firstName = (name?: string | null) => {
@@ -112,26 +134,6 @@ const variantTextMap = {
   [MESSAGE_VARIANTS.TEMPLATE]: 'text-gray-950',
   [MESSAGE_VARIANTS.ERROR]: 'text-white',
   [MESSAGE_VARIANTS.EMAIL]: 'text-gray-950',
-};
-
-const variantBaseMap = {
-  [MESSAGE_VARIANTS.AGENT]: 'bg-[#D8F5C8]',
-  [MESSAGE_VARIANTS.PRIVATE]: 'bg-amber-100',
-  [MESSAGE_VARIANTS.USER]: 'bg-white',
-  [MESSAGE_VARIANTS.BOT]: 'bg-[#D8F5C8]',
-  [MESSAGE_VARIANTS.TEMPLATE]: 'bg-[#D8F5C8]',
-  [MESSAGE_VARIANTS.ERROR]: 'bg-ruby-700',
-  [MESSAGE_VARIANTS.EMAIL]: 'bg-white',
-  [MESSAGE_VARIANTS.UNSUPPORTED]: 'bg-amber-100 border border-dashed border-amber-700',
-};
-
-const darkVariantBaseMap: Record<string, string> = {
-  ...variantBaseMap,
-  [MESSAGE_VARIANTS.USER]: 'bg-[#083F3A]',
-  [MESSAGE_VARIANTS.AGENT]: 'bg-[#1F1F1F]',
-  [MESSAGE_VARIANTS.BOT]: 'bg-[#1F1F1F]',
-  [MESSAGE_VARIANTS.TEMPLATE]: 'bg-[#1F1F1F]',
-  [MESSAGE_VARIANTS.PRIVATE]: 'bg-[#332B1C]',
 };
 
 const variantBorderMap = {
@@ -198,13 +200,15 @@ const MessageWrapper = ({
     ? shouldShowAvatar && !!item.sameSenderAsBelow
     : shouldGroupWithPrevious && orientation === ORIENTATION.LEFT;
   const isRight = orientation === ORIENTATION.RIGHT;
-  const bubbleClass = tailwind.isDark
-    ? variant === MESSAGE_VARIANTS.EMAIL
-      ? isRight
-        ? darkVariantBaseMap[MESSAGE_VARIANTS.AGENT]
-        : darkVariantBaseMap[MESSAGE_VARIANTS.USER]
-      : darkVariantBaseMap[variant]
-    : variantBaseMap[variant];
+  const resolvedVariant =
+    variant === MESSAGE_VARIANTS.TEMPLATE ? MESSAGE_VARIANTS.BOT : variant;
+  const bubbleClass =
+    variant === MESSAGE_VARIANTS.EMAIL
+      ? messageBubbleBackgroundClass(
+          isRight ? MESSAGE_VARIANTS.AGENT : MESSAGE_VARIANTS.USER,
+          tailwind.isDark,
+        )
+      : messageBubbleBackgroundClass(resolvedVariant, tailwind.isDark);
   const showNameAbove =
     IOS_DESIGN &&
     !item.sameSenderAsAbove &&
@@ -321,6 +325,16 @@ const MessageWrapper = ({
                       deliveredColor="text-gray-700"
                       sentColor="text-gray-700"
                     />
+                    {item.private ? (
+                      <Icon
+                        icon={
+                          <LockIcon
+                            fill={tailwind.color(variantTextMap[MESSAGE_VARIANTS.PRIVATE])}
+                          />
+                        }
+                        size={11}
+                      />
+                    ) : null}
                   </View>
                 </View>
               )}
@@ -370,6 +384,11 @@ export const MessageComponent = (props: MessageComponentProps) => {
   const channel = conversation?.channel || conversation?.meta?.channel;
   const { inboxId } = conversation || {};
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
+  const currentUser = useAppSelector(selectUser);
+  const currentUserThumbnail = useAppSelector(selectUserThumbnail);
+  const inboxAgents = useAppSelector(state =>
+    inboxId ? selectAssignableAgentsByInboxId(state, [inboxId], '') : [],
+  );
 
   const variant = () => {
     if (item.private) return MESSAGE_VARIANTS.PRIVATE;
@@ -385,8 +404,8 @@ export const MessageComponent = (props: MessageComponentProps) => {
     if (status === MESSAGE_STATUS.FAILED) return MESSAGE_VARIANTS.ERROR;
     if (item.contentAttributes?.isUnsupported) return MESSAGE_VARIANTS.UNSUPPORTED;
 
-    const isBot = !sender || isBotSender(sender.type);
-    if (isBot && messageType === MESSAGE_TYPES.OUTGOING) {
+    const senderTypeValue = senderType ?? sender?.type;
+    if (messageType === MESSAGE_TYPES.OUTGOING && isBotSender(senderTypeValue)) {
       return MESSAGE_VARIANTS.BOT;
     }
 
@@ -505,7 +524,6 @@ export const MessageComponent = (props: MessageComponentProps) => {
 
   const shouldShowAvatar = () => {
     if (messageType === MESSAGE_TYPES.ACTIVITY) return false;
-    if (orientation() === ORIENTATION.RIGHT && !IOS_DESIGN) return false;
     return true;
   };
 
@@ -553,18 +571,45 @@ export const MessageComponent = (props: MessageComponentProps) => {
   };
 
   const avatarInfo = () => {
-    if (!sender || isBotSender(sender.type)) {
+    const senderTypeValue = senderType ?? sender?.type;
+    const senderIdentifier = senderId ?? sender?.id;
+
+    if (isBotSender(senderTypeValue)) {
       return {
         name: i18n.t('CONVERSATION.BOT'),
         isBot: true,
       };
     }
 
+    let name = sender?.name?.trim() || '';
+    let uri = senderAvatarUri(sender);
+
+    const isContactSender =
+      senderTypeValue?.toLowerCase() === SENDER_TYPES.CONTACT.toLowerCase() ||
+      messageType === MESSAGE_TYPES.INCOMING;
+
+    if (!uri && isContactSender && conversation?.meta?.sender) {
+      const contact = conversation.meta.sender;
+      uri = senderAvatarUri(contact);
+      name = name || contact.name?.trim() || '';
+    }
+
+    if (!uri && senderIdentifier === currentUserId) {
+      uri = currentUserThumbnail ?? null;
+      name = name || currentUser?.name?.trim() || '';
+    }
+
+    if (!uri && senderIdentifier && senderTypeValue?.toLowerCase() === SENDER_TYPES.USER.toLowerCase()) {
+      const agent = inboxAgents.find(entry => entry.id === senderIdentifier);
+      if (agent?.thumbnail?.trim()) {
+        uri = agent.thumbnail.trim();
+      }
+      name = name || agent?.name?.trim() || '';
+    }
+
     return {
-      name: sender?.name || '',
-      src: {
-        uri: senderAvatarSource(sender),
-      },
+      name,
+      ...(uri ? { src: { uri } } : {}),
     };
   };
   // TODO: Add this once we have a proper way to render single attachments

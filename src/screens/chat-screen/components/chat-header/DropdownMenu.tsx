@@ -9,8 +9,11 @@ import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import { DropdownMenuTriggerPlain } from './DropdownMenuTriggerPlain';
 
 export type DashboardList = {
+  key?: string;
   title: string;
   url?: string;
+  destructive?: boolean;
+  iosIcon?: string;
   onSelect: (url: string | undefined, title: string | undefined) => void;
 };
 
@@ -26,25 +29,6 @@ const DropdownMenuTrigger = DropdownMenu.create<React.ComponentProps<typeof Drop
     );
   },
   'Trigger',
-);
-
-const DropdownMenuItem = DropdownMenu.create<React.ComponentProps<typeof DropdownMenu.Item>>(
-  props => {
-    const tailwind = useTailwind();
-    return (
-      <DropdownMenu.Item {...props}>
-        <View style={tailwind.style('flex flex-row items-center')}>
-          <DropdownMenu.ItemTitle
-            style={tailwind.style(
-              'text-base text-gray-950 font-inter-420-20 leading-[21px] tracking-[0.16px] capitalize',
-            )}>
-            {props.children}
-          </DropdownMenu.ItemTitle>
-        </View>
-      </DropdownMenu.Item>
-    );
-  },
-  'Item',
 );
 
 type ChatDropdownMenuProps = {
@@ -84,7 +68,7 @@ export const ChatDropdownMenu = (props: PropsWithChildren<ChatDropdownMenuProps>
               };
               return (
                 <Pressable
-                  key={option.title + index}
+                  key={option.key ?? option.title + index}
                   style={tailwind.style('flex flex-row items-center')}
                   onPress={handleOnOptionSelect}>
                   <Animated.View
@@ -96,7 +80,8 @@ export const ChatDropdownMenu = (props: PropsWithChildren<ChatDropdownMenuProps>
                     )}>
                     <Animated.Text
                       style={tailwind.style(
-                        'text-base text-gray-950 font-inter-420-20 leading-[21px] tracking-[0.16px] capitalize',
+                        'text-base font-inter-420-20 leading-[21px] tracking-[0.16px]',
+                        option.destructive ? 'text-ruby-800' : 'text-gray-950',
                       )}>
                       {option.title}
                     </Animated.Text>
@@ -120,9 +105,15 @@ export const ChatDropdownMenu = (props: PropsWithChildren<ChatDropdownMenuProps>
             menuOption.onSelect(menuOption.url, menuOption.title);
           };
           return (
-            <DropdownMenuItem onSelect={handleOnOptionSelect} key={menuOption.title}>
-              {menuOption.title}
-            </DropdownMenuItem>
+            <DropdownMenu.Item
+              onSelect={handleOnOptionSelect}
+              key={menuOption.key ?? menuOption.title}
+              destructive={menuOption.destructive}>
+              {menuOption.iosIcon ? (
+                <DropdownMenu.ItemIcon ios={{ name: menuOption.iosIcon as never }} />
+              ) : null}
+              <DropdownMenu.ItemTitle>{menuOption.title}</DropdownMenu.ItemTitle>
+            </DropdownMenu.Item>
           );
         })}
       </DropdownMenu.Content>

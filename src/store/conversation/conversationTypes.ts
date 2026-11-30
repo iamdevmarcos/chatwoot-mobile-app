@@ -232,6 +232,15 @@ export interface MuteOrUnmuteConversationPayload {
   conversationId: number;
 }
 
+export interface SendEmailTranscriptPayload {
+  conversationId: number;
+  email: string;
+}
+
+export interface DeleteConversationPayload {
+  conversationId: number;
+}
+
 export interface MarkMessageReadPayload {
   conversationId: number;
 }

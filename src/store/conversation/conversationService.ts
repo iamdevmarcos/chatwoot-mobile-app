@@ -17,6 +17,8 @@ import type {
   MarkMessageReadPayload,
   MarkMessageReadAPIResponse,
   MuteOrUnmuteConversationPayload,
+  SendEmailTranscriptPayload,
+  DeleteConversationPayload,
   ConversationLabelPayload,
   AssignTeamPayload,
   AssignTeamAPIResponse,
@@ -240,6 +242,16 @@ export class ConversationService {
   static async unmuteConversation(payload: MuteOrUnmuteConversationPayload): Promise<void> {
     const { conversationId } = payload;
     await apiService.post(`conversations/${conversationId}/unmute`);
+  }
+
+  static async sendEmailTranscript(payload: SendEmailTranscriptPayload): Promise<void> {
+    const { conversationId, email } = payload;
+    await apiService.post(`conversations/${conversationId}/transcript`, { email });
+  }
+
+  static async deleteConversation(payload: DeleteConversationPayload): Promise<void> {
+    const { conversationId } = payload;
+    await apiService.delete(`conversations/${conversationId}`);
   }
 
   static async addOrUpdateConversationLabels(payload: ConversationLabelPayload): Promise<void> {

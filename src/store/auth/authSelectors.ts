@@ -18,7 +18,15 @@ export const selectUserId = createSelector(selectAuth, auth => auth.user?.id);
 
 export const selectPubSubToken = createSelector(selectAuth, auth => auth.user?.pubsub_token);
 
-export const selectUserThumbnail = createSelector(selectAuth, auth => auth.user?.avatar_url);
+export const selectUserThumbnail = createSelector(selectAuth, auth => {
+  const user = auth.user;
+  if (!user) {
+    return undefined;
+  }
+  const thumb = user.thumbnail?.trim();
+  const avatar = user.avatar_url?.trim();
+  return thumb || avatar || undefined;
+});
 
 export const selectUserName = createSelector(selectAuth, auth => auth.user?.name);
 

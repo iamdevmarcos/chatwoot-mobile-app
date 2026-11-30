@@ -1,7 +1,8 @@
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
+import { Alert, ImageSourcePropType } from 'react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
-import { useChatWindowContext, useRefsContext } from '@/context';
+import { useChatWindowContext } from '@/context';
 import { showToast } from '@/utils/toastUtils';
 import i18n from '@/i18n';
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -11,19 +12,24 @@ import { CONVERSATION_STATUS } from '@/constants';
 import { ConversationStatus } from '@/types/common/ConversationStatus';
 import { ChatHeader } from './ChatHeader';
 import { DashboardList } from './DropdownMenu';
-import { ImageSourcePropType } from 'react-native';
 import { SLAStatus } from '@/types/common/SLA';
 import { evaluateSLAStatus } from '@/utils/slaUtils';
 import { resetSentMessage } from '@/store/conversation/sendMessageSlice';
-import { selectAllDashboardApps } from '@/store/dashboard-app/dashboardAppSlice';
-import { selectUser } from '@/store/auth/authSelectors';
+import { selectCurrentUserAccount } from '@/store/auth/authSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
-import { selectHasActiveCall, selectHasIncomingCall } from '@/store/call/callSelectors';
-import { getVoiceCallProvider } from '@/utils/inboxUtils';
-import { placeOutboundCall } from '@/utils/placeOutboundCall';
-import { IOS_DESIGN, getChannelIcon } from '@/utils';
+import { getChannelIcon } from '@/utils';
 import { Channel } from '@/types';
 import { useRequiredAttributes } from '@/screens/resolve-attributes/useRequiredAttributes';
+import { AiStatusSheet, canSeeAiStatus } from '@/screens/chat-screen/ai-status';
+import {
+  ConversationSearchSheet,
+  SnoozeOptionsSheet,
+  TranscriptSheet,
+  conversationMoreActionKeys,
+  snoozeUntilTimestamp,
+  type MoreActionKey,
+  type SnoozeUntilOption,
+} from '@/screens/chat-screen/conversation-more-actions';
 
 type ChatScreenHeaderProps = {
   name: string;
@@ -31,6 +37,25 @@ type ChatScreenHeaderProps = {
 };
 
 const REFRESH_INTERVAL = 60000;
+
+const MORE_ACTION_IOS_ICON: Record<MoreActionKey, string> = {
+  resolve: 'checkmark.circle',
+  open: 'arrow.clockwise',
+  snooze: 'alarm',
+  pending: 'circle.dotted',
+  search: 'magnifyingglass',
+  mute: 'speaker.slash',
+  unmute: 'speaker.wave.1',
+  send_transcript: 'square.and.arrow.up',
+  delete: 'trash',
+};
+
+const moreActionTitle = (key: MoreActionKey, status?: ConversationStatus) => {
+  if (key === 'open' && status === CONVERSATION_STATUS.RESOLVED) {
+    return i18n.t('CONVERSATION.MORE_ACTIONS.REOPEN');
+  }
+  return i18n.t(`CONVERSATION.MORE_ACTIONS.${key.toUpperCase()}`);
+};
 
 export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
   const isInDetailPane = useIsInDetailPane();
@@ -40,8 +65,7 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
   const dispatch = useAppDispatch();
   const { conversationId } = useChatWindowContext();
   const conversation = useAppSelector(state => selectConversationById(state, conversationId));
-  const currentUser = useAppSelector(selectUser);
-  const dashboardApps = useAppSelector(selectAllDashboardApps);
+  const currentAccount = useAppSelector(selectCurrentUserAccount);
   const inboxId = conversation?.inboxId;
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
   const channelIcon = inbox
@@ -51,11 +75,11 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
         conversation?.additionalAttributes?.type || '',
       )
     : null;
-  const hasActiveCall = useAppSelector(selectHasActiveCall);
-  const hasIncomingCall = useAppSelector(selectHasIncomingCall);
-  const [isStartingCall, setIsStartingCall] = useState(false);
+  const [aiStatusOpen, setAiStatusOpen] = useState(false);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const { hasMissingAttributes, openResolveForm } = useRequiredAttributes();
-  const voiceCallProvider = getVoiceCallProvider(inbox);
 
   const appliedSla = conversation?.appliedSla;
 
@@ -64,8 +88,6 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const conversationStatus = conversation?.status;
-  const isOpen = conversationStatus === CONVERSATION_STATUS.OPEN;
-  const isResolved = conversationStatus === CONVERSATION_STATUS.RESOLVED;
 
   const slaEvents = conversation?.slaEvents;
 
@@ -87,7 +109,6 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
     );
   }, [appliedSla, conversation, slaEvents]);
 
-  const { chatPagerView } = useRefsContext();
   const { pagerViewIndex } = useChatWindowContext();
 
   const createTimer = useCallback(() => {
@@ -125,83 +146,105 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
     navigation.dispatch(navigateToScreen);
   };
 
-  const handleNavigation = (url?: string, title?: string) => {
-    if (isInDetailPane && splitView) {
-      if (url) {
-        splitView.openDashboard({ url, title, conversation, currentUser });
-      } else {
-        splitView.openActions();
-      }
-      return;
-    }
-    if (url) {
-      const navigateToScreen = StackActions.push('Dashboard', {
-        url,
-        title,
-        conversation,
-        currentUser,
-      });
-      navigation.dispatch(navigateToScreen);
-    } else if (IOS_DESIGN) {
-      navigation.dispatch(StackActions.push('ConversationActionsScreen', { conversationId }));
-    } else {
-      chatPagerView.current?.setPage(1);
-    }
-  };
-
-  const toggleChatStatus = async () => {
-    const updatedStatus =
-      conversationStatus === CONVERSATION_STATUS.OPEN
-        ? CONVERSATION_STATUS.RESOLVED
-        : CONVERSATION_STATUS.OPEN;
-    if (updatedStatus === CONVERSATION_STATUS.RESOLVED && hasMissingAttributes(conversation)) {
+  const changeStatus = async (status: ConversationStatus, snoozedUntil: number | null = null) => {
+    if (status === CONVERSATION_STATUS.RESOLVED && hasMissingAttributes(conversation)) {
       openResolveForm({ conversationId });
       return;
     }
     await dispatch(
       conversationActions.toggleConversationStatus({
         conversationId,
-        payload: { status: updatedStatus as ConversationStatus, snoozed_until: null },
+        payload: { status, snoozed_until: snoozedUntil },
       }),
     );
-
-    showToast({
-      message: i18n.t('CONVERSATION.STATUS_CHANGE'),
-    });
+    showToast({ message: i18n.t('CONVERSATION.STATUS_CHANGE') });
   };
 
-  const canCallContact = voiceCallProvider !== null && !conversation?.anonymousCaller;
-
-  const startCall = async () => {
-    if (!voiceCallProvider || !inbox || isStartingCall) return;
-    setIsStartingCall(true);
-    await placeOutboundCall(dispatch, {
-      provider: voiceCallProvider,
-      conversationId,
-      inboxId: inbox.id,
-      contactId: conversation?.meta?.sender?.id,
-    });
-    setIsStartingCall(false);
+  const deleteConversation = () => {
+    Alert.alert(
+      i18n.t('CONVERSATION.DELETE.TITLE', { conversationId }),
+      i18n.t('CONVERSATION.DELETE.DESCRIPTION'),
+      [
+        { text: i18n.t('CONVERSATION.DELETE.CANCEL'), style: 'cancel' },
+        {
+          text: i18n.t('CONVERSATION.DELETE.CONFIRM'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await dispatch(conversationActions.deleteConversation({ conversationId })).unwrap();
+              showToast({ message: i18n.t('CONVERSATION.DELETE.SUCCESS') });
+              handleBackPress();
+            } catch {
+              showToast({ message: i18n.t('CONVERSATION.DELETE.ERROR') });
+            }
+          },
+        },
+      ],
+    );
   };
 
-  const dashboardRoutes = dashboardApps.map(dashboardApp => ({
-    title: dashboardApp.title,
-    url: dashboardApp.content[0].url,
-    onSelect: handleNavigation,
-  }));
+  const handleMoreAction = (key: MoreActionKey) => {
+    if (key === 'resolve') {
+      void changeStatus('resolved');
+      return;
+    }
+    if (key === 'open') {
+      void changeStatus('open');
+      return;
+    }
+    if (key === 'pending') {
+      void changeStatus('pending');
+      return;
+    }
+    if (key === 'snooze') {
+      setSnoozeOpen(true);
+      return;
+    }
+    if (key === 'search') {
+      setSearchOpen(true);
+      return;
+    }
+    if (key === 'mute') {
+      dispatch(conversationActions.muteConversation({ conversationId }));
+      showToast({ message: i18n.t('CONVERSATION.MORE_ACTIONS.MUTED') });
+      return;
+    }
+    if (key === 'unmute') {
+      dispatch(conversationActions.unmuteConversation({ conversationId }));
+      showToast({ message: i18n.t('CONVERSATION.MORE_ACTIONS.UNMUTED') });
+      return;
+    }
+    if (key === 'send_transcript') {
+      setTranscriptOpen(true);
+      return;
+    }
+    deleteConversation();
+  };
 
-  const dashboardsList = useMemo(() => {
-    return [
-      pagerViewIndex === 0
-        ? {
-            title: i18n.t('CONVERSATION_ACTION.TITLE'),
-            onSelect: handleNavigation,
-          }
-        : undefined,
-      ...dashboardRoutes,
-    ].filter((item): item is DashboardList => item !== undefined);
+  const handleSnoozeSelect = (option: SnoozeUntilOption) => {
+    setSnoozeOpen(false);
+    void changeStatus('snoozed', snoozeUntilTimestamp(option));
+  };
+
+  const isAdmin = currentAccount?.role === 'administrator';
+  const moreActionKeys = conversationMoreActionKeys({
+    status: conversationStatus,
+    muted: conversation?.muted,
+    isAdmin,
+  });
+
+  const dashboardsList = useMemo(
+    (): DashboardList[] =>
+      moreActionKeys.map(key => ({
+        key,
+        title: moreActionTitle(key, conversationStatus),
+        destructive: key === 'delete',
+        iosIcon: MORE_ACTION_IOS_ICON[key],
+        onSelect: () => handleMoreAction(key),
+      })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pagerViewIndex]);
+    [conversationStatus, conversation?.muted, isAdmin],
+  );
 
   const slaType = slaStatus?.type?.toUpperCase();
   const isSlaMissed = !!slaStatus?.isSlaMissed;
@@ -213,35 +256,51 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
     });
     return slaStatus?.threshold ? `${label}: ${slaStatus.threshold}` : label;
   };
+  const showAiStatus = canSeeAiStatus(inbox?.aiStatus);
+
   return (
-    <ChatHeader
-      name={name}
-      imageSrc={imageSrc}
-      isOpen={isOpen}
-      isResolved={isResolved}
-      showDetailsRow={pagerViewIndex === 0}
-      inboxName={inbox?.name}
-      channelIcon={channelIcon}
-      dashboardsList={dashboardsList}
-      isSlaMissed={isSlaMissed}
-      hasSla={!!appliedSla && !!slaType}
-      slaType={slaType}
-      slaEvents={slaEvents}
-      statusText={slaStatusText()}
-      slaTime={slaStatus?.threshold}
-      showCallButton={canCallContact}
-      isCallDisabled={hasActiveCall || hasIncomingCall || isStartingCall}
-      onCallPress={startCall}
-      onBackPress={isInDetailPane && splitView ? splitView.closeConversation : handleBackPress}
-      onContactDetailsPress={handleNavigationToContactDetails}
-      onToggleChatStatus={toggleChatStatus}
-      onOpenActions={
-        isInDetailPane && splitView
-          ? splitView.openActions
-          : IOS_DESIGN
-            ? () => handleNavigation()
-            : undefined
-      }
-    />
+    <>
+      <ChatHeader
+        name={name}
+        imageSrc={imageSrc}
+        showDetailsRow={pagerViewIndex === 0}
+        inboxName={inbox?.name}
+        channelIcon={channelIcon}
+        dashboardsList={dashboardsList}
+        isSlaMissed={isSlaMissed}
+        hasSla={!!appliedSla && !!slaType}
+        slaType={slaType}
+        slaEvents={slaEvents}
+        statusText={slaStatusText()}
+        slaTime={slaStatus?.threshold}
+        onBackPress={isInDetailPane && splitView ? splitView.closeConversation : handleBackPress}
+        onContactDetailsPress={handleNavigationToContactDetails}
+        showAiStatus={showAiStatus}
+        onOpenAiStatus={() => setAiStatusOpen(true)}
+      />
+      {showAiStatus ? (
+        <AiStatusSheet
+          conversationId={conversationId}
+          inboxId={inboxId}
+          visible={aiStatusOpen}
+          onClose={() => setAiStatusOpen(false)}
+        />
+      ) : null}
+      <SnoozeOptionsSheet
+        visible={snoozeOpen}
+        onClose={() => setSnoozeOpen(false)}
+        onSelect={handleSnoozeSelect}
+      />
+      <ConversationSearchSheet
+        conversationId={conversationId}
+        visible={searchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
+      <TranscriptSheet
+        conversation={conversation}
+        visible={transcriptOpen}
+        onClose={() => setTranscriptOpen(false)}
+      />
+    </>
   );
 };

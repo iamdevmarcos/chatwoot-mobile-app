@@ -17,6 +17,8 @@ import type {
   MarkMessageReadPayload,
   MarkMessageReadOrUnreadResponse,
   MuteOrUnmuteConversationPayload,
+  SendEmailTranscriptPayload,
+  DeleteConversationPayload,
   ConversationLabelPayload,
   DeleteMessagePayload,
   DeleteMessageAPIResponse,
@@ -335,6 +337,35 @@ export const conversationActions = {
     'conversations/togglePriority',
     async (payload, { rejectWithValue }) => {
       return await ConversationService.togglePriority(payload);
+    },
+  ),
+  sendEmailTranscript: createAsyncThunk<void, SendEmailTranscriptPayload>(
+    'conversations/sendEmailTranscript',
+    async (payload, { rejectWithValue }) => {
+      try {
+        await ConversationService.sendEmailTranscript(payload);
+      } catch (error) {
+        const { response } = error as AxiosError<ApiErrorResponse>;
+        if (!response) {
+          throw error;
+        }
+        return rejectWithValue(response.data);
+      }
+    },
+  ),
+  deleteConversation: createAsyncThunk<{ conversationId: number }, DeleteConversationPayload>(
+    'conversations/deleteConversation',
+    async (payload, { rejectWithValue }) => {
+      try {
+        await ConversationService.deleteConversation(payload);
+        return { conversationId: payload.conversationId };
+      } catch (error) {
+        const { response } = error as AxiosError<ApiErrorResponse>;
+        if (!response) {
+          throw error;
+        }
+        return rejectWithValue(response.data);
+      }
     },
   ),
   translateMessage: createAsyncThunk<

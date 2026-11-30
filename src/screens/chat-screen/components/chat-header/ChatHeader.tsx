@@ -4,18 +4,7 @@ import { ImageSourcePropType, Keyboard, Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Avatar, Icon } from '@/components-next';
-import {
-  ChevronLeft,
-  CheckCircleIcon,
-  CloseIcon,
-  InfoCircleIcon,
-  ReopenCircleIcon,
-  Overflow,
-  PhoneOutlineIcon,
-  SLAIcon,
-  StatusOpenIcon,
-  StatusResolvedIcon,
-} from '@/svg-icons';
+import { ChevronLeft, CloseIcon, Overflow, BotIcon, SLAIcon } from '@/svg-icons';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
 import i18n from '@/i18n';
 import { ChatDropdownMenu, DashboardList } from './DropdownMenu';
@@ -34,8 +23,6 @@ import { FloatingSlaPill } from './FloatingSlaPill';
 type ChatHeaderProps = {
   name: string;
   imageSrc: ImageSourcePropType;
-  isOpen?: boolean;
-  isResolved: boolean;
   showDetailsRow?: boolean;
   inboxName?: string;
   channelIcon?: React.ReactNode;
@@ -46,13 +33,10 @@ type ChatHeaderProps = {
   dashboardsList: DashboardList[];
   statusText?: string;
   slaTime?: string;
-  showCallButton?: boolean;
-  isCallDisabled?: boolean;
-  onCallPress?: () => void;
   onBackPress: () => void;
   onContactDetailsPress: () => void;
-  onToggleChatStatus: () => void;
-  onOpenActions?: () => void;
+  showAiStatus?: boolean;
+  onOpenAiStatus?: () => void;
 };
 
 const TOOLBAR_STROKE = 1.5;
@@ -64,8 +48,6 @@ const SLA_SHEET_SIZE = IOS_DESIGN
 export const ChatHeader = ({
   name,
   imageSrc,
-  isResolved,
-  isOpen = !isResolved,
   showDetailsRow = true,
   inboxName,
   channelIcon,
@@ -76,13 +58,10 @@ export const ChatHeader = ({
   statusText,
   slaTime,
   dashboardsList,
-  showCallButton = false,
-  isCallDisabled = false,
-  onCallPress,
   onBackPress,
   onContactDetailsPress,
-  onToggleChatStatus,
-  onOpenActions,
+  showAiStatus = false,
+  onOpenAiStatus,
 }: ChatHeaderProps) => {
   const tailwind = useTailwind();
   const iosList = useIOSListText();
@@ -92,14 +71,9 @@ export const ChatHeader = ({
   const sideTabBar = useSideTabBarLayout();
   const hasSideToolbar = isInPane || sideTabBar !== null;
   const paneRightInset = usePaneRightInset();
-  const statusLabel = isOpen
-    ? i18n.t('CONVERSATION.RESOLVE')
-    : isResolved
-      ? i18n.t('CONVERSATION.REOPEN')
-      : i18n.t('CONVERSATION.OPEN');
   const { chatPagerView } = useRefsContext();
   const isOnActionsPage = !showDetailsRow;
-  const paneMenuList = useMemo(() => dashboardsList.filter(item => !!item.url), [dashboardsList]);
+  const paneMenuList = dashboardsList;
   const splitView = useSplitView();
   const isColumnOpen = useIsColumnOpen();
   const isContactOpen = isColumnOpen ?? !!splitView?.isSecondaryOpen;
@@ -145,60 +119,23 @@ export const ChatHeader = ({
               accessibilityLabel={i18n.t('CONVERSATION.HEADER.BACK')}
             />
           )}
-          {showCallButton ? (
+          {showAiStatus && onOpenAiStatus ? (
             <SideToolbarButton
               icon={
-                <PhoneOutlineIcon
-                  stroke={tailwind.color('text-gray-950')}
-                  strokeWidth={TOOLBAR_STROKE}
-                />
+                <BotIcon stroke={tailwind.color('text-gray-950')} strokeWidth={TOOLBAR_STROKE} />
               }
               iconSize={24}
-              onPress={onCallPress}
-              disabled={isCallDisabled}
-              accessibilityLabel={i18n.t('CONTACT_DETAILS.CALL')}
+              onPress={onOpenAiStatus}
+              accessibilityLabel={i18n.t('CONVERSATION.HEADER.AI_STATUS.TRIGGER')}
             />
           ) : null}
-          <SideToolbarButton
-            icon={
-              isOpen ? (
-                <CheckCircleIcon
-                  stroke={tailwind.color('text-gray-950')}
-                  strokeWidth={TOOLBAR_STROKE}
-                />
-              ) : (
-                <ReopenCircleIcon
-                  stroke={tailwind.color('text-gray-950')}
-                  strokeWidth={TOOLBAR_STROKE}
-                />
-              )
-            }
-            iconSize={24}
-            onPress={onToggleChatStatus}
-            accessibilityLabel={statusLabel}
-          />
-          {onOpenActions ? (
+          <ChatDropdownMenu dropdownMenuList={paneMenuList} plainTrigger>
             <SideToolbarButton
-              icon={
-                <InfoCircleIcon
-                  stroke={tailwind.color('text-gray-950')}
-                  strokeWidth={TOOLBAR_STROKE}
-                />
-              }
-              iconSize={24}
-              onPress={onOpenActions}
-              accessibilityLabel={i18n.t('CONVERSATION_ACTION.TITLE')}
+              icon={<Overflow stroke={tailwind.color('text-gray-950')} strokeWidth={1.3} />}
+              iconSize={26}
+              accessibilityLabel={i18n.t('CONVERSATION.HEADER.MORE')}
             />
-          ) : null}
-          {paneMenuList.length > 0 ? (
-            <ChatDropdownMenu dropdownMenuList={paneMenuList} plainTrigger>
-              <SideToolbarButton
-                icon={<Overflow stroke={tailwind.color('text-gray-950')} strokeWidth={1.3} />}
-                iconSize={26}
-                accessibilityLabel={i18n.t('CONVERSATION.HEADER.MORE')}
-              />
-            </ChatDropdownMenu>
-          ) : null}
+          </ChatDropdownMenu>
         </>
       ),
     [
@@ -208,13 +145,8 @@ export const ChatHeader = ({
       chatPagerView,
       isInPane,
       onBackPress,
-      showCallButton,
-      onCallPress,
-      isCallDisabled,
-      isOpen,
-      onToggleChatStatus,
-      statusLabel,
-      onOpenActions,
+      showAiStatus,
+      onOpenAiStatus,
       paneMenuList,
       tailwind,
     ],
@@ -333,60 +265,26 @@ export const ChatHeader = ({
           </Pressable>
           {isOnActionsPage ? null : (
             <>
-              {showCallButton ? (
+              {showAiStatus && onOpenAiStatus ? (
                 <GlassCircleButton
                   icon={
-                    <PhoneOutlineIcon
+                    <BotIcon
                       stroke={tailwind.color('text-gray-950')}
                       strokeWidth={TOOLBAR_STROKE}
                     />
                   }
                   iconSize={22}
-                  onPress={onCallPress}
-                  disabled={isCallDisabled}
-                  accessibilityLabel={i18n.t('CONTACT_DETAILS.CALL')}
+                  onPress={onOpenAiStatus}
+                  accessibilityLabel={i18n.t('CONVERSATION.HEADER.AI_STATUS.TRIGGER')}
                 />
               ) : null}
-              <GlassCircleButton
-                icon={
-                  isOpen ? (
-                    <CheckCircleIcon
-                      stroke={tailwind.color('text-gray-950')}
-                      strokeWidth={TOOLBAR_STROKE}
-                    />
-                  ) : (
-                    <ReopenCircleIcon
-                      stroke={tailwind.color('text-gray-950')}
-                      strokeWidth={TOOLBAR_STROKE}
-                    />
-                  )
-                }
-                iconSize={22}
-                onPress={onToggleChatStatus}
-                accessibilityLabel={statusLabel}
-              />
-              {paneMenuList.length === 0 && onOpenActions ? (
+              <ChatDropdownMenu dropdownMenuList={dashboardsList} plainTrigger>
                 <GlassCircleButton
-                  icon={
-                    <InfoCircleIcon
-                      stroke={tailwind.color('text-gray-950')}
-                      strokeWidth={TOOLBAR_STROKE}
-                    />
-                  }
+                  icon={<Overflow stroke={tailwind.color('text-gray-950')} strokeWidth={1.3} />}
                   iconSize={22}
-                  onPress={onOpenActions}
-                  accessibilityLabel={i18n.t('CONVERSATION_ACTION.TITLE')}
+                  accessibilityLabel={i18n.t('CONVERSATION.HEADER.MORE')}
                 />
-              ) : null}
-              {paneMenuList.length > 0 ? (
-                <ChatDropdownMenu dropdownMenuList={dashboardsList} plainTrigger>
-                  <GlassCircleButton
-                    icon={<Overflow stroke={tailwind.color('text-gray-950')} strokeWidth={1.3} />}
-                    iconSize={22}
-                    accessibilityLabel={i18n.t('CONVERSATION.HEADER.MORE')}
-                  />
-                </ChatDropdownMenu>
-              ) : null}
+              </ChatDropdownMenu>
             </>
           )}
         </Animated.View>
@@ -432,34 +330,28 @@ export const ChatHeader = ({
             {name}
           </Animated.Text>
         </Pressable>
-        {showCallButton && (
+        {showAiStatus && onOpenAiStatus && !actionsInToolbar ? (
           <Pressable
             hitSlop={8}
-            disabled={isCallDisabled}
             accessibilityRole="button"
-            onPress={onCallPress}
-            style={tailwind.style(
-              'h-8 w-8 items-center justify-center',
-              isCallDisabled ? 'opacity-40' : '',
-            )}>
+            accessibilityLabel={i18n.t('CONVERSATION.HEADER.AI_STATUS.TRIGGER')}
+            onPress={onOpenAiStatus}
+            style={tailwind.style('h-8 w-8 items-center justify-center')}>
             <Icon
               icon={
-                <PhoneOutlineIcon
-                  stroke={tailwind.color('text-gray-950')}
-                  strokeWidth={TOOLBAR_STROKE}
-                />
+                <BotIcon stroke={tailwind.color('text-gray-950')} strokeWidth={TOOLBAR_STROKE} />
               }
               size={24}
             />
           </Pressable>
-        )}
-        {!actionsInToolbar && dashboardsList.length > 0 && (
+        ) : null}
+        {!actionsInToolbar ? (
           <Animated.View style={tailwind.style('h-8 w-8 items-center justify-center')}>
             <ChatDropdownMenu dropdownMenuList={dashboardsList}>
               <Icon icon={<Overflow strokeWidth={2} />} size={24} />
             </ChatDropdownMenu>
           </Animated.View>
-        )}
+        ) : null}
       </Animated.View>
 
       {showDetailsRow && (
@@ -503,22 +395,6 @@ export const ChatHeader = ({
                     {slaType}
                   </Animated.Text>
                 ) : null}
-              </Pressable>
-            )}
-            {actionsInToolbar ? null : (
-              <Pressable
-                hitSlop={4}
-                onPress={onToggleChatStatus}
-                style={tailwind.style(
-                  'flex-row items-center gap-1.5 h-8 pl-[9px] pr-3 rounded-lg bg-gray-100',
-                )}>
-                <Icon icon={isOpen ? <StatusResolvedIcon /> : <StatusOpenIcon />} size={16} />
-                <Animated.Text
-                  style={tailwind.style(
-                    'text-[15px] font-inter-medium-24 tracking-[0.225px] text-gray-950',
-                  )}>
-                  {statusLabel}
-                </Animated.Text>
               </Pressable>
             )}
           </Animated.View>
