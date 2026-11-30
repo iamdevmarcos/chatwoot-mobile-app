@@ -1,4 +1,4 @@
-import React, { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,6 +42,10 @@ import { InboxSheet } from '@/screens/auth/login-preview/InboxSheet';
 import { LiquidGlass, liquidGlassEnabled } from '@/screens/auth/login-preview/LiquidGlass';
 import { EmptyConversations } from '@/screens/auth/login-preview/EmptyConversations';
 import type { Conversation } from '@/types';
+import type { SheetRef } from '@/components-next/common/sheet/Sheet';
+import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
+import { ConversationContextMenuSheet } from '@/screens/conversations/components/conversation-context-menu';
+import { selectSingleConversation } from '@/store/conversation/conversationSelectedSlice';
 
 const ACTION_SIZE = 36;
 const FILTER_DOT = 8;
@@ -155,10 +159,6 @@ function ChatsListHeader({
   );
 }
 
-function renderConversation({ item }: { item: Conversation }) {
-  return <ConversationRowContainer conversation={item} />;
-}
-
 const ChatsHomeScreen = () => {
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
@@ -169,6 +169,36 @@ const ChatsHomeScreen = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [view, setView] = useState<InboxView>(DEFAULT_INBOX_VIEW);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const contextMenuSheetRef = useRef<SheetRef>(null);
+  const [contextMenuConversationId, setContextMenuConversationId] = useState<number | null>(null);
+
+  const openConversationContextMenu = useCallback((conversationId: number) => {
+    setContextMenuConversationId(conversationId);
+  }, []);
+
+  useEffect(() => {
+    if (contextMenuConversationId == null) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      contextMenuSheetRef.current?.present();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [contextMenuConversationId]);
+
+  const renderConversation = useCallback(
+    ({ item }: { item: Conversation }) => (
+      <ConversationRowContainer
+        conversation={item}
+        onLongPress={() => {
+          tap?.();
+          dispatch(selectSingleConversation(item));
+          openConversationContextMenu(item.id);
+        }}
+      />
+    ),
+    [dispatch, openConversationContextMenu, tap],
+  );
 
   const userId = useAppSelector(selectUserId);
   const accountId = useAppSelector(selectCurrentUserAccountId);
@@ -330,6 +360,12 @@ const ChatsHomeScreen = () => {
           setView(next);
           setFiltersOpen(false);
         }}
+      />
+      <ActionBottomSheet />
+      <ConversationContextMenuSheet
+        sheetRef={contextMenuSheetRef}
+        conversationId={contextMenuConversationId}
+        onDismiss={() => setContextMenuConversationId(null)}
       />
     </View>
   );

@@ -37,6 +37,8 @@ import type {
   UpdateCustomAttributesPayload,
   UpdateCustomAttributesResponse,
   CustomAttributesAPIResponse,
+  PinConversationPayload,
+  PinConversationResponse,
 } from './conversationTypes';
 
 import {
@@ -252,6 +254,28 @@ export class ConversationService {
   static async deleteConversation(payload: DeleteConversationPayload): Promise<void> {
     const { conversationId } = payload;
     await apiService.delete(`conversations/${conversationId}`);
+  }
+
+  static async pinConversation(payload: PinConversationPayload): Promise<PinConversationResponse> {
+    const { conversationId } = payload;
+    const response = await apiService.post<{ pinned_conversation_ids: number[] }>(
+      `conversations/${conversationId}/pin`,
+    );
+    return {
+      conversationId,
+      pinnedConversationIds: response.data.pinned_conversation_ids,
+    };
+  }
+
+  static async unpinConversation(payload: PinConversationPayload): Promise<PinConversationResponse> {
+    const { conversationId } = payload;
+    const response = await apiService.delete<{ pinned_conversation_ids: number[] }>(
+      `conversations/${conversationId}/unpin`,
+    );
+    return {
+      conversationId,
+      pinnedConversationIds: response.data.pinned_conversation_ids,
+    };
   }
 
   static async addOrUpdateConversationLabels(payload: ConversationLabelPayload): Promise<void> {

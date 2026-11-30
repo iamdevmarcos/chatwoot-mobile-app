@@ -26,6 +26,7 @@ export type ChatsListRowData = {
   availabilityStatus?: AvailabilityStatus;
   lastMessage: Message | null;
   labels: string[];
+  pinned?: boolean;
   priority: ConversationPriority | null;
   additionalAttributesType?: string;
   channelId?: string;

@@ -6,7 +6,10 @@ import { SearchBar } from '@/components-next';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { filterLabels } from '@/store/label/labelSelectors';
 import { Label } from '@/types/common/Label';
-import { selectSelectedIds } from '@/store/conversation/conversationSelectedSlice';
+import {
+  selectSelectedConversation,
+  selectSelectedIds,
+} from '@/store/conversation/conversationSelectedSlice';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { LabelCell } from '@/components-next/label-section';
 import i18n from '@/i18n';
@@ -42,6 +45,13 @@ export const LabelStack = (props: LabelStackProps) => {
 export const UpdateLabels = () => {
   const dispatch = useAppDispatch();
   const selectedIds = useAppSelector(selectSelectedIds);
+  const selectedConversation = useAppSelector(selectSelectedConversation);
+  const targetIds =
+    selectedIds.length > 0
+      ? selectedIds
+      : selectedConversation?.id
+        ? [selectedConversation.id]
+        : [];
   const [searchTerm, setSearchTerm] = useState('');
 
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
@@ -66,9 +76,12 @@ export const UpdateLabels = () => {
         return prevLabels;
       }
 
+      if (targetIds.length === 0) {
+        return prevLabels;
+      }
       const payload = {
         type: 'Conversation',
-        ids: selectedIds,
+        ids: targetIds,
         labels: { add: [_selectedLabel] },
       };
       dispatch(conversationActions.bulkAction(payload));

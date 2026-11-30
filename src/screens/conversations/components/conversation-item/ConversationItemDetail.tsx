@@ -5,7 +5,8 @@ import { ImageURISource, Text } from 'react-native';
 import { LinearTransition } from 'react-native-reanimated';
 import { isEqual } from 'lodash';
 
-import { Avatar } from '@/components-next/common';
+import { Avatar, Icon } from '@/components-next/common';
+import { PinIcon } from '@/svg-icons';
 import { AnimatedNativeView, NativeView } from '@/components-next/native-components';
 import { Agent, Conversation, ConversationAdditionalAttributes, Label, Message } from '@/types';
 
@@ -26,6 +27,7 @@ type ConversationDetailSubCellProps = Pick<
   Conversation,
   'id' | 'priority' | 'labels' | 'unreadCount' | 'inboxId' | 'slaPolicyId'
 > & {
+  pinned?: boolean;
   senderName: string | null;
   assignee: Agent | null;
   timestamp: number;
@@ -71,6 +73,7 @@ export const ConversationItemDetail = memo((props: ConversationDetailSubCellProp
     appliedSla,
     appliedSlaConversationDetails,
     slaEvents,
+    pinned,
     additionalAttributes,
     allLabels,
     typingText,
@@ -109,6 +112,11 @@ export const ConversationItemDetail = memo((props: ConversationDetailSubCellProp
             'flex flex-row flex-1 items-center gap-[5px] mr-2',
             iosText ? 'h-[22px]' : 'h-[24px]',
           )}>
+          {pinned ? (
+            <NativeView style={tailwind.style('flex-shrink-0')}>
+              <Icon icon={<PinIcon stroke="#858585" />} size={14} />
+            </NativeView>
+          ) : null}
           <Text
             numberOfLines={1}
             style={tailwind.style(

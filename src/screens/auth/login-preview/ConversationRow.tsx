@@ -14,6 +14,8 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import type { Label } from '@/types';
 import type { Inbox } from '@/types/Inbox';
 import { UserIcon } from '@/svg-icons/list-icons/User';
+import { Icon } from '@/components-next/common';
+import { PinIcon } from '@/svg-icons';
 
 import { CHANNELS } from './inboxCatalog';
 
@@ -32,6 +34,7 @@ const PREVIEW_LINE = 20;
 interface ConversationRowProps {
   conversation: ChatsListRowData;
   allLabels?: Label[];
+  onLongPress?: () => void;
 }
 
 function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[] }) {
@@ -67,7 +70,7 @@ function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[
   );
 }
 
-export function ConversationRow({ conversation, allLabels = [] }: ConversationRowProps) {
+export function ConversationRow({ conversation, allLabels = [], onLongPress }: ConversationRowProps) {
   const palette = useChatsPalette();
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const hasUnread = conversation.unreadCount > 0;
@@ -107,6 +110,8 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
       accessibilityRole="button"
       accessibilityLabel={conversation.title}
       onPress={openConversation}
+      onLongPress={onLongPress}
+      delayLongPress={400}
       style={({ pressed }) => [{ backgroundColor: pressed ? palette.pressed : palette.canvas }]}>
       <View style={tailwind.style('flex-row items-center pl-4')}>
         <View
@@ -224,6 +229,11 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
               { height: TITLE_LINE, minHeight: TITLE_LINE },
             ]}>
             <View style={tailwind.style('flex-1 flex-row items-center min-w-0 mr-2')}>
+              {conversation.pinned ? (
+                <View style={tailwind.style('mr-1')}>
+                  <Icon icon={<PinIcon stroke={palette.muted} />} size={14} />
+                </View>
+              ) : null}
               <Text
                 numberOfLines={1}
                 style={[

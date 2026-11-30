@@ -5,6 +5,7 @@ import { SharedValue, useSharedValue } from 'react-native-reanimated';
 // and we cannot use the useSharedValue hook inside redux store
 interface ConversationListStateContextType {
   openedRowIndex: SharedValue<number>;
+  openConversationContextMenu: (conversationId: number) => void;
 }
 
 const ConversationListStateContext = React.createContext<
@@ -26,11 +27,11 @@ const ConversationListStateProvider: React.FC<
   Partial<ConversationListStateContextType & { children: React.ReactNode }>
 > = props => {
   const openedRowIndex = useSharedValue<number>(-1);
-
-  const { children } = props;
+  const { children, openConversationContextMenu = () => {} } = props;
 
   return (
-    <ConversationListStateContext.Provider value={{ openedRowIndex }}>
+    <ConversationListStateContext.Provider
+      value={{ openedRowIndex, openConversationContextMenu }}>
       {children}
     </ConversationListStateContext.Provider>
   );

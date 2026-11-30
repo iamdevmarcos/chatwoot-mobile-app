@@ -241,6 +241,15 @@ export interface DeleteConversationPayload {
   conversationId: number;
 }
 
+export interface PinConversationPayload {
+  conversationId: number;
+}
+
+export interface PinConversationResponse {
+  conversationId: number;
+  pinnedConversationIds: number[];
+}
+
 export interface MarkMessageReadPayload {
   conversationId: number;
 }

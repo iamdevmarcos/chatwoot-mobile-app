@@ -74,6 +74,18 @@ const shouldKeepLocalStatusMarker = (
   );
 };
 
+const syncPinnedConversations = (
+  state: ReturnType<typeof conversationAdapter.getInitialState<ConversationState>>,
+  pinnedConversationIds: number[],
+) => {
+  const pinnedSet = new Set(pinnedConversationIds);
+  Object.values(state.entities).forEach(conversation => {
+    if (conversation) {
+      conversation.pinned = pinnedSet.has(conversation.id);
+    }
+  });
+};
+
 const shouldPreserveLocalStatus = (
   existingConversation: Conversation | undefined,
   incomingConversation: Conversation,
@@ -330,6 +342,12 @@ const conversationSlice = createSlice({
       })
       .addCase(conversationActions.deleteConversation.fulfilled, (state, action) => {
         conversationAdapter.removeOne(state, action.payload.conversationId);
+      })
+      .addCase(conversationActions.pinConversation.fulfilled, (state, action) => {
+        syncPinnedConversations(state, action.payload.pinnedConversationIds);
+      })
+      .addCase(conversationActions.unpinConversation.fulfilled, (state, action) => {
+        syncPinnedConversations(state, action.payload.pinnedConversationIds);
       })
       .addCase(conversationActions.markMessagesUnread.fulfilled, (state, action) => {
         const { conversationId, unreadCount, agentLastSeenAt } = action.payload;

@@ -11,7 +11,6 @@ import {
   toggleSelection,
   selectSelected,
   selectSingleConversation,
-  clearSelection,
 } from '@/store/conversation/conversationSelectedSlice';
 import { selectCurrentState, setCurrentState } from '@/store/conversation/conversationHeaderSlice';
 import { setActionState } from '@/store/conversation/conversationActionSlice';
@@ -28,6 +27,7 @@ import { ConversationItem } from './ConversationItem';
 import { MarkAsUnRead, StatusIcon } from '@/svg-icons';
 import { MarkAsRead } from '@/svg-icons';
 import i18n from '@/i18n';
+import { useConversationListStateContext } from '@/context';
 import { useSplitView } from '@/navigation/split/SplitViewContext';
 import { SelectedRowBackground } from '@/navigation/split/SelectedRowBackground';
 
@@ -88,6 +88,7 @@ export const ConversationItemContainer = memo((props: ConversationItemContainerP
     firstReplyCreatedAt,
     waitingSince,
     status,
+    pinned,
     additionalAttributes,
   } = conversationItem;
 
@@ -96,6 +97,7 @@ export const ConversationItemContainer = memo((props: ConversationItemContainerP
   const splitView = useSplitView();
   const dispatch = useAppDispatch();
   const { actionsModalSheetRef } = useRefsContext();
+  const { openConversationContextMenu } = useConversationListStateContext();
 
   // Selectors
   const allLabels = useAppSelector(selectAllLabels);
@@ -127,9 +129,9 @@ export const ConversationItemContainer = memo((props: ConversationItemContainerP
   }, [dispatch, conversationItem, actionsModalSheetRef]);
 
   const onLongPressAction = useCallback(() => {
-    dispatch(clearSelection());
-    dispatch(setCurrentState('Select'));
-  }, [dispatch]);
+    dispatch(selectSingleConversation(conversationItem));
+    openConversationContextMenu(id);
+  }, [conversationItem, dispatch, id, openConversationContextMenu]);
 
   const onPressAction = useCallback(() => {
     if (currentState === 'Select') {
@@ -170,6 +172,7 @@ export const ConversationItemContainer = memo((props: ConversationItemContainerP
       status,
     },
     slaEvents,
+    pinned,
     additionalAttributes,
     allLabels,
     typingText: typingText as string | undefined,

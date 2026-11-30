@@ -31,6 +31,7 @@ export type ConversationItemProps = {
   availabilityStatus: AvailabilityStatus;
 
   priority?: ConversationPriority | null;
+  pinned?: boolean;
   labels: string[];
   timestamp: number;
   inbox: Inbox | null;
@@ -72,6 +73,7 @@ export const ConversationItem = memo(
     isTyping,
     availabilityStatus,
     priority = null,
+    pinned,
     labels,
     timestamp,
     inbox,
@@ -104,6 +106,7 @@ export const ConversationItem = memo(
           {...{
             id,
             priority: priority,
+            pinned,
             unreadCount,
             labels,
             assignee,

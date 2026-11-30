@@ -21,6 +21,7 @@ export interface Conversation {
   labels: string[];
   lastActivityAt: UnixTimestamp;
   muted: boolean;
+  pinned?: boolean;
   priority: ConversationPriority;
   snoozedUntil: UnixTimestamp | null;
   status: ConversationStatus;

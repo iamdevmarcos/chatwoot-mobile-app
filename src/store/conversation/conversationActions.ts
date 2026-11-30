@@ -32,6 +32,8 @@ import type {
   PendingMessage,
   UpdateCustomAttributesPayload,
   UpdateCustomAttributesResponse,
+  PinConversationPayload,
+  PinConversationResponse,
 } from './conversationTypes';
 import { AxiosError } from 'axios';
 import { MESSAGE_STATUS } from '@/constants';
@@ -359,6 +361,34 @@ export const conversationActions = {
       try {
         await ConversationService.deleteConversation(payload);
         return { conversationId: payload.conversationId };
+      } catch (error) {
+        const { response } = error as AxiosError<ApiErrorResponse>;
+        if (!response) {
+          throw error;
+        }
+        return rejectWithValue(response.data);
+      }
+    },
+  ),
+  pinConversation: createAsyncThunk<PinConversationResponse, PinConversationPayload>(
+    'conversations/pinConversation',
+    async (payload, { rejectWithValue }) => {
+      try {
+        return await ConversationService.pinConversation(payload);
+      } catch (error) {
+        const { response } = error as AxiosError<ApiErrorResponse & { error?: string }>;
+        if (!response) {
+          throw error;
+        }
+        return rejectWithValue(response.data);
+      }
+    },
+  ),
+  unpinConversation: createAsyncThunk<PinConversationResponse, PinConversationPayload>(
+    'conversations/unpinConversation',
+    async (payload, { rejectWithValue }) => {
+      try {
+        return await ConversationService.unpinConversation(payload);
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {

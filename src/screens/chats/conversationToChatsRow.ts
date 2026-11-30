@@ -54,6 +54,7 @@ export function conversationToChatsRow(
     availabilityStatus: sender?.availabilityStatus,
     lastMessage,
     labels: conversation.labels ?? [],
+    pinned: Boolean(conversation.pinned),
     priority: conversation.priority ?? null,
     additionalAttributesType: conversation.additionalAttributes?.type,
   };

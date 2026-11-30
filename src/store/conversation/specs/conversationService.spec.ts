@@ -189,6 +189,28 @@ describe('ConversationService', () => {
     expect(apiService.delete).toHaveBeenCalledWith('conversations/1');
   });
 
+  it('pins a conversation', async () => {
+    (apiService.post as jest.Mock).mockResolvedValueOnce({
+      data: { pinned_conversation_ids: [1, 2] },
+    });
+
+    const result = await ConversationService.pinConversation({ conversationId: 1 });
+
+    expect(apiService.post).toHaveBeenCalledWith('conversations/1/pin');
+    expect(result).toEqual({ conversationId: 1, pinnedConversationIds: [1, 2] });
+  });
+
+  it('unpins a conversation', async () => {
+    (apiService.delete as jest.Mock).mockResolvedValueOnce({
+      data: { pinned_conversation_ids: [2] },
+    });
+
+    const result = await ConversationService.unpinConversation({ conversationId: 1 });
+
+    expect(apiService.delete).toHaveBeenCalledWith('conversations/1/unpin');
+    expect(result).toEqual({ conversationId: 1, pinnedConversationIds: [2] });
+  });
+
   it('should retry a message', async () => {
     (apiService.post as jest.Mock).mockResolvedValueOnce({ data: { id: 12 } });
 

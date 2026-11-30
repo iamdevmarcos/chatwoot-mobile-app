@@ -283,6 +283,34 @@
       "MUTED": "Contact blocked",
       "UNMUTED": "Contact unblocked"
     },
+    "CARD_CONTEXT_MENU": {
+      "PENDING": "Mark as pending",
+      "RESOLVED": "Mark as resolved",
+      "MARK_AS_UNREAD": "Mark as unread",
+      "MARK_AS_READ": "Mark as read",
+      "PIN": "Pin conversation",
+      "UNPIN": "Unpin conversation",
+      "REOPEN": "Reopen conversation",
+      "SNOOZE": {
+        "TITLE": "Snooze"
+      },
+      "ASSIGN_AGENT": "Assign agent",
+      "ASSIGN_LABEL": "Assign label",
+      "ASSIGN_TEAM": "Assign team",
+      "SELECT": "Select conversations",
+      "DELETE": "Delete conversation",
+      "API": {
+        "PIN": {
+          "SUCCESS": "Conversation pinned",
+          "FAILED": "Could not pin the conversation. Try again.",
+          "LIMIT_REACHED": "You can pin up to 3 conversations"
+        },
+        "UNPIN": {
+          "SUCCESS": "Conversation unpinned",
+          "FAILED": "Could not unpin the conversation. Try again."
+        }
+      }
+    },
     "SEARCH_IN": {
       "PLACEHOLDER": "Search messages and files",
       "NO_RESULTS": "No results",

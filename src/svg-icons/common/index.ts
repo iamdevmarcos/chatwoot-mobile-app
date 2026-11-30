@@ -30,6 +30,7 @@ export * from './Macros';
 export * from './Mail';
 export * from './Overflow';
 export * from './Phone';
+export * from './Pin';
 export * from './Priority';
 export * from './Search';
 export * from './SendIcon';

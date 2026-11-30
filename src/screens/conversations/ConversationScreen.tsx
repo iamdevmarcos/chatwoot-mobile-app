@@ -1,5 +1,5 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, RefreshControl } from 'react-native';
 import Animated, { LinearTransition, SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -55,6 +55,8 @@ import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentS
 
 import i18n from '@/i18n';
 import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
+import { ConversationContextMenuSheet } from './components/conversation-context-menu';
+import type { SheetRef } from '@/components-next/common/sheet/Sheet';
 import { getCurrentRouteName } from '@/utils/navigationUtils';
 import { IOS_DESIGN, useTabBarHeight, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -329,6 +331,22 @@ const ConversationScreen = () => {
   const dispatch = useAppDispatch();
 
   const { filtersModalSheetRef } = useRefsContext();
+  const contextMenuSheetRef = useRef<SheetRef>(null);
+  const [contextMenuConversationId, setContextMenuConversationId] = useState<number | null>(null);
+
+  const openConversationContextMenu = useCallback((conversationId: number) => {
+    setContextMenuConversationId(conversationId);
+  }, []);
+
+  useEffect(() => {
+    if (contextMenuConversationId == null) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      contextMenuSheetRef.current?.present();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [contextMenuConversationId]);
 
   const handleOnDismiss = () => {
     /**
@@ -367,7 +385,7 @@ const ConversationScreen = () => {
               : ['top', 'left', 'right']
         }
         style={tailwind.style('flex-1 bg-white')}>
-        <ConversationListStateProvider>
+        <ConversationListStateProvider openConversationContextMenu={openConversationContextMenu}>
           {hasOverlayHeader ? (
             <>
               <Animated.View style={tailwind.style('flex-1')}>
@@ -415,6 +433,11 @@ const ConversationScreen = () => {
             )}
           </Sheet>
           <ActionBottomSheet />
+          <ConversationContextMenuSheet
+            sheetRef={contextMenuSheetRef}
+            conversationId={contextMenuConversationId}
+            onDismiss={() => setContextMenuConversationId(null)}
+          />
           <ActionTabs />
         </ConversationListStateProvider>
       </SafeAreaView>

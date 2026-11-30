@@ -90,7 +90,12 @@ export const getFilteredConversations = createDraftSafeSelector(
     // sorting. The copy keeps the sort off the memoized input array.
     const sortedConversations = [...conversations]
       .filter(Boolean)
-      .sort(comparator[sortType as keyof SortComparator]);
+      .sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+          return a.pinned ? -1 : 1;
+        }
+        return comparator[sortType as keyof SortComparator](a, b);
+      });
 
     if (assigneeType === 'me') {
       return sortedConversations.filter(conversation => {

@@ -208,6 +208,34 @@
       "MUTED": "Contato bloqueado",
       "UNMUTED": "Contato desbloqueado"
     },
+    "CARD_CONTEXT_MENU": {
+      "PENDING": "Deixar pendente",
+      "RESOLVED": "Marcar como resolvida",
+      "MARK_AS_UNREAD": "Marcar como não lida",
+      "MARK_AS_READ": "Marcar como lida",
+      "PIN": "Fixar conversa",
+      "UNPIN": "Desafixar conversa",
+      "REOPEN": "Reabrir conversa",
+      "SNOOZE": {
+        "TITLE": "Adiar"
+      },
+      "ASSIGN_AGENT": "Atribuir Atendente",
+      "ASSIGN_LABEL": "Atribuir etiqueta",
+      "ASSIGN_TEAM": "Atribuir time",
+      "SELECT": "Selecionar conversas",
+      "DELETE": "Excluir conversa",
+      "API": {
+        "PIN": {
+          "SUCCESS": "Conversa fixada",
+          "FAILED": "Não foi possível fixar a conversa. Tente novamente.",
+          "LIMIT_REACHED": "Você pode fixar até 3 conversas"
+        },
+        "UNPIN": {
+          "SUCCESS": "Conversa desafixada",
+          "FAILED": "Não foi possível desafixar a conversa. Tente novamente."
+        }
+      }
+    },
     "SEARCH_IN": {
       "PLACEHOLDER": "Buscar mensagens e arquivos",
       "NO_RESULTS": "Nenhum resultado",
