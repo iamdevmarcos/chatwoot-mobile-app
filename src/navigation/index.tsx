@@ -23,7 +23,7 @@ import { findConversationLinkFromPush, findNotificationFromFCM } from '@/utils/p
 import { extractConversationIdFromUrl } from '@/utils/conversationUtils';
 import { useAppSelector } from '@/hooks';
 import { selectInstallationUrl, selectLocale } from '@/store/settings/settingsSelectors';
-import { selectCurrentUserAccountId } from '@/store/auth/authSelectors';
+import { selectCurrentUserAccountId, selectLoggedIn } from '@/store/auth/authSelectors';
 import { resolveAccountSwitch, switchAccount } from '@/utils/accountUtils';
 import { SSO_CALLBACK_URL } from '@/constants';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -33,6 +33,7 @@ import { transformNotification } from '@/utils/camelCaseKeys';
 import { SsoUtils } from '@/utils/ssoUtils';
 import { useAppDispatch } from '@/hooks';
 import { APP_FONTS } from '@/theme/fonts';
+import { LoginTransitionProvider } from '@/screens/auth/login-transition/LoginTransition';
 
 setBackgroundMessageHandler(getMessaging(), async remoteMessage => {
   // Native code already handles call pushes.
@@ -51,6 +52,7 @@ export const AppNavigationContainer = () => {
   const installationUrl = useAppSelector(selectInstallationUrl);
   const locale = useAppSelector(selectLocale);
   const currentAccountId = useAppSelector(selectCurrentUserAccountId);
+  const isLoggedIn = useAppSelector(selectLoggedIn);
 
   const linking = {
     prefixes: [installationUrl, SSO_CALLBACK_URL],
@@ -225,7 +227,7 @@ export const AppNavigationContainer = () => {
       }}
       fallback={<ActivityIndicator animating />}>
       <View style={styles.navigationLayout} onLayout={onLayoutRootView}>
-        <StatusBar style={tailwind.isDark ? 'light' : 'dark'} />
+        {isLoggedIn ? <StatusBar style={tailwind.isDark ? 'light' : 'dark'} /> : null}
         <AppTabs />
       </View>
     </NavigationContainer>
@@ -237,9 +239,11 @@ export const AppNavigator = () => {
       <KeyboardProvider>
         <RefsProvider>
           <SafeAreaProvider>
-            <OngoingCallBar>
-              <AppNavigationContainer />
-            </OngoingCallBar>
+            <LoginTransitionProvider>
+              <OngoingCallBar>
+                <AppNavigationContainer />
+              </OngoingCallBar>
+            </LoginTransitionProvider>
           </SafeAreaProvider>
         </RefsProvider>
       </KeyboardProvider>

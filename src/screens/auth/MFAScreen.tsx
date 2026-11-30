@@ -17,12 +17,17 @@ import { resetFilters } from '@/store/conversation/conversationFilterSlice';
 import { resetAuth, clearAuthError } from '@/store/auth/authSlice';
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import i18n from '@/i18n';
+import { useLoginTransition } from './login-transition/LoginTransition';
 import { showMfaSetupRequiredAlert } from './utils/mfaSetupRequiredAlert';
 
 const MFAScreen = () => {
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
-  const { mfaToken, verificationChannel, uiFlags, error } = useAppSelector(state => state.auth);
+  const { mfaToken, verificationChannel, uiFlags, error, user } = useAppSelector(
+    state => state.auth,
+  );
+  const userRef = useRef(user);
+  userRef.current = user;
   const installationUrl = useAppSelector(selectInstallationUrl);
 
   const isEmailChannel = verificationChannel === 'email';
@@ -38,6 +43,8 @@ const MFAScreen = () => {
 
   const verificationStatus = useSharedValue<StatusType>('inProgress');
   const { shake, rShakeStyle } = useAnimatedShake();
+  const { playEntrance } = useLoginTransition();
+  const verifying = useRef(false);
 
   useEffect(() => {
     dispatch(resetSettings());
@@ -55,8 +62,10 @@ const MFAScreen = () => {
 
   // Clear MFA token when navigating back to login
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', e => {
-      // Clear MFA token when leaving the screen
+    const unsubscribe = navigation.addListener('beforeRemove', () => {
+      if (userRef.current) {
+        return;
+      }
       dispatch(resetAuth());
     });
 
@@ -81,7 +90,8 @@ const MFAScreen = () => {
   };
 
   const handleVerify = async (enteredCode?: string) => {
-    if (!mfaToken) return;
+    if (!mfaToken || verifying.current) return;
+    verifying.current = true;
 
     setIsCodeWrong(false);
     dispatch(clearAuthError());
@@ -95,21 +105,21 @@ const MFAScreen = () => {
         ...(isEmailChannel ? { remember_device: rememberDevice } : {}),
       };
 
-      const result = await dispatch(authActions.verifyMfa(payload)).unwrap();
+      const outcome = await playEntrance(async () => {
+        const result = await dispatch(authActions.verifyMfa(payload)).unwrap();
+        if ('mfa_setup_required' in result) {
+          return 'setup';
+        }
+        dispatch(resetFilters());
+        verificationStatus.value = 'correct';
+        return 'success';
+      });
 
-      if ('mfa_setup_required' in result) {
+      if (outcome === 'setup') {
         showMfaSetupRequiredAlert(installationUrl);
         navigation.goBack();
-        return;
       }
-
-      dispatch(resetFilters());
-      verificationStatus.value = 'correct';
-
-      // The app will automatically navigate to main app when user is set in auth state
-      // No manual navigation needed - the existing auth logic handles this
-      // eslint-disable-next-line
-    } catch (e) {
+    } catch {
       verificationStatus.value = 'wrong';
       setIsCodeWrong(true);
       shake();
@@ -125,6 +135,8 @@ const MFAScreen = () => {
           backupInputRef.current.clear();
         }
       }
+    } finally {
+      verifying.current = false;
     }
   };
 

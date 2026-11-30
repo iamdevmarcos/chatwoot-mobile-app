@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { useAppSelector } from '@/hooks';
+import { useLoginTransition } from '@/screens/auth/login-transition/LoginTransition';
 import { selectLoggedIn } from '@/store/auth/authSelectors';
 
 import { IOS_DESIGN } from '@/utils';
@@ -68,8 +69,9 @@ const sidePageOptions = IOS_DESIGN
 
 export const AppTabs = () => {
   const isLoggedIn = useAppSelector(selectLoggedIn);
+  const { sessionHeld } = useLoginTransition();
 
-  if (isLoggedIn) {
+  if (isLoggedIn && !sessionHeld) {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>

@@ -1,12 +1,13 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 
 import { Button } from '@/components-next';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import i18n from 'i18n';
+import { confirmPasswordReset } from '@/screens/auth/utils/confirmPasswordReset';
 import { authActions } from '@/store/auth/authActions';
 import {
   selectIsUpdatingPassword,
@@ -79,19 +80,9 @@ const ChangePasswordScreen = () => {
     if (!email || isSendingReset) {
       return;
     }
-    Alert.alert(
-      i18n.t('SETTINGS.FORGOT_CURRENT_PASSWORD_TITLE'),
-      i18n.t('SETTINGS.FORGOT_CURRENT_PASSWORD_MESSAGE', { email }),
-      [
-        { text: i18n.t('SETTINGS.LOGOUT_CANCEL'), style: 'cancel' },
-        {
-          text: i18n.t('SETTINGS.SEND_RESET_LINK'),
-          onPress: () => {
-            void sendResetLink();
-          },
-        },
-      ],
-    );
+    confirmPasswordReset(email, () => {
+      void sendResetLink();
+    });
   };
 
   return (

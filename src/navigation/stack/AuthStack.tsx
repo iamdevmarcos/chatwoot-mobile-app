@@ -18,7 +18,6 @@ export const AuthStack = () => {
       <Stack.Screen
         options={{
           headerShown: false,
-          statusBarStyle: 'dark',
           contentStyle: { backgroundColor: '#FFFFFF' },
           gestureEnabled: false,
         }}
@@ -63,7 +62,6 @@ export const AuthStack = () => {
           <Stack.Screen
             options={{
               headerShown: false,
-              statusBarStyle: 'dark',
               contentStyle: { backgroundColor: '#FFFFFF' },
             }}
             name="LoginPreview"
@@ -72,7 +70,6 @@ export const AuthStack = () => {
           <Stack.Screen
             options={{
               headerShown: false,
-              statusBarStyle: 'dark',
               contentStyle: { backgroundColor: '#F3EEE4' },
             }}
             name="ChatPreview"

@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 
 import { useScaleAnimation } from '@/utils';
 
+import { LOGIN_GREEN } from '../login-transition/loginMotion';
 import { LoadingSymbol } from './LoadingSymbol';
 
 interface LoginPrimaryButtonProps {
@@ -33,7 +34,7 @@ export function LoginPrimaryButton({
     }
   }, [disabled, isLoading, onPress]);
 
-  const backgroundColor = disabled ? '#EDEDED' : '#70F250';
+  const backgroundColor = disabled ? '#EDEDED' : LOGIN_GREEN;
   const textColor = disabled ? '#9A9A9A' : '#0C0C0C';
 
   return (
