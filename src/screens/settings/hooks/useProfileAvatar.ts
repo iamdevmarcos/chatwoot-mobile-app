@@ -4,16 +4,23 @@ import { Alert } from 'react-native';
 import i18n from 'i18n';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { authActions } from '@/store/auth/authActions';
+import type { ProfileAvatarFile } from '@/store/auth/authTypes';
 import {
   pickProfilePhotoFromCamera,
   pickProfilePhotoFromLibrary,
 } from '@/utils/profileAvatarPicker';
 import { showToast } from '@/utils/toastUtils';
 
-export function useProfileAvatar(avatarUrl?: string) {
+type ProfileAvatarOptions = {
+  deferUpload?: boolean;
+};
+
+export function useProfileAvatar(avatarUrl?: string, options?: ProfileAvatarOptions) {
+  const deferUpload = options?.deferUpload ?? false;
   const dispatch = useAppDispatch();
   const isUpdating = useAppSelector(state => state.auth.uiFlags.isUpdatingProfileAvatar);
   const [localPreviewUri, setLocalPreviewUri] = useState<string | null>(null);
+  const [stagedAvatar, setStagedAvatar] = useState<ProfileAvatarFile | null>(null);
 
   const displayAvatarUrl = localPreviewUri ?? avatarUrl;
 
@@ -27,6 +34,10 @@ export function useProfileAvatar(avatarUrl?: string) {
         return;
       }
       setLocalPreviewUri(asset.uri);
+      if (deferUpload) {
+        setStagedAvatar(asset);
+        return;
+      }
       const result = await dispatch(authActions.updateProfileAvatar(asset));
       if (authActions.updateProfileAvatar.fulfilled.match(result)) {
         setLocalPreviewUri(null);
@@ -36,10 +47,19 @@ export function useProfileAvatar(avatarUrl?: string) {
       setLocalPreviewUri(null);
       showToast({ message: i18n.t('SETTINGS.PROFILE_PICTURE_ERROR') });
     },
-    [dispatch],
+    [deferUpload, dispatch],
   );
 
+  const discardStagedPhoto = useCallback(() => {
+    setStagedAvatar(null);
+    setLocalPreviewUri(null);
+  }, []);
+
   const removePhoto = useCallback(async () => {
+    if (stagedAvatar) {
+      discardStagedPhoto();
+      return;
+    }
     const result = await dispatch(authActions.deleteProfileAvatar());
     if (authActions.deleteProfileAvatar.fulfilled.match(result)) {
       setLocalPreviewUri(null);
@@ -47,7 +67,7 @@ export function useProfileAvatar(avatarUrl?: string) {
       return;
     }
     showToast({ message: i18n.t('SETTINGS.PROFILE_PICTURE_ERROR') });
-  }, [dispatch]);
+  }, [discardStagedPhoto, dispatch, stagedAvatar]);
 
   const confirmRemovePhoto = useCallback(() => {
     Alert.alert(
@@ -71,6 +91,9 @@ export function useProfileAvatar(avatarUrl?: string) {
       return;
     }
     const hasAvatar = Boolean(displayAvatarUrl);
+    const discardLabel = stagedAvatar
+      ? i18n.t('SETTINGS.PROFILE_PICTURE_DISCARD')
+      : i18n.t('SETTINGS.PROFILE_PICTURE_REMOVE');
     Alert.alert(i18n.t('SETTINGS.PROFILE_PICTURE_TITLE'), undefined, [
       {
         text: i18n.t('SETTINGS.PROFILE_PICTURE_CAMERA'),
@@ -87,19 +110,28 @@ export function useProfileAvatar(avatarUrl?: string) {
       ...(hasAvatar
         ? [
             {
-              text: i18n.t('SETTINGS.PROFILE_PICTURE_REMOVE'),
+              text: discardLabel,
               style: 'destructive' as const,
-              onPress: confirmRemovePhoto,
+              onPress: stagedAvatar ? discardStagedPhoto : confirmRemovePhoto,
             },
           ]
         : []),
       { text: i18n.t('SETTINGS.LOGOUT_CANCEL'), style: 'cancel' },
     ]);
-  }, [confirmRemovePhoto, displayAvatarUrl, isUpdating, uploadPhoto]);
+  }, [
+    confirmRemovePhoto,
+    discardStagedPhoto,
+    displayAvatarUrl,
+    isUpdating,
+    stagedAvatar,
+    uploadPhoto,
+  ]);
 
   return {
     displayAvatarUrl,
     isUpdatingAvatar: isUpdating,
     openPhotoOptions,
+    stagedAvatar,
+    clearStagedAvatar: discardStagedPhoto,
   };
 }

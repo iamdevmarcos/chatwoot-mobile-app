@@ -156,6 +156,77 @@ describe('AuthService', () => {
     });
   });
 
+  describe('updateProfile', () => {
+    const profile = { name: 'Maria', display_name: 'Mari', email: 'maria@example.com' };
+
+    it('sends profile fields as JSON when there is no new photo', async () => {
+      (apiService.put as jest.Mock).mockResolvedValueOnce({ data: { ...mockUser, ...profile } });
+
+      const result = await AuthService.updateProfile({ profile });
+
+      expect(apiService.put).toHaveBeenCalledWith(
+        'profile',
+        { profile },
+        {
+          apiScope: 'profile',
+          silent: true,
+        },
+      );
+      expect(result).toEqual({ ...mockUser, ...profile });
+    });
+
+    it('sends a multipart body when a photo is included', async () => {
+      (apiService.put as jest.Mock).mockResolvedValueOnce({ data: mockUser });
+
+      await AuthService.updateProfile({
+        profile,
+        avatar: { uri: 'file://photo.jpg', fileName: 'photo.jpg', type: 'image/jpeg' },
+      });
+
+      expect(apiService.put).toHaveBeenCalledWith(
+        'profile',
+        expect.any(FormData),
+        expect.objectContaining({ apiScope: 'profile', silent: true }),
+      );
+    });
+
+    it('rejects when the profile update fails', async () => {
+      const error = new Error('profile failed');
+      (apiService.put as jest.Mock).mockRejectedValueOnce(error);
+
+      await expect(AuthService.updateProfile({ profile })).rejects.toThrow(error);
+    });
+  });
+
+  describe('updatePassword', () => {
+    const payload = {
+      profile: {
+        current_password: 'Oldpass1!',
+        password: 'Newpass1!',
+        password_confirmation: 'Newpass1!',
+      },
+    };
+
+    it('sends the password change on the profile endpoint', async () => {
+      (apiService.put as jest.Mock).mockResolvedValueOnce({ data: mockUser });
+
+      const result = await AuthService.updatePassword(payload);
+
+      expect(apiService.put).toHaveBeenCalledWith('profile', payload, {
+        apiScope: 'profile',
+        silent: true,
+      });
+      expect(result).toEqual(mockUser);
+    });
+
+    it('rejects when the password change fails', async () => {
+      const error = new Error('password failed');
+      (apiService.put as jest.Mock).mockRejectedValueOnce(error);
+
+      await expect(AuthService.updatePassword(payload)).rejects.toThrow(error);
+    });
+  });
+
   describe('updateProfileAvatar', () => {
     it('uploads the avatar via multipart PUT on profile', async () => {
       const file = { uri: 'file://photo.jpg', fileName: 'photo.jpg', type: 'image/jpeg' };

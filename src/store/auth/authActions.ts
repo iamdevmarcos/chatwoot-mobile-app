@@ -13,12 +13,15 @@ import type {
   WorkPreferencesPayload,
   ProfileResponse,
   ProfileAvatarFile,
+  ProfileUpdatePayload,
+  PasswordUpdatePayload,
   ApiErrorResponse,
   SetActiveAccountPayload,
   SsoAuthPayload,
   SsoAuthResponse,
 } from './authTypes';
-import { handleApiError } from './authUtils';
+import { handleApiError, localizeProfileError, readApiMessage } from './authUtils';
+import { showToast } from '@/utils/toastUtils';
 import I18n from '@/i18n';
 
 const createAuthThunk = <TResponse, TPayload>(
@@ -66,6 +69,38 @@ export const authActions = {
   updateWorkPreferences: createAuthThunk<ProfileResponse, WorkPreferencesPayload>(
     'auth/updateWorkPreferences',
     AuthService.updateWorkPreferences,
+  ),
+
+  updateProfile: createAsyncThunk<User, ProfileUpdatePayload, { rejectValue: ApiErrorResponse }>(
+    'auth/updateProfile',
+    async (payload, { rejectWithValue }) => {
+      try {
+        return await AuthService.updateProfile(payload);
+      } catch (error) {
+        const message = localizeProfileError(
+          readApiMessage(error),
+          I18n.t('SETTINGS.PROFILE_UPDATE_ERROR'),
+        );
+        showToast({ message });
+        return rejectWithValue({ success: false, errors: [message] });
+      }
+    },
+  ),
+
+  updatePassword: createAsyncThunk<User, PasswordUpdatePayload, { rejectValue: ApiErrorResponse }>(
+    'auth/updatePassword',
+    async (payload, { rejectWithValue }) => {
+      try {
+        return await AuthService.updatePassword(payload);
+      } catch (error) {
+        const message = localizeProfileError(
+          readApiMessage(error),
+          I18n.t('SETTINGS.PASSWORD_UPDATE_ERROR'),
+        );
+        showToast({ message });
+        return rejectWithValue({ success: false, errors: [message] });
+      }
+    },
   ),
 
   updateProfileAvatar: createAuthThunk<User, ProfileAvatarFile>(

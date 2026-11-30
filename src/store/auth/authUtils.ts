@@ -3,6 +3,25 @@ import { showToast } from '@/utils/toastUtils';
 import I18n from '@/i18n';
 import type { ApiErrorResponse } from './authTypes';
 
+const INVALID_CURRENT_PASSWORD = 'Invalid current password';
+
+export function readApiMessage(error: unknown): string | undefined {
+  const data = (
+    error as { response?: { data?: { errors?: string[]; error?: string; message?: string } } }
+  ).response?.data;
+  return data?.errors?.[0] || data?.error || data?.message;
+}
+
+export function localizeProfileError(serverMessage: string | undefined, fallback: string): string {
+  if (!serverMessage) {
+    return fallback;
+  }
+  if (serverMessage === INVALID_CURRENT_PASSWORD) {
+    return I18n.t('SETTINGS.PASSWORD_CURRENT_INVALID');
+  }
+  return serverMessage;
+}
+
 export const handleApiError = (error: unknown, customErrorMsg?: string) => {
   const { response } = error as AxiosError<ApiErrorResponse>;
 

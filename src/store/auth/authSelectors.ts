@@ -84,3 +84,13 @@ export const selectVerificationChannel = createSelector(
 );
 
 export const selectIsVerifyingMfa = createSelector(selectAuth, auth => auth.uiFlags.isVerifyingMfa);
+
+export const selectIsUpdatingProfile = createSelector(
+  selectAuth,
+  auth => auth.uiFlags.isUpdatingProfile,
+);
+
+export const selectIsUpdatingPassword = createSelector(
+  selectAuth,
+  auth => auth.uiFlags.isUpdatingPassword,
+);

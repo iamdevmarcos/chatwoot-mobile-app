@@ -34,6 +34,8 @@ describe('Auth Slice', () => {
       isResettingPassword: false,
       isVerifyingMfa: false,
       isUpdatingProfileAvatar: false,
+      isUpdatingProfile: false,
+      isUpdatingPassword: false,
     },
     headers: null,
     error: null,
@@ -290,6 +292,31 @@ describe('Auth Slice', () => {
       expect(state.verificationChannel).toBeNull();
       expect(state.uiFlags.isVerifyingMfa).toBe(false);
       expect(state.error).toBeNull();
+    });
+
+    it('stores the profile returned by a successful update', () => {
+      const updated = { ...loggedInState.user, name: 'Maria', email: 'maria@example.com' };
+      const state = authReducer(loggedInState, {
+        type: authActions.updateProfile.fulfilled.type,
+        payload: updated,
+      });
+
+      expect(state.user?.name).toBe('Maria');
+      expect(state.user?.email).toBe('maria@example.com');
+      expect(state.uiFlags.isUpdatingProfile).toBe(false);
+    });
+
+    it('clears the updating flag when the profile update fails', () => {
+      const pending = authReducer(loggedInState, {
+        type: authActions.updateProfile.pending.type,
+      });
+      expect(pending.uiFlags.isUpdatingProfile).toBe(true);
+
+      const state = authReducer(pending, {
+        type: authActions.updateProfile.rejected.type,
+      });
+      expect(state.uiFlags.isUpdatingProfile).toBe(false);
+      expect(state.user?.name).toBe(loggedInState.user.name);
     });
 
     it('should handle login failure', () => {

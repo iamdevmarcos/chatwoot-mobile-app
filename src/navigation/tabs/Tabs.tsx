@@ -21,7 +21,7 @@ import { useSideTabBarLayout } from '@/utils';
 import { SideToolbarProvider } from '@/context';
 import { CONVERSATION_PERMISSIONS } from 'constants/permissions';
 
-import { ConversationStack, SettingsStack, InboxStack } from '../stack';
+import { ConversationStack, SettingsStack } from '../stack';
 
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import { selectFilters } from '@/store/conversation/conversationFilterSlice';
@@ -196,9 +196,6 @@ export const Tabs = () => {
               }
             : undefined
         }>
-        {hasConversationPermission && (
-          <Tab.Screen name="Inbox" component={InboxStack} options={{ headerShown: false }} />
-        )}
         {hasConversationPermission && (
           <Tab.Screen
             name="Conversations"

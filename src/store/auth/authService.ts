@@ -20,6 +20,8 @@ import type {
   SsoAuthResponse,
   WorkPreferencesPayload,
   ProfileAvatarFile,
+  ProfileUpdatePayload,
+  PasswordUpdatePayload,
 } from './authTypes';
 
 export type SessionCheck = 'valid' | 'unauthorized' | 'offline';
@@ -124,6 +126,48 @@ export class AuthService {
     );
     return response.data;
   }
+  static async updateProfile(payload: ProfileUpdatePayload): Promise<User> {
+    const { avatar, profile } = payload;
+    if (!avatar) {
+      const response = await apiService.put<User>(
+        apiRoutes.profile.update.path,
+        { profile },
+        routeConfig(apiRoutes.profile.update, { silent: true }),
+      );
+      return response.data;
+    }
+
+    const formData = new FormData();
+    (Object.keys(profile) as (keyof typeof profile)[]).forEach(key => {
+      const value = profile[key];
+      if (value !== undefined) {
+        formData.append(`profile[${key}]`, value);
+      }
+    });
+    formData.append('profile[avatar]', {
+      uri: avatar.uri,
+      name: avatar.fileName,
+      type: avatar.type,
+    } as unknown as Blob);
+
+    const response = await apiService.put<User>(apiRoutes.profile.update.path, formData, {
+      ...routeConfig(apiRoutes.profile.update, { silent: true }),
+      headers: {
+        'Content-Type': Platform.OS === 'ios' ? avatar.type : 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
+  static async updatePassword(payload: PasswordUpdatePayload): Promise<User> {
+    const response = await apiService.put<User>(
+      apiRoutes.profile.update.path,
+      payload,
+      routeConfig(apiRoutes.profile.update, { silent: true }),
+    );
+    return response.data;
+  }
+
   static async updateProfileAvatar(file: ProfileAvatarFile): Promise<User> {
     const formData = new FormData();
     formData.append('profile[avatar]', {

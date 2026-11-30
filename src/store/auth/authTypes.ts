@@ -67,6 +67,26 @@ export type ProfileAvatarFile = {
   type: string;
 };
 
+export interface ProfileFields {
+  name?: string;
+  display_name?: string;
+  email?: string;
+  message_signature?: string;
+}
+
+export interface ProfileUpdatePayload {
+  profile: ProfileFields;
+  avatar?: ProfileAvatarFile;
+}
+
+export interface PasswordUpdatePayload {
+  profile: {
+    current_password: string;
+    password: string;
+    password_confirmation: string;
+  };
+}
+
 export interface WorkPreferencesPayload {
   profile: {
     account_id: number;

@@ -9,6 +9,8 @@ export type User = {
   account_id: number;
   accounts: Account[];
   email: string;
+  display_name?: string | null;
+  message_signature?: string | null;
   pubsub_token: string;
   avatar_url: string;
   available_name: string;

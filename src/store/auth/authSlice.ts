@@ -11,6 +11,8 @@ export interface AuthState {
     isResettingPassword: boolean;
     isVerifyingMfa: boolean;
     isUpdatingProfileAvatar: boolean;
+    isUpdatingProfile: boolean;
+    isUpdatingPassword: boolean;
   };
   headers: AuthHeaders | null;
   error: string | null;
@@ -25,6 +27,8 @@ const initialState: AuthState = {
     isResettingPassword: false,
     isVerifyingMfa: false,
     isUpdatingProfileAvatar: false,
+    isUpdatingProfile: false,
+    isUpdatingPassword: false,
   },
   headers: null,
   error: null,
@@ -48,6 +52,8 @@ export const authSlice = createSlice({
         isResettingPassword: false,
         isVerifyingMfa: false,
         isUpdatingProfileAvatar: false,
+        isUpdatingProfile: false,
+        isUpdatingPassword: false,
       };
     },
     clearAuthError: state => {
@@ -221,6 +227,32 @@ export const authSlice = createSlice({
       })
       .addCase(authActions.deleteProfileAvatar.rejected, state => {
         state.uiFlags.isUpdatingProfileAvatar = false;
+      })
+      .addCase(authActions.updateProfile.pending, state => {
+        state.uiFlags.isUpdatingProfile = true;
+      })
+      .addCase(authActions.updateProfile.fulfilled, (state, action) => {
+        state.uiFlags.isUpdatingProfile = false;
+        if (!state.user) {
+          return;
+        }
+        state.user = { ...state.user, ...action.payload };
+      })
+      .addCase(authActions.updateProfile.rejected, state => {
+        state.uiFlags.isUpdatingProfile = false;
+      })
+      .addCase(authActions.updatePassword.pending, state => {
+        state.uiFlags.isUpdatingPassword = true;
+      })
+      .addCase(authActions.updatePassword.fulfilled, (state, action) => {
+        state.uiFlags.isUpdatingPassword = false;
+        if (!state.user) {
+          return;
+        }
+        state.user = { ...state.user, ...action.payload };
+      })
+      .addCase(authActions.updatePassword.rejected, state => {
+        state.uiFlags.isUpdatingPassword = false;
       })
       .addCase(authActions.verifyMfa.pending, state => {
         state.uiFlags.isVerifyingMfa = true;

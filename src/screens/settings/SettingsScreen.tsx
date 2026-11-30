@@ -1,128 +1,91 @@
 import { useTailwind } from '@/theme/useTailwind';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, Text } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSelector } from 'react-redux';
 import * as Application from 'expo-application';
+
 import { AvailabilityStatus } from '@/types';
-
-import { RecentSearches } from '@/screens/search/utils/recentSearches';
 import i18n from 'i18n';
-
-import { BottomSheetHeader, Button, AvailabilityStatusList, SettingsList } from '@/components-next';
+import { BottomSheetHeader, AvailabilityStatusList } from '@/components-next';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
-import { ProfileAvailabilityLabel } from './components/ProfileAvailabilityLabel';
-import { UserAvatar } from './components/UserAvatar';
-
-import { useRefsContext } from '@/context';
-import { ChatIcon, PhoneOutlineIcon, SwitchIcon } from '@/svg-icons';
-import { GenericListType } from '@/types';
-
-import {
-  IOS_DESIGN,
-  useHaptic,
-  useIsSplitLayout,
-  useSideTabBarLayout,
-  useTabBarHeight,
-} from '@/utils';
 import { HeaderSpacer, ScrollEdgeHeader, useScrollEdge } from '@/components-next/side-toolbar';
-import { SettingsHeader } from './SettingsHeader';
-import { DebugActions } from './components/DebugActions';
-import { WorkPausedNote } from './components/WorkPausedNote';
-import { useWorkPreferences } from './hooks/useWorkPreferences';
-import { useProfileAvatar } from './hooks/useProfileAvatar';
-import {
-  selectCurrentUserAvailability,
-  selectSupportsWorkPreferences,
-  selectUser,
-} from '@/store/auth/authSelectors';
-import { logout } from '@/store/auth/authSlice';
+import { useRefsContext } from '@/context';
+import { useAppDispatch, useAppSelector } from '@/hooks';
+import type { SettingsStackParamList } from '@/navigation/stack/settingsStackTypes';
 import { authActions } from '@/store/auth/authActions';
-import { selectIsChatwootCloud, selectPushToken } from '@/store/settings/settingsSelectors';
-import { settingsActions } from '@/store/settings/settingsActions';
-
+import { selectCurrentUserAvailability, selectUser } from '@/store/auth/authSelectors';
+import { selectTheme } from '@/store/settings/settingsSelectors';
+import { Theme } from '@/types/common/Theme';
+import {
+  AppearanceIcon,
+  NotificationIcon,
+  SwitchIcon,
+  UserIcon,
+  LockKeyholeIcon,
+} from '@/svg-icons';
+import { IOS_DESIGN, useHaptic, useSideTabBarLayout, useTabBarHeight } from '@/utils';
 import AnalyticsHelper from '@/utils/analyticsUtils';
 import { PROFILE_EVENTS } from '@/constants/analyticsEvents';
-import { selectAllInboxes } from '@/store/inbox/inboxSelectors';
-import { isVoiceCallEnabled } from '@/utils/inboxUtils';
-import { useAppDispatch, useAppSelector } from '@/hooks';
+import { openURL } from '@/utils/urlUtils';
 import { showToast } from '@/utils/toastUtils';
-import { PaneHeader } from '@/navigation/split/PaneHeader';
-import { PageHeader } from '@/navigation/split/PageHeader';
-import { SwipeBackPage } from '@/navigation/split/SwipeBackPage';
-import { getVoipToken } from '@/services/voice/chatwootCalls';
-import { callActions } from '@/store/call/callActions';
 
-const appName = Application.applicationName;
+import { BRAND_LINKS, storeListingUrl } from './brandLinks';
+import { SETTINGS_PUSH_FLAGS } from './notificationFlags';
+import { DebugActions } from './components/DebugActions';
+import { FlagIcon, PenIcon, ShieldIcon, SlidersIcon, StarIcon } from './components/settingsGlyphs';
+import { SettingsSection, SettingsSignOut } from './components/SettingsMenu';
+import { SettingsHeader } from './SettingsHeader';
+import { UserAvatar } from './components/UserAvatar';
+import { useNotificationToggles } from './hooks/useNotificationToggles';
+import { useSignOut } from './hooks/useSignOut';
+
+const HEADER_AVATAR_SIZE = 84;
 const appVersion = Application.nativeApplicationVersion;
-
 const buildNumber = Application.nativeBuildVersion;
 const appVersionDetails = buildNumber ? `${appVersion} (${buildNumber})` : appVersion;
 
-type SettingsPane = 'availability';
+const themeLabel = (theme: Theme) => {
+  if (theme === 'light') {
+    return i18n.t('SETTINGS.APPEARANCE_LIGHT');
+  }
+  if (theme === 'dark') {
+    return i18n.t('SETTINGS.APPEARANCE_DARK');
+  }
+  return i18n.t('SETTINGS.APPEARANCE_SYSTEM');
+};
 
 const SettingsScreen = () => {
   const tailwind = useTailwind();
-  const isSplit = useIsSplitLayout();
-  const { width } = useWindowDimensions();
-  const [pane] = useState<SettingsPane>('availability');
-  const [iosPage, setIosPage] = useState<SettingsPane | null>(null);
-  const openPane = (next: SettingsPane, openSheetInstead: () => void) => () => {
-    if (isSplit) {
-      hapticSelection?.();
-    } else if (IOS_DESIGN) {
-      hapticSelection?.();
-      setIosPage(next);
-    } else {
-      openSheetInstead();
-    }
-  };
+  const navigation = useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   const dispatch = useAppDispatch();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const tabBarHeight = useTabBarHeight();
   const sideTabBar = useSideTabBarLayout();
   const hasOverlayHeader = IOS_DESIGN || sideTabBar !== null;
   const scrollEdge = useScrollEdge();
   const [headerHeight, setHeaderHeight] = useState(0);
-  const pageBackground = IOS_DESIGN && !isSplit ? 'bg-gray-50' : 'bg-white';
+  const pageBackground = IOS_DESIGN ? 'bg-gray-50' : 'bg-white';
+  const hapticSelection = useHaptic();
+  const { userAvailabilityStatusSheetRef, debugActionsSheetRef } = useRefsContext();
+  const { isLoggingOut, confirmSignOut } = useSignOut();
+  const notifications = useNotificationToggles();
+
   const savedAvailabilityStatus =
     (useSelector(selectCurrentUserAvailability) as AvailabilityStatus) || 'offline';
   const [pendingAvailability, setPendingAvailability] = useState<AvailabilityStatus | null>(null);
   const availabilityStatus = pendingAvailability ?? savedAvailabilityStatus;
-
   const user = useSelector(selectUser);
-  const {
-    name,
-    email,
-    avatar_url: avatarUrl,
-    account_id: activeAccountId,
-  } = user || {};
+  const theme = useAppSelector(selectTheme) ?? 'system';
+  const { name, email, avatar_url: avatarUrl, account_id: activeAccountId } = user || {};
 
-  const { displayAvatarUrl, isUpdatingAvatar, openPhotoOptions } = useProfileAvatar(avatarUrl);
+  useEffect(() => {
+    userAvailabilityStatusSheetRef.current?.dismiss();
+  }, [availabilityStatus, userAvailabilityStatusSheetRef]);
 
-  const pushToken = useAppSelector(selectPushToken);
-
-  const isChatwootCloud = useAppSelector(selectIsChatwootCloud);
-  const hasVoiceInbox = useAppSelector(state => selectAllInboxes(state).some(isVoiceCallEnabled));
-  const supportsWorkPreferences = useAppSelector(selectSupportsWorkPreferences);
-  const showWorkPreferences = hasVoiceInbox && supportsWorkPreferences;
-  const isOnline = availabilityStatus === 'online';
-  const {
-    preferences: workPreferences,
-    isLocked: isWorkPreferenceLocked,
-    toggle: toggleWorkPreference,
-  } = useWorkPreferences();
-
-  const chatwootInstance = isChatwootCloud ? `${appName} cloud` : `${appName} self-hosted`;
-
-  const { userAvailabilityStatusSheetRef, debugActionsSheetRef } = useRefsContext();
-
-  const hapticSelection = useHaptic();
-
-  const openSheet = () => {
+  const openStatus = () => {
     hapticSelection?.();
     userAvailabilityStatusSheetRef.current?.present();
   };
@@ -132,149 +95,214 @@ const SettingsScreen = () => {
       from: availabilityStatus,
       to: updatedStatus,
     });
-    const payload = { profile: { availability: updatedStatus, account_id: activeAccountId } };
     setPendingAvailability(updatedStatus as AvailabilityStatus);
-    // TODO: Fix this later
-    // @ts-expect-error TODO: Fix typing for dispatch
-    dispatch(authActions.updateAvailability(payload))
+    dispatch(
+      authActions.updateAvailability({
+        profile: {
+          availability: updatedStatus,
+          account_id: activeAccountId != null ? String(activeAccountId) : '',
+        },
+      }),
+    )
       .unwrap()
       .catch(() => showToast({ message: i18n.t('SETTINGS.AVAILABILITY_ERROR') }))
       .finally(() => setPendingAvailability(null));
   };
 
-  useEffect(() => {
-    userAvailabilityStatusSheetRef.current?.dismiss();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availabilityStatus]);
-
-  const performLogout = useCallback(async () => {
-    setIsLoggingOut(true);
-    await dispatch(callActions.endLocalCalls()).catch(() => {});
-    await AsyncStorage.removeItem('cwCookie');
-    await RecentSearches.clearAll();
-    await dispatch(settingsActions.removeDevice({ pushToken }));
-    const voipToken = getVoipToken();
-    if (voipToken) await dispatch(settingsActions.removeDevice({ pushToken: voipToken }));
-    await dispatch(authActions.signOut())
-      .unwrap()
-      .catch(() => {});
-    dispatch(logout());
-  }, [dispatch, pushToken]);
-
-  const onClickLogout = useCallback(() => {
-    Alert.alert(i18n.t('SETTINGS.LOGOUT_TITLE'), i18n.t('SETTINGS.LOGOUT_MESSAGE'), [
-      { text: i18n.t('SETTINGS.LOGOUT_CANCEL'), style: 'cancel' },
+  const openLegal = () => {
+    Alert.alert(i18n.t('SETTINGS.PRIVACY_AND_TERMS'), undefined, [
       {
-        text: i18n.t('SETTINGS.LOGOUT'),
-        style: 'destructive',
+        text: i18n.t('SETTINGS.PRIVACY_POLICY'),
         onPress: () => {
-          void performLogout();
+          void openURL({ URL: BRAND_LINKS.privacy });
         },
       },
+      {
+        text: i18n.t('SETTINGS.TERMS'),
+        onPress: () => {
+          void openURL({ URL: BRAND_LINKS.terms });
+        },
+      },
+      { text: i18n.t('SETTINGS.LOGOUT_CANCEL'), style: 'cancel' },
     ]);
-  }, [performLogout]);
+  };
 
-  const availabilityList: GenericListType[] = [
-    {
-      hasChevron: true,
-      title: i18n.t('SETTINGS.STATUS'),
-      icon: <SwitchIcon />,
-      subtitle: i18n.t(`AVAILABILITY.${availabilityStatus.toUpperCase()}`),
-      subtitleType: 'light',
-      isSelected: isSplit && pane === 'availability',
-      onPressListItem: openPane('availability', openSheet),
-    },
-    {
-      title: i18n.t('SETTINGS.RECEIVE_CONVERSATIONS'),
-      icon: <ChatIcon />,
-      checked: workPreferences.accepts_conversations,
-      disabled: !showWorkPreferences,
-      inactive: !isOnline,
-      locked: isWorkPreferenceLocked('accepts_conversations'),
-      onPressListItem: () => toggleWorkPreference('accepts_conversations'),
-    },
-    {
-      title: i18n.t('SETTINGS.RECEIVE_VOICE_CALLS'),
-      icon: <PhoneOutlineIcon stroke="#858585" />,
-      checked: workPreferences.accepts_calls,
-      disabled: !showWorkPreferences,
-      inactive: !isOnline,
-      locked: isWorkPreferenceLocked('accepts_calls'),
-      onPressListItem: () => toggleWorkPreference('accepts_calls'),
-    },
-  ];
+  const openFeedback = () => {
+    const subject = encodeURIComponent(i18n.t('SETTINGS.FEEDBACK_SUBJECT'));
+    void openURL({ URL: `mailto:${BRAND_LINKS.feedbackEmail}?subject=${subject}` });
+  };
+
+  const openStore = () => {
+    Linking.openURL(storeListingUrl(Platform.OS, Application.applicationId)).catch(() => {
+      showToast({ message: i18n.t('ERRORS.UNABLE_TO_OPEN_LINK') });
+    });
+  };
 
   const listContent = (
     <SafeAreaView
-      edges={
-        hasOverlayHeader
-          ? isSplit
-            ? ['left', 'bottom']
-            : ['left', 'right', 'bottom']
-          : isSplit
-            ? ['top', 'left', 'bottom']
-            : undefined
-      }
-      style={tailwind.style('flex-1 font-inter-normal-20', pageBackground)}>
+      edges={hasOverlayHeader ? ['left', 'right', 'bottom'] : ['top', 'left', 'right', 'bottom']}
+      style={tailwind.style('flex-1', pageBackground)}>
       {hasOverlayHeader ? null : <SettingsHeader />}
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         onScroll={hasOverlayHeader ? scrollEdge.onScroll : undefined}
         scrollEventThrottle={16}
         scrollIndicatorInsets={hasOverlayHeader ? { top: headerHeight } : undefined}
-        contentContainerStyle={tailwind.style(`pb-[${tabBarHeight - 1}px]`)}>
+        contentContainerStyle={tailwind.style(`pb-[${tabBarHeight}px]`)}>
         {hasOverlayHeader ? <HeaderSpacer height={headerHeight} /> : null}
-        <Animated.View style={tailwind.style('flex justify-center items-center pt-4 gap-4')}>
+        <Animated.View style={tailwind.style('items-center pt-4 gap-3 px-6')}>
           <UserAvatar
-            src={displayAvatarUrl}
+            src={avatarUrl}
             name={name ?? ''}
+            status={availabilityStatus}
+            size={HEADER_AVATAR_SIZE}
             parentsBackground={pageBackground}
-            onPress={openPhotoOptions}
-            isUpdating={isUpdatingAvatar}
           />
-          <Animated.View style={tailwind.style('flex flex-col items-center gap-1')}>
+          <Animated.View style={tailwind.style('items-center gap-1')}>
             <Animated.Text style={tailwind.style('text-[22px] font-inter-580-24 text-gray-950')}>
               {name}
             </Animated.Text>
-            <ProfileAvailabilityLabel
-              status={availabilityStatus}
-              surfaceBackground={pageBackground}
-            />
             <Animated.Text
-              style={tailwind.style(
-                'text-[15px] font-inter-420-20 leading-[17.25px] text-gray-900',
-              )}>
+              style={tailwind.style('text-[15px] font-inter-420-20 text-gray-700 text-center')}>
               {email}
             </Animated.Text>
           </Animated.View>
         </Animated.View>
-        <Animated.View style={tailwind.style('pt-6')}>
-          <SettingsList sectionTitle={i18n.t('SETTINGS.AVAILABILITY')} list={availabilityList} />
-          {showWorkPreferences && !isOnline && <WorkPausedNote />}
-        </Animated.View>
-        <Animated.View style={tailwind.style('pt-6 mx-4')}>
-          <Button
-            variant="secondary"
-            text={i18n.t('SETTINGS.LOGOUT')}
-            isDestructive
-            disabled={isLoggingOut}
-            isLoading={isLoggingOut}
-            handlePress={onClickLogout}
-          />
-        </Animated.View>
+
+        <SettingsSection
+          title={i18n.t('SETTINGS.ACCOUNT')}
+          rows={[
+            {
+              key: 'profile',
+              title: i18n.t('SETTINGS.EDIT_PROFILE'),
+              icon: <UserIcon />,
+              onPress: () => navigation.navigate('EditProfile'),
+            },
+            {
+              key: 'password',
+              title: i18n.t('SETTINGS.CHANGE_PASSWORD'),
+              icon: <LockKeyholeIcon />,
+              onPress: () => navigation.navigate('ChangePassword'),
+            },
+          ]}
+        />
+        <SettingsSection
+          title={i18n.t('SETTINGS.SERVICE')}
+          rows={[
+            {
+              key: 'status',
+              title: i18n.t('SETTINGS.STATUS'),
+              icon: <SwitchIcon />,
+              value: i18n.t(`AVAILABILITY.${availabilityStatus.toUpperCase()}`),
+              onPress: openStatus,
+            },
+            {
+              key: 'signature',
+              title: i18n.t('SETTINGS.MESSAGE_SIGNATURE'),
+              icon: <PenIcon />,
+              onPress: () => navigation.navigate('MessageSignature'),
+            },
+          ]}
+        />
+        <SettingsSection
+          title={i18n.t('SETTINGS.NOTIFICATIONS')}
+          rows={[
+            {
+              key: 'new-conversation',
+              title: i18n.t('SETTINGS.NOTIFICATION_NEW_CONVERSATION'),
+              icon: <NotificationIcon />,
+              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.newConversation),
+              disabled: !notifications.ready,
+              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.newConversation),
+            },
+            {
+              key: 'assigned',
+              title: i18n.t('SETTINGS.NOTIFICATION_ASSIGNED'),
+              icon: <NotificationIcon />,
+              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.assignedToMe),
+              disabled: !notifications.ready,
+              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.assignedToMe),
+            },
+            {
+              key: 'mentions',
+              title: i18n.t('SETTINGS.NOTIFICATION_MENTION'),
+              icon: <NotificationIcon />,
+              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.mentions),
+              disabled: !notifications.ready,
+              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.mentions),
+            },
+          ]}
+        />
+        <SettingsSection
+          title={i18n.t('SETTINGS.APPEARANCE')}
+          rows={[
+            {
+              key: 'theme',
+              title: i18n.t('SETTINGS.THEME'),
+              icon: <AppearanceIcon />,
+              value: themeLabel(theme),
+              onPress: () => navigation.navigate('Appearance'),
+            },
+          ]}
+        />
+        <SettingsSection
+          title={i18n.t('SETTINGS.PRIVACY')}
+          rows={[
+            {
+              key: 'legal',
+              title: i18n.t('SETTINGS.PRIVACY_AND_TERMS'),
+              icon: <ShieldIcon />,
+              onPress: openLegal,
+            },
+            {
+              key: 'permissions',
+              title: i18n.t('SETTINGS.APP_PERMISSIONS'),
+              icon: <SlidersIcon />,
+              onPress: () => {
+                void Linking.openSettings();
+              },
+            },
+          ]}
+        />
+        <SettingsSection
+          title={i18n.t('SETTINGS.HELP')}
+          rows={[
+            {
+              key: 'feedback',
+              title: i18n.t('SETTINGS.FEEDBACK'),
+              icon: <FlagIcon />,
+              onPress: openFeedback,
+            },
+            {
+              key: 'rate',
+              title: i18n.t('SETTINGS.RATE_APP'),
+              icon: <StarIcon />,
+              onPress: openStore,
+            },
+          ]}
+        />
+        <SettingsSignOut
+          label={i18n.t('SETTINGS.LOGOUT')}
+          disabled={isLoggingOut}
+          onPress={confirmSignOut}
+        />
         <Pressable
-          style={tailwind.style('p-4 items-center')}
+          style={tailwind.style('p-6 items-center gap-1')}
           onLongPress={() => debugActionsSheetRef.current?.present()}>
-          <Text style={tailwind.style('text-sm text-gray-700 ')}>
-            {`${chatwootInstance} ${appVersionDetails}`}
+          <Text style={tailwind.style('text-sm font-inter-medium-24 text-gray-950')}>
+            {Application.applicationName}
           </Text>
+          <Text style={tailwind.style('text-sm text-gray-700 text-center italic')}>
+            {i18n.t('SETTINGS.FOOTER_TAGLINE')}
+          </Text>
+          <Text style={tailwind.style('text-xs text-gray-700 pt-1')}>{appVersionDetails}</Text>
         </Pressable>
       </Animated.ScrollView>
       {hasOverlayHeader ? (
         <ScrollEdgeHeader
           scrollY={scrollEdge.scrollY}
           onHeightChange={setHeaderHeight}
-          insetSides={!isSplit}
+          insetSides
           background={pageBackground}>
           <SettingsHeader />
         </ScrollEdgeHeader>
@@ -293,61 +321,7 @@ const SettingsScreen = () => {
     </SafeAreaView>
   );
 
-  const availabilityPaneTitle = i18n.t('SETTINGS.SET_AVAILABILITY');
-
-  const availabilityPaneCard = (
-    <View style={tailwind.style('rounded-[13px] bg-white overflow-hidden')}>
-      <AvailabilityStatusList
-        changeAvailabilityStatus={changeAvailabilityStatus}
-        availabilityStatus={availabilityStatus}
-      />
-    </View>
-  );
-
-  return (
-    <View style={tailwind.style('flex-1 flex-row bg-white')}>
-      <View
-        style={
-          isSplit ? { width: Math.max(320, Math.round(width * 0.4)) } : tailwind.style('flex-1')
-        }>
-        {listContent}
-      </View>
-      {isSplit ? (
-        <>
-          <View style={tailwind.style('w-[1px] bg-blackA-A3')} />
-          <SafeAreaView
-            edges={['top', 'right', 'bottom']}
-            style={tailwind.style('flex-1 bg-gray-50')}>
-            <PaneHeader title={availabilityPaneTitle} />
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={tailwind.style('px-4 pt-2', `pb-[${tabBarHeight}px]`)}>
-              {availabilityPaneCard}
-            </ScrollView>
-          </SafeAreaView>
-        </>
-      ) : null}
-      {!isSplit && IOS_DESIGN && iosPage ? (
-        <Animated.View
-          entering={SlideInRight.duration(280)}
-          exiting={SlideOutRight.duration(240)}
-          style={tailwind.style('absolute inset-0')}>
-          <SwipeBackPage
-            onBack={() => setIosPage(null)}
-            style={tailwind.style('flex-1 bg-gray-50')}>
-            <SafeAreaView edges={['top', 'left', 'right']} style={tailwind.style('flex-1')}>
-              <PageHeader title={availabilityPaneTitle} onBack={() => setIosPage(null)} />
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={tailwind.style('px-4 pt-2', `pb-[${tabBarHeight}px]`)}>
-                {availabilityPaneCard}
-              </ScrollView>
-            </SafeAreaView>
-          </SwipeBackPage>
-        </Animated.View>
-      ) : null}
-    </View>
-  );
+  return listContent;
 };
 
 export default SettingsScreen;
