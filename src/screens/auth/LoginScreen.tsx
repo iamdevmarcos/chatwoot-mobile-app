@@ -5,7 +5,6 @@ import {
   Animated,
   Image,
   Pressable,
-  StatusBar,
   Text,
   TextInput,
   useWindowDimensions,
@@ -212,8 +211,6 @@ const LoginScreen = () => {
         paddingTop: insets.top,
         paddingBottom: insets.bottom,
       }}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-
       <LoginTopGradient height={gradientHeight} />
 
       <KeyboardAwareScrollView

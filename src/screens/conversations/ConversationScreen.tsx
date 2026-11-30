@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, RefreshControl, StatusBar } from 'react-native';
+import { ActivityIndicator, AppState, RefreshControl } from 'react-native';
 import Animated, { LinearTransition, SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SplitView } from '@/navigation/split/SplitView';
@@ -367,11 +367,6 @@ const ConversationScreen = () => {
               : ['top', 'left', 'right']
         }
         style={tailwind.style('flex-1 bg-white')}>
-        <StatusBar
-          translucent
-          backgroundColor={tailwind.color('bg-white')}
-          barStyle={tailwind.isDark ? 'light-content' : 'dark-content'}
-        />
         <ConversationListStateProvider>
           {hasOverlayHeader ? (
             <>

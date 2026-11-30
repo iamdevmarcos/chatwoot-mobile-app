@@ -33,7 +33,8 @@ const DateSection = ({ item }: DateSectionProps) => {
       <Animated.View style={tailwind.style('rounded-lg py-1 px-[7px] bg-white')}>
         <Animated.Text
           style={tailwind.style(
-            'text-cxs font-inter-420-20 tracking-[0.32px] text-[#667781] leading-[15px]',
+            'text-cxs font-inter-420-20 tracking-[0.32px] leading-[15px]',
+            tailwind.isDark ? 'text-gray-900' : 'text-[#667781]',
           )}>
           {item.date}
         </Animated.Text>

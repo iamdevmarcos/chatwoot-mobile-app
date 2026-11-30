@@ -291,7 +291,7 @@ export const ChatHeader = ({
   if (IOS_DESIGN) {
     const slaLabel = hasSla && slaType ? (slaTime ? `${slaType}: ${slaTime}` : slaType) : null;
     return (
-      <Animated.View style={[tailwind.style('z-10'), { backgroundColor: '#F7F4EE' }]}>
+      <Animated.View style={tailwind.style('z-10')}>
         <Animated.View style={tailwind.style('flex-row items-center gap-2 px-4 pt-1 pb-3')}>
           <GlassCircleButton
             icon={
@@ -405,8 +405,7 @@ export const ChatHeader = ({
   }
 
   return (
-    <Animated.View
-      style={[tailwind.style('border-b-[1px] border-b-slate-100'), { backgroundColor: '#F7F4EE' }]}>
+    <Animated.View style={tailwind.style('border-b-[1px] border-b-blackA-A3')}>
       <Animated.View style={tailwind.style('flex flex-row items-center gap-3 px-4 pt-2 pb-[13px]')}>
         {actionsInToolbar ? null : (
           <Pressable

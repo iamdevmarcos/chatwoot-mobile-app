@@ -3,14 +3,12 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useScaleAnimation } from '@/utils';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 
 import { ASSIGNEE_FILTERS, AssigneeFilter } from './inboxCatalog';
 
-const INK = '#0C0C0C';
-const INK_MUTED = '#5C5C5C';
 const NEON = '#70F250';
-const HAIRLINE = '#E4E4E4';
-const MIST = '#EEEEEE';
+const CHIP_INK = '#0C0C0C';
 const CHIP_HEIGHT = 36;
 const COUNT_HEIGHT = 18;
 
@@ -21,6 +19,8 @@ interface AssigneeChipsProps {
 }
 
 function CountPill({ count, selected }: { count: number; selected: boolean }) {
+  const palette = useChatsPalette();
+
   return (
     <View
       style={{
@@ -29,14 +29,14 @@ function CountPill({ count, selected }: { count: number; selected: boolean }) {
         height: COUNT_HEIGHT,
         paddingHorizontal: 5,
         borderRadius: COUNT_HEIGHT / 2,
-        backgroundColor: selected ? 'rgba(12, 12, 12, 0.12)' : MIST,
+        backgroundColor: selected ? palette.countSelected : palette.mist,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
       <Text
         maxFontSizeMultiplier={1.2}
         style={{
-          color: INK,
+          color: selected ? CHIP_INK : palette.ink,
           fontSize: 11,
           lineHeight: 14,
           fontFamily: 'Inter-500-24',
@@ -59,6 +59,7 @@ function AssigneeChip({
   selected: boolean;
   onPress: () => void;
 }) {
+  const palette = useChatsPalette();
   const { handlers, animatedStyle } = useScaleAnimation({
     type: 'timing',
     value: 0.97,
@@ -78,7 +79,7 @@ function AssigneeChip({
           paddingHorizontal: 14,
           borderRadius: CHIP_HEIGHT / 2,
           borderWidth: 1,
-          borderColor: selected ? NEON : HAIRLINE,
+          borderColor: selected ? NEON : palette.line,
           backgroundColor: selected ? NEON : 'transparent',
           flexDirection: 'row',
           alignItems: 'center',
@@ -86,7 +87,7 @@ function AssigneeChip({
         <Text
           maxFontSizeMultiplier={1.2}
           style={{
-            color: selected ? INK : INK_MUTED,
+            color: selected ? CHIP_INK : palette.muted,
             fontSize: 13,
             lineHeight: 18,
             fontFamily: 'Inter-500-24',

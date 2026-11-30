@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, StatusBar, View, TextInput, Text, Pressable } from 'react-native';
+import { Keyboard, View, TextInput, Text, Pressable } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { useSharedValue } from 'react-native-reanimated';
@@ -130,11 +130,6 @@ const MFAScreen = () => {
 
   return (
     <SafeAreaView style={tailwind.style('flex-1 bg-white')}>
-      <StatusBar
-        translucent
-        backgroundColor={tailwind.color('bg-white')}
-        barStyle={'dark-content'}
-      />
       <View style={tailwind.style('flex-1 bg-white')}>
         <KeyboardAwareScrollView
           showsVerticalScrollIndicator={false}

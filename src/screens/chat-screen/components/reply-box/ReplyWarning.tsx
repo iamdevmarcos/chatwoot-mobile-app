@@ -68,25 +68,20 @@ export const ReplyWarning = (props: ReplyWarningProps) => {
   const linkText = replyWindowLinkText();
 
   return (
-    <Pressable
-      style={tailwind.style('flex flex-row items-center px-4 py-3 max-h-[64px] bg-ruby-700 -z-10')}>
-      <Animated.View style={tailwind.style('flex-1')}>
-        <Animated.Text
-          style={tailwind.style(
-            'text-sm tracking-[0.32px] leading-[15px] font-inter-420-20 text-white',
-          )}>
-          {`${expandTabs(replyBannerMessage())} `}
-          {linkText ? (
-            <Animated.Text
-              onPress={() => openURL({ URL: replyWindowLink() })}
-              style={tailwind.style(
-                'text-sm tracking-[0.32px] leading-[15px] font-inter-420-20 text-white underline',
-              )}>
-              {linkText}
-            </Animated.Text>
-          ) : null}
-        </Animated.Text>
-      </Animated.View>
+    <Pressable style={tailwind.style('px-4 py-3 bg-ruby-700 -z-10')}>
+      <Animated.Text
+        style={tailwind.style('text-sm tracking-[0.32px] leading-5 font-inter-420-20 text-white')}>
+        {`${expandTabs(replyBannerMessage())} `}
+        {linkText ? (
+          <Animated.Text
+            onPress={() => openURL({ URL: replyWindowLink() })}
+            style={tailwind.style(
+              'text-sm tracking-[0.32px] leading-5 font-inter-420-20 text-white underline',
+            )}>
+            {linkText}
+          </Animated.Text>
+        ) : null}
+      </Animated.Text>
     </Pressable>
   );
 };

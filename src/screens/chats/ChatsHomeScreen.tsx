@@ -24,7 +24,8 @@ import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentS
 
 import { AssigneeChips } from '@/screens/auth/login-preview/AssigneeChips';
 import { ConversationRowContainer } from '@/screens/chats/ConversationRowContainer';
-import { CameraGlyph, MenuDotsGlyph, PlusGlyph } from '@/screens/auth/login-preview/glyphs';
+import { MenuDotsGlyph } from '@/screens/auth/login-preview/glyphs';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import {
   AssigneeFilter,
   DEFAULT_INBOX_VIEW,
@@ -42,13 +43,10 @@ import { LiquidGlass, liquidGlassEnabled } from '@/screens/auth/login-preview/Li
 import { EmptyConversations } from '@/screens/auth/login-preview/EmptyConversations';
 import type { Conversation } from '@/types';
 
-const CANVAS = '#FFFFFF';
-const INK = '#0C0C0C';
-const FOREST = '#083F3A';
-const NEON = '#70F250';
-const CIRCLE_BORDER = '#E4E4E4';
 const ACTION_SIZE = 36;
 const FILTER_DOT = 8;
+const TITLE_GAP_TOP = 16;
+const TITLE_GAP_BOTTOM = 10;
 
 function isDefaultView(view: InboxView) {
   return view.kind === 'conversations' && view.id === 'all';
@@ -68,15 +66,15 @@ function reduxToAssigneeFilter(value: FilterState['assignee_type']): AssigneeFil
 
 function CircleAction({
   label,
-  filled,
   onPress,
   children,
 }: {
   label: string;
-  filled?: boolean;
   onPress?: () => void;
   children: ReactNode;
 }) {
+  const palette = useChatsPalette();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -88,11 +86,11 @@ function CircleAction({
         borderRadius: ACTION_SIZE / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: liquidGlassEnabled ? 'transparent' : filled ? NEON : CANVAS,
-        borderWidth: liquidGlassEnabled || filled ? 0 : 1,
-        borderColor: CIRCLE_BORDER,
+        backgroundColor: liquidGlassEnabled ? 'transparent' : palette.canvas,
+        borderWidth: liquidGlassEnabled ? 0 : 1,
+        borderColor: palette.line,
       }}>
-      <LiquidGlass radius={ACTION_SIZE / 2} tintColor={filled ? NEON : undefined} />
+      <LiquidGlass radius={ACTION_SIZE / 2} />
       {children}
     </Pressable>
   );
@@ -111,14 +109,21 @@ function ChatsListHeader({
   counts: Record<AssigneeFilter, number>;
   onAssignee: (value: AssigneeFilter) => void;
 }) {
-  const INK_MUTED = '#5C5C5C';
+  const palette = useChatsPalette();
 
   return (
     <View>
       <Text
         style={[
           tailwind.style('font-inter-semibold-20 px-4'),
-          { color: INK, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
+          {
+            color: palette.ink,
+            fontSize: 34,
+            lineHeight: 40,
+            letterSpacing: -0.6,
+            marginTop: TITLE_GAP_TOP,
+            marginBottom: TITLE_GAP_BOTTOM,
+          },
         ]}>
         Conversas
       </Text>
@@ -139,7 +144,7 @@ function ChatsListHeader({
             numberOfLines={1}
             style={[
               tailwind.style('text-[13px] font-inter-medium-20'),
-              { color: INK_MUTED, letterSpacing: 0.1 },
+              { color: palette.muted, letterSpacing: 0.1 },
             ]}>
             {caption}
           </Text>
@@ -155,6 +160,7 @@ function renderConversation({ item }: { item: Conversation }) {
 }
 
 const ChatsHomeScreen = () => {
+  const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
   const tap = useHaptic('selection');
@@ -248,17 +254,21 @@ const ChatsHomeScreen = () => {
     return (
       <View
         style={[
-          tailwind.style('flex-1 items-center justify-center bg-white'),
-          { paddingBottom: tabBarHeight },
+          tailwind.style('flex-1 items-center justify-center'),
+          { backgroundColor: palette.canvas, paddingBottom: tabBarHeight },
         ]}>
-        <ActivityIndicator />
+        <ActivityIndicator color={palette.ink} />
       </View>
     );
   }
 
   return (
-    <View style={[tailwind.style('flex-1'), { backgroundColor: CANVAS, paddingTop: insets.top }]}>
-      <View style={tailwind.style('flex-row items-center justify-between px-4 pt-1 pb-1')}>
+    <View
+      style={[
+        tailwind.style('flex-1'),
+        { backgroundColor: palette.canvas, paddingTop: insets.top },
+      ]}>
+      <View style={tailwind.style('flex-row items-center px-4 pt-1 pb-1')}>
         <View>
           <CircleAction
             label="Filtros"
@@ -266,7 +276,7 @@ const ChatsHomeScreen = () => {
               tap?.();
               setFiltersOpen(true);
             }}>
-            <MenuDotsGlyph color={INK} />
+            <MenuDotsGlyph color={palette.ink} />
           </CircleAction>
           {filtersActive ? (
             <View
@@ -278,21 +288,12 @@ const ChatsHomeScreen = () => {
                 width: FILTER_DOT,
                 height: FILTER_DOT,
                 borderRadius: FILTER_DOT / 2,
-                backgroundColor: FOREST,
+                backgroundColor: palette.check,
                 borderWidth: 1.5,
-                borderColor: CANVAS,
+                borderColor: palette.canvas,
               }}
             />
           ) : null}
-        </View>
-        <View style={tailwind.style('flex-row items-center')}>
-          <CircleAction label="Câmera">
-            <CameraGlyph color={INK} />
-          </CircleAction>
-          <View style={tailwind.style('w-2.5')} />
-          <CircleAction label="Nova conversa" filled>
-            <PlusGlyph color={INK} />
-          </CircleAction>
         </View>
       </View>
 
@@ -300,7 +301,9 @@ const ChatsHomeScreen = () => {
         data={rows}
         renderItem={renderConversation}
         keyExtractor={item => item.id}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={palette.ink} />
+        }
         ListHeaderComponent={
           <ChatsListHeader
             caption={caption}

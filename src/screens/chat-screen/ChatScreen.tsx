@@ -31,7 +31,7 @@ import { conversationActions } from '@/store/conversation/conversationActions';
 import { TAB_BAR_HEIGHT } from '@/constants';
 import { ErrorIcon } from '@/svg-icons';
 import { Button } from '@/components-next';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import i18n from '@/i18n';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import { MacrosList } from './components/macros/MacrosList';
@@ -42,7 +42,7 @@ import { IOS_DESIGN, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
 import { handOffToSplitView } from '@/navigation/split/splitHandoff';
 import { SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
-import { ChatWallpaper } from '@/screens/auth/login-preview/ChatWallpaper';
+import { ChatWallpaper, chatPaperColor } from '@/screens/auth/login-preview/ChatWallpaper';
 import { PaneErrorState } from './PaneErrorState';
 
 export const ChatWindow = (props: ChatScreenProps) => {
@@ -120,7 +120,6 @@ const ChatScreenWrapper = (props: ChatScreenProps) => {
   return (
     <SlaPillVisibilityContext.Provider value={slaPillVisibility}>
       <Animated.View style={tailwind.style('flex-1')}>
-        <ChatWallpaper />
         <ChatHeaderContainer name={name || ''} imageSrc={{ uri: thumbnail || '' }} />
         <ConversationPagerView {...props} />
       </Animated.View>
@@ -198,21 +197,27 @@ const ChatScreen = (props: ChatScreenProps) => {
 
   if (conversation) {
     const { messageId } = props.route.params;
+    const paper = chatPaperColor(tailwind.isDark);
     const screen = (
-      <SafeAreaView
-        edges={isInDetailPane ? ['top'] : ['top', 'left', 'right']}
-        style={[tailwind.style('flex-1'), { backgroundColor: '#F5F1EB' }]}>
-        {isInDetailPane || sideTabBar ? <Animated.View style={{ height: paneTopMargin }} /> : null}
-        {/* Remount the chat subtree when the conversation or account changes so its
+      <View style={{ flex: 1, backgroundColor: paper }}>
+        <ChatWallpaper />
+        <SafeAreaView
+          edges={isInDetailPane ? ['top'] : ['top', 'left', 'right']}
+          style={{ flex: 1, backgroundColor: 'transparent' }}>
+          {isInDetailPane || sideTabBar ? (
+            <Animated.View style={{ height: paneTopMargin }} />
+          ) : null}
+          {/* Remount the chat subtree when the conversation or account changes so its
             account-scoped data (agents, teams, participants, canned responses) refetches. */}
-        <ChatWindowProvider
-          key={`${accountId}-${conversationId}`}
-          conversationId={conversationId}
-          messageId={messageId}>
-          <ChatScreenWrapper {...props} />
-        </ChatWindowProvider>
-        <ActionBottomSheet />
-      </SafeAreaView>
+          <ChatWindowProvider
+            key={`${accountId}-${conversationId}`}
+            conversationId={conversationId}
+            messageId={messageId}>
+            <ChatScreenWrapper {...props} />
+          </ChatWindowProvider>
+          <ActionBottomSheet />
+        </SafeAreaView>
+      </View>
     );
     if (!isInDetailPane && sideTabBar) {
       return (

@@ -21,6 +21,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { CameraGlyph, ChatsGlyph, PhoneGlyph } from './glyphs';
 import { FilterChannelIcon } from '@/screens/chats/FilterChannelIcon';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
 import type { Channel } from '@/types';
 import {
@@ -47,15 +48,7 @@ interface SheetLabel {
   color: string;
 }
 
-const INK = '#0C0C0C';
-const INK_SUBTLE = '#767676';
-const FOREST = '#083F3A';
-const CANVAS = '#FFFFFF';
-const HAIRLINE = '#E4E4E4';
-const MIST = '#EEEEEE';
-const PRESSED = '#F4F4F4';
 const SCRIM = 'rgba(12, 12, 12, 0.56)';
-const HANDLE = 'rgba(51, 51, 51, 0.3)';
 const SHEET_RADIUS = 28;
 const SHEET_MS = 300;
 const HIDDEN_OFFSET = 820;
@@ -80,12 +73,12 @@ interface InboxSheetProps {
   labels?: readonly SheetLabel[];
 }
 
-function CheckGlyph() {
+function CheckGlyph({ color }: { color: string }) {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
       <Path
         d="M5 12.5l4.2 4.2L19 7.5"
-        stroke={FOREST}
+        stroke={color}
         strokeWidth={2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -94,20 +87,20 @@ function CheckGlyph() {
   );
 }
 
-function PeopleGlyph() {
+function PeopleGlyph({ color }: { color: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Circle cx="9" cy="9" r="2.4" stroke={INK} strokeWidth={1.7} />
-      <Circle cx="16" cy="10" r="1.8" stroke={INK} strokeWidth={1.7} />
+      <Circle cx="9" cy="9" r="2.4" stroke={color} strokeWidth={1.7} />
+      <Circle cx="16" cy="10" r="1.8" stroke={color} strokeWidth={1.7} />
       <Path
         d="M4.6 17.2c.5-2.2 2.2-3.3 4.4-3.3s3.9 1.1 4.4 3.3"
-        stroke={INK}
+        stroke={color}
         strokeWidth={1.7}
         strokeLinecap="round"
       />
       <Path
         d="M14 14.2c.7-.4 1.5-.6 2.3-.4 1.3.3 2.2 1.4 2.6 2.9"
-        stroke={INK}
+        stroke={color}
         strokeWidth={1.7}
         strokeLinecap="round"
       />
@@ -115,26 +108,26 @@ function PeopleGlyph() {
   );
 }
 
-function MailGlyph() {
+function MailGlyph({ color }: { color: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
       <Path
         d="M4 7.5h16v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-10z"
-        stroke={INK}
+        stroke={color}
         strokeWidth={1.7}
         strokeLinejoin="round"
       />
-      <Path d="M4.5 8l7.5 5.5L19.5 8" stroke={INK} strokeWidth={1.7} strokeLinejoin="round" />
+      <Path d="M4.5 8l7.5 5.5L19.5 8" stroke={color} strokeWidth={1.7} strokeLinejoin="round" />
     </Svg>
   );
 }
 
-function ChannelMarkIcon({ mark }: { mark: ChannelMark }) {
-  if (mark === 'phone') return <PhoneGlyph color={INK} size={15} />;
-  if (mark === 'camera') return <CameraGlyph color={INK} size={15} />;
-  if (mark === 'people') return <PeopleGlyph />;
-  if (mark === 'mail') return <MailGlyph />;
-  return <ChatsGlyph color={INK} size={15} />;
+function ChannelMarkIcon({ mark, color }: { mark: ChannelMark; color: string }) {
+  if (mark === 'phone') return <PhoneGlyph color={color} size={15} />;
+  if (mark === 'camera') return <CameraGlyph color={color} size={15} />;
+  if (mark === 'people') return <PeopleGlyph color={color} />;
+  if (mark === 'mail') return <MailGlyph color={color} />;
+  return <ChatsGlyph color={color} size={15} />;
 }
 
 function SheetRow({
@@ -152,6 +145,7 @@ function SheetRow({
   leading?: ReactNode;
   showOfficialApiBadge?: boolean;
 }) {
+  const palette = useChatsPalette();
   const officialApiHint = 'API oficial do WhatsApp Business';
 
   return (
@@ -165,9 +159,9 @@ function SheetRow({
         paddingHorizontal: 14,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: pressed ? PRESSED : CANVAS,
+        backgroundColor: pressed ? palette.pressed : palette.canvas,
         borderBottomWidth: last ? 0 : HAIRLINE_WIDTH,
-        borderBottomColor: HAIRLINE,
+        borderBottomColor: palette.line,
       })}>
       {leading}
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
@@ -175,7 +169,7 @@ function SheetRow({
           numberOfLines={1}
           style={{
             flexShrink: 1,
-            color: INK,
+            color: palette.ink,
             fontSize: 16,
             lineHeight: 22,
             fontFamily: selected ? 'Inter-600-20' : 'Inter-400-20',
@@ -188,19 +182,21 @@ function SheetRow({
           </View>
         ) : null}
       </View>
-      {selected ? <CheckGlyph /> : null}
+      {selected ? <CheckGlyph color={palette.check} /> : null}
     </Pressable>
   );
 }
 
 function SheetGroup({ title, children }: { title: string; children: ReactNode }) {
+  const palette = useChatsPalette();
+
   return (
     <View style={{ marginTop: 20 }}>
       <Text
         style={{
           marginLeft: 4,
           marginBottom: 8,
-          color: INK_SUBTLE,
+          color: palette.subtle,
           fontSize: 11,
           lineHeight: 14,
           letterSpacing: 0.66,
@@ -213,9 +209,9 @@ function SheetGroup({ title, children }: { title: string; children: ReactNode })
         style={{
           borderRadius: 14,
           borderWidth: 1,
-          borderColor: HAIRLINE,
+          borderColor: palette.line,
           overflow: 'hidden',
-          backgroundColor: CANVAS,
+          backgroundColor: palette.canvas,
         }}>
         {children}
       </View>
@@ -224,13 +220,15 @@ function SheetGroup({ title, children }: { title: string; children: ReactNode })
 }
 
 function Mark({ children }: { children: ReactNode }) {
+  const palette = useChatsPalette();
+
   return (
     <View
       style={{
         width: MARK_SIZE,
         height: MARK_SIZE,
         borderRadius: MARK_SIZE / 2,
-        backgroundColor: MIST,
+        backgroundColor: palette.mist,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
@@ -248,6 +246,7 @@ export function InboxSheet({
   channels = CHANNELS,
   labels = LABELS,
 }: InboxSheetProps) {
+  const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const listMaxHeight = Math.round(height * SHEET_SCREEN_RATIO) - HEADER_BLOCK;
@@ -347,7 +346,7 @@ export function InboxSheet({
               bottom: 0,
               zIndex: 2,
               maxHeight: Math.round(height * SHEET_SCREEN_RATIO),
-              backgroundColor: CANVAS,
+              backgroundColor: palette.canvas,
               borderTopLeftRadius: SHEET_RADIUS,
               borderTopRightRadius: SHEET_RADIUS,
               overflow: 'hidden',
@@ -357,13 +356,15 @@ export function InboxSheet({
           <GestureDetector gesture={pan}>
             <View>
               <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 6 }}>
-                <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: HANDLE }} />
+                <View
+                  style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: palette.handle }}
+                />
               </View>
               <Text
                 style={{
                   paddingHorizontal: 20,
                   paddingBottom: 4,
-                  color: INK,
+                  color: palette.ink,
                   fontSize: 20,
                   lineHeight: 26,
                   letterSpacing: -0.2,
@@ -411,7 +412,7 @@ export function InboxSheet({
                               medium={channel.medium ?? ''}
                             />
                           ) : (
-                            <ChannelMarkIcon mark={channel.mark} />
+                            <ChannelMarkIcon mark={channel.mark} color={palette.ink} />
                           )}
                         </Mark>
                       }

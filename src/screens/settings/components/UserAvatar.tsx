@@ -33,21 +33,24 @@ const getBgColorBasedOnStatus = (status: AvailabilityStatus) => {
   return userStatusList.find(value => value.status === status)?.statusColor || '';
 };
 
+const STATUS_INSET = 2;
+
 const AvatarStatus = ({
   status,
   parentsBackground,
+  side,
 }: {
   status: AvailabilityStatus;
   parentsBackground: string;
+  side: 'left' | 'right';
 }) => {
   const tailwind = useTailwind();
   const bgColor = getBgColorBasedOnStatus(status);
   return (
     <View
       style={[
-        tailwind.style(
-          'absolute border-[1.5px] border-white bg-white rounded-full bottom-[2px] right-[2px]',
-        ),
+        tailwind.style('absolute border-[1.5px] border-white bg-white rounded-full bottom-[2px]'),
+        side === 'left' ? { left: STATUS_INSET } : { right: STATUS_INSET },
         { borderColor: tailwind.color(parentsBackground) },
       ]}>
       <View style={tailwind.style(cx('rounded-full h-4 w-4', bgColor))} />
@@ -152,7 +155,13 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
           </View>
         </View>
       ) : null}
-      {status && <AvatarStatus parentsBackground={parentsBackground} status={status} />}
+      {status ? (
+        <AvatarStatus
+          parentsBackground={parentsBackground}
+          status={status}
+          side={onPress ? 'left' : 'right'}
+        />
+      ) : null}
     </>
   );
 

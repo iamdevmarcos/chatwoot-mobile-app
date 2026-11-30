@@ -14,7 +14,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supportsTablet: true,
       bundleIdentifier: 'com.marcos.criachat',
       infoPlist: {
-        UIViewControllerBasedStatusBarAppearance: true,
+        UIViewControllerBasedStatusBarAppearance: false,
         NSCameraUsageDescription:
           'This app requires access to the camera to upload images and videos.',
         NSPhotoLibraryUsageDescription:

@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
-import { SafeAreaView, StatusBar, Animated, Easing } from 'react-native';
+import { Platform, SafeAreaView, StatusBar, Animated, Easing } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import i18n from 'i18n';
 
@@ -53,7 +53,7 @@ export const NoNetworkBar = () => {
 
   return !connected ? (
     <SafeAreaView style={tailwind.style('bg-red-900')}>
-      <StatusBar backgroundColor={tailwind.color('red-900')} />
+      {Platform.OS === 'android' ? <StatusBar backgroundColor={tailwind.color('red-900')} /> : null}
       <Animated.View style={[tailwind.style(' px-4 py-2'), animationStyle]}>
         <Animated.Text style={[tailwind.style('text-white text-center text-sm'), animationStyle]}>
           {i18n.t('ERRORS.OfFLINE')}

@@ -1,4 +1,4 @@
-import { StatusBar, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { SearchBar } from '@/components-next/common/search';
@@ -22,11 +22,6 @@ export function SearchHeader(props: SearchHeaderProps) {
   const { searchText, isLoading, onSearchChange, onClear, onBackPress } = props;
   return (
     <>
-      <StatusBar
-        translucent
-        backgroundColor={tailwind.color('bg-white')}
-        barStyle={tailwind.isDark ? 'light-content' : 'dark-content'}
-      />
       {IOS_DESIGN ? (
         <IOSSearchHeader {...props} />
       ) : (

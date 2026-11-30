@@ -2,12 +2,12 @@ import React from 'react';
 import { Text, View } from 'react-native';
 
 import { tailwind } from '@/theme';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { EmptyStateIcon } from '@/svg-icons';
 
-const INK = '#0C0C0C';
-const INK_MUTED = '#5C5C5C';
-
 export function EmptyConversations() {
+  const palette = useChatsPalette();
+
   return (
     <View
       style={[
@@ -19,7 +19,7 @@ export function EmptyConversations() {
       </View>
       <Text
         style={{
-          color: INK,
+          color: palette.ink,
           fontSize: 20,
           lineHeight: 26,
           letterSpacing: -0.2,
@@ -31,7 +31,7 @@ export function EmptyConversations() {
       <Text
         style={{
           marginTop: 8,
-          color: INK_MUTED,
+          color: palette.muted,
           fontSize: 16,
           lineHeight: 24,
           fontFamily: 'Inter-400-20',

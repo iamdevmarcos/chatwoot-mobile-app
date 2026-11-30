@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StatusBar } from 'react-native';
+import { ActivityIndicator, RefreshControl } from 'react-native';
 import Animated, { SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SplitView } from '@/navigation/split/SplitView';
@@ -263,11 +263,6 @@ const InboxScreen = () => {
               : ['top', 'left', 'right']
         }
         style={tailwind.style('flex-1 bg-white')}>
-        <StatusBar
-          translucent
-          backgroundColor={tailwind.color('bg-white')}
-          barStyle={tailwind.isDark ? 'light-content' : 'dark-content'}
-        />
         <InboxListStateProvider>
           {hasOverlayHeader ? (
             <>

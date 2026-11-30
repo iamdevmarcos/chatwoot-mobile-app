@@ -420,7 +420,7 @@ const ChatPreviewScreen = () => {
 
   return (
     <View style={[tailwind.style('flex-1'), { backgroundColor: CHAT_PAPER }]}>
-      <ChatWallpaper />
+      <ChatWallpaper forceLight />
       <View
         style={{
           backgroundColor: HEADER,

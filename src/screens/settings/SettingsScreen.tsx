@@ -1,14 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Alert,
-  StatusBar,
-  Text,
-  Pressable,
-  ScrollView,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Alert, Text, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -223,11 +215,6 @@ const SettingsScreen = () => {
             : undefined
       }
       style={tailwind.style('flex-1 font-inter-normal-20', pageBackground)}>
-      <StatusBar
-        translucent
-        backgroundColor={tailwind.color('bg-white')}
-        barStyle={tailwind.isDark ? 'light-content' : 'dark-content'}
-      />
       {hasOverlayHeader ? null : <SettingsHeader />}
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}

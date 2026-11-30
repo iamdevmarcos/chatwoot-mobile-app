@@ -1,5 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import {
   getMessaging,
   getInitialNotification,
@@ -224,6 +225,7 @@ export const AppNavigationContainer = () => {
       }}
       fallback={<ActivityIndicator animating />}>
       <View style={styles.navigationLayout} onLayout={onLayoutRootView}>
+        <StatusBar style={tailwind.isDark ? 'light' : 'dark'} />
         <AppTabs />
       </View>
     </NavigationContainer>

@@ -6,16 +6,11 @@ import { MESSAGE_TYPES } from '@/constants';
 import type { Message } from '@/types';
 import { getPlainText } from '@/utils/messageFormatterUtils';
 import { OutgoingIcon, PrivateNoteIcon } from '@/svg-icons';
-import {
-  AudioIcon,
-  DocumentAttachmentIcon,
-  ImageAttachmentIcon,
-} from '@/svg-icons';
+import { AudioIcon, DocumentAttachmentIcon, ImageAttachmentIcon } from '@/svg-icons';
 import i18n from '@/i18n';
 
 import { tailwind } from '@/theme';
-
-const PREVIEW = '#667781';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 
 type ListMessagePreviewProps = {
   message: Message | null;
@@ -29,9 +24,13 @@ function attachmentIcon(fileType?: string) {
 }
 
 export function ListMessagePreview({ message, fallback }: ListMessagePreviewProps) {
+  const palette = useChatsPalette();
+
   if (!message) {
     return (
-      <Text numberOfLines={1} style={[tailwind.style('flex-1 text-[15px]'), { color: PREVIEW }]}>
+      <Text
+        numberOfLines={1}
+        style={[tailwind.style('flex-1 text-[15px]'), { color: palette.preview }]}>
         {fallback || i18n.t('CONVERSATION.NO_CONTENT')}
       </Text>
     );
@@ -39,12 +38,11 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
 
   const isPrivate = Boolean(message.private);
   const isOutgoing = message.messageType === MESSAGE_TYPES.OUTGOING;
-  const lead =
-    isPrivate ? (
-      <Icon icon={<PrivateNoteIcon />} />
-    ) : isOutgoing ? (
-      <Icon icon={<OutgoingIcon />} />
-    ) : null;
+  const lead = isPrivate ? (
+    <Icon icon={<PrivateNoteIcon />} />
+  ) : isOutgoing ? (
+    <Icon icon={<OutgoingIcon />} />
+  ) : null;
 
   const plain = getPlainText(message.contentAttributes?.email?.subject || message.content || '');
 
@@ -55,7 +53,7 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
         <Text
           numberOfLines={1}
           ellipsizeMode="tail"
-          style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: PREVIEW }]}>
+          style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
           {plain}
         </Text>
       </View>
@@ -68,7 +66,9 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
       <View style={tailwind.style('flex-1 flex-row items-center gap-1')}>
         {lead}
         <Icon icon={attachmentIcon(fileType)} />
-        <Text numberOfLines={1} style={[tailwind.style('flex-1 text-[15px]'), { color: PREVIEW }]}>
+        <Text
+          numberOfLines={1}
+          style={[tailwind.style('flex-1 text-[15px]'), { color: palette.preview }]}>
           {i18n.t(`CONVERSATION.ATTACHMENTS.${fileType || 'file'}.CONTENT`)}
         </Text>
       </View>
@@ -78,7 +78,9 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
   return (
     <View style={tailwind.style('flex-1 flex-row items-center gap-1')}>
       {lead}
-      <Text numberOfLines={1} style={[tailwind.style('flex-1 text-[15px]'), { color: PREVIEW }]}>
+      <Text
+        numberOfLines={1}
+        style={[tailwind.style('flex-1 text-[15px]'), { color: palette.preview }]}>
         {fallback}
       </Text>
     </View>

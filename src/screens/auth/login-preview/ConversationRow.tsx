@@ -10,6 +10,7 @@ import { ListMessagePreview } from '@/screens/chats/ListMessagePreview';
 import { ChannelIndicator } from '@/components-next/list-components';
 import { PriorityIndicator } from '@/components-next/list-components/PriorityIndicator';
 import { tailwind } from '@/theme';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import type { Label } from '@/types';
 import type { Inbox } from '@/types/Inbox';
 import { UserIcon } from '@/svg-icons/list-icons/User';
@@ -19,16 +20,11 @@ import { CHANNELS } from './inboxCatalog';
 const AVATAR_SIZE = 52;
 const RING_WIDTH = 2;
 const BADGE_SIZE = 20;
-const COLOR_INK = '#0C0C0C';
-const COLOR_META = '#5C5C5C';
 const COLOR_TIME = '#8E8E93';
-const COLOR_UNREAD = '#1F7A30';
-const COLOR_HAIRLINE = '#E6E6E6';
-const COLOR_PRESSED = '#F4F4F4';
-const COLOR_CANVAS = '#FFFFFF';
 const COLOR_NEON = '#70F250';
 const COLOR_ONLINE = '#2FB344';
 const COLOR_VERIFIED = '#228BE6';
+const BADGE_INK = '#0C0C0C';
 const META_LINE = 16;
 const TITLE_LINE = 22;
 const PREVIEW_LINE = 20;
@@ -39,10 +35,11 @@ interface ConversationRowProps {
 }
 
 function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[] }) {
+  const palette = useChatsPalette();
   const visible = labels
     .map(title => allLabels.find(label => label.title === title))
     .filter((label): label is Label => Boolean(label))
-  .slice(0, 3);
+    .slice(0, 3);
 
   if (visible.length === 0) {
     return null;
@@ -61,9 +58,7 @@ function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[
               marginRight: 4,
             }}
           />
-          <Text
-            numberOfLines={1}
-            style={[tailwind.style('text-[12px]'), { color: COLOR_META }]}>
+          <Text numberOfLines={1} style={[tailwind.style('text-[12px]'), { color: palette.muted }]}>
             {label.title}
           </Text>
         </View>
@@ -73,6 +68,7 @@ function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[
 }
 
 export function ConversationRow({ conversation, allLabels = [] }: ConversationRowProps) {
+  const palette = useChatsPalette();
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const hasUnread = conversation.unreadCount > 0;
   const channel = CHANNELS.find(item => item.id === conversation.channelId);
@@ -111,7 +107,7 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
       accessibilityRole="button"
       accessibilityLabel={conversation.title}
       onPress={openConversation}
-      style={({ pressed }) => [{ backgroundColor: pressed ? COLOR_PRESSED : COLOR_CANVAS }]}>
+      style={({ pressed }) => [{ backgroundColor: pressed ? palette.pressed : palette.canvas }]}>
       <View style={tailwind.style('flex-row items-center pl-4')}>
         <View
           style={{
@@ -159,7 +155,7 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
                 borderRadius: 6,
                 backgroundColor: COLOR_ONLINE,
                 borderWidth: 2,
-                borderColor: COLOR_CANVAS,
+                borderColor: palette.canvas,
               }}
             />
           ) : null}
@@ -169,7 +165,7 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
             tailwind.style('flex-1 ml-3 pr-4'),
             {
               borderBottomWidth: 0.5,
-              borderBottomColor: COLOR_HAIRLINE,
+              borderBottomColor: palette.hairline,
               paddingVertical: 11,
             },
           ]}>
@@ -195,7 +191,7 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
                     numberOfLines={1}
                     style={[
                       tailwind.style('flex-1 text-[12px] font-inter-medium-24'),
-                      { color: COLOR_META },
+                      { color: palette.muted },
                     ]}>
                     {conversation.inbox.name}
                   </Text>
@@ -204,11 +200,14 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
               {conversation.assigneeName ? (
                 <View style={tailwind.style('flex-row items-center gap-1 max-w-[45%]')}>
                   <View style={{ width: 14, height: 14 }}>
-                    <UserIcon stroke={COLOR_META} />
+                    <UserIcon stroke={palette.muted} />
                   </View>
                   <Text
                     numberOfLines={1}
-                    style={[tailwind.style('text-[12px] font-inter-medium-24'), { color: COLOR_META }]}>
+                    style={[
+                      tailwind.style('text-[12px] font-inter-medium-24'),
+                      { color: palette.muted },
+                    ]}>
                     {conversation.assigneeName}
                   </Text>
                 </View>
@@ -229,7 +228,7 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
                 numberOfLines={1}
                 style={[
                   tailwind.style('shrink text-[17px] font-inter-semibold-20'),
-                  { color: COLOR_INK },
+                  { color: palette.ink },
                 ]}>
                 {conversation.title}
               </Text>
@@ -242,7 +241,7 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
             <Text
               style={[
                 tailwind.style('text-[13px] font-inter-normal-20'),
-                { color: hasUnread ? COLOR_UNREAD : COLOR_TIME },
+                { color: hasUnread ? palette.unreadTime : COLOR_TIME },
               ]}>
               {conversation.timeLabel}
             </Text>
@@ -254,7 +253,10 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
               { height: PREVIEW_LINE, minHeight: PREVIEW_LINE },
             ]}>
             <View style={tailwind.style('flex-1 mr-2 min-w-0')}>
-              <ListMessagePreview message={conversation.lastMessage} fallback={conversation.preview} />
+              <ListMessagePreview
+                message={conversation.lastMessage}
+                fallback={conversation.preview}
+              />
             </View>
             {hasUnread ? (
               <View
@@ -267,7 +269,11 @@ export function ConversationRow({ conversation, allLabels = [] }: ConversationRo
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Text style={tailwind.style('text-[12px] font-inter-semibold-20 text-[#0C0C0C]')}>
+                <Text
+                  style={[
+                    tailwind.style('text-[12px] font-inter-semibold-20'),
+                    { color: BADGE_INK },
+                  ]}>
                   {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
                 </Text>
               </View>

@@ -21,18 +21,14 @@ import {
 import { InboxSheet } from './login-preview/InboxSheet';
 import { LiquidGlass, liquidGlassEnabled } from './login-preview/LiquidGlass';
 import { EmptyConversations } from './login-preview/EmptyConversations';
-import { MOCK_CONVERSATIONS, MockConversation } from './login-preview/mockConversations';
+import { MOCK_CONVERSATIONS } from './login-preview/mockConversations';
 import { mockToChatsRow } from './login-preview/mockToChatsRow';
 import type { ChatsListRowData } from '@/screens/chats/chatsRowTypes';
+import { useChatsPalette } from '@/screens/chats/chatsPalette';
 
-const CANVAS = '#FFFFFF';
-const INK = '#0C0C0C';
-const INK_MUTED = '#5C5C5C';
-const FOREST = '#083F3A';
 const NEON = '#70F250';
-const FIELD = '#F2F2F7';
+const NEON_INK = '#0C0C0C';
 const ICON_MUTED = '#8E8E93';
-const CIRCLE_BORDER = '#E4E4E4';
 const ACTION_SIZE = 36;
 const FILTER_DOT = 8;
 
@@ -63,6 +59,8 @@ function CircleAction({
   onPress?: () => void;
   children: ReactNode;
 }) {
+  const palette = useChatsPalette();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -74,9 +72,9 @@ function CircleAction({
         borderRadius: ACTION_SIZE / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: liquidGlassEnabled ? 'transparent' : filled ? NEON : CANVAS,
+        backgroundColor: liquidGlassEnabled ? 'transparent' : filled ? NEON : palette.canvas,
         borderWidth: liquidGlassEnabled || filled ? 0 : 1,
-        borderColor: CIRCLE_BORDER,
+        borderColor: palette.line,
       }}>
       <LiquidGlass radius={ACTION_SIZE / 2} tintColor={filled ? NEON : undefined} />
       {children}
@@ -97,12 +95,14 @@ function ChatsListHeader({
   counts: Record<AssigneeFilter, number>;
   onAssignee: (value: AssigneeFilter) => void;
 }) {
+  const palette = useChatsPalette();
+
   return (
     <View>
       <Text
         style={[
           tailwind.style('font-inter-semibold-20 px-4'),
-          { color: INK, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
+          { color: palette.ink, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
         ]}>
         {TITLES.chats}
       </Text>
@@ -121,7 +121,12 @@ function ChatsListHeader({
           ) : null}
           <Text
             numberOfLines={1}
-            style={{ color: INK_MUTED, fontSize: 13, lineHeight: 18, fontFamily: 'Inter-500-24' }}>
+            style={{
+              color: palette.muted,
+              fontSize: 13,
+              lineHeight: 18,
+              fontFamily: 'Inter-500-24',
+            }}>
             {caption}
           </Text>
         </View>
@@ -133,7 +138,7 @@ function ChatsListHeader({
           marginBottom: 2,
           height: 36,
           borderRadius: 10,
-          backgroundColor: liquidGlassEnabled ? 'transparent' : FIELD,
+          backgroundColor: liquidGlassEnabled ? 'transparent' : palette.field,
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 10,
@@ -154,6 +159,7 @@ function ChatsListHeader({
 }
 
 const LoginPreviewScreen = () => {
+  const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const tap = useHaptic('selection');
   const [activeTab, setActiveTab] = useState<HomeTab>('chats');
@@ -184,7 +190,11 @@ const LoginPreviewScreen = () => {
   const caption = isDefaultView(view) ? null : inboxViewTitle(view);
 
   return (
-    <View style={[tailwind.style('flex-1'), { backgroundColor: CANVAS, paddingTop: insets.top }]}>
+    <View
+      style={[
+        tailwind.style('flex-1'),
+        { backgroundColor: palette.canvas, paddingTop: insets.top },
+      ]}>
       {activeTab === 'chats' ? (
         <View style={tailwind.style('flex-row items-center justify-between px-4 pt-1 pb-1')}>
           <View>
@@ -194,7 +204,7 @@ const LoginPreviewScreen = () => {
                 tap?.();
                 setFiltersOpen(true);
               }}>
-              <MenuDotsGlyph color={INK} />
+              <MenuDotsGlyph color={palette.ink} />
             </CircleAction>
             {filtersActive ? (
               <View
@@ -206,20 +216,20 @@ const LoginPreviewScreen = () => {
                   width: FILTER_DOT,
                   height: FILTER_DOT,
                   borderRadius: FILTER_DOT / 2,
-                  backgroundColor: FOREST,
+                  backgroundColor: palette.check,
                   borderWidth: 1.5,
-                  borderColor: CANVAS,
+                  borderColor: palette.canvas,
                 }}
               />
             ) : null}
           </View>
           <View style={tailwind.style('flex-row items-center')}>
             <CircleAction label="Câmera">
-              <CameraGlyph color={INK} />
+              <CameraGlyph color={palette.ink} />
             </CircleAction>
             <View style={tailwind.style('w-2.5')} />
             <CircleAction label="Nova conversa" filled>
-              <PlusGlyph color={INK} />
+              <PlusGlyph color={NEON_INK} />
             </CircleAction>
           </View>
         </View>
@@ -254,7 +264,7 @@ const LoginPreviewScreen = () => {
           <Text
             style={[
               tailwind.style('font-inter-semibold-20'),
-              { color: INK, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
+              { color: palette.ink, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
             ]}>
             {TITLES[activeTab]}
           </Text>
