@@ -1,4 +1,5 @@
 import conversationFilterReducer, {
+  applyListFilters,
   setFilters,
   resetFilters,
   selectFilters,
@@ -28,6 +29,19 @@ describe('conversationFilter reducer', () => {
       expect(nextState.filters.assignee_type).toBe('all');
       expect(nextState.filters.sort_by).toBe(defaultFilterState.sort_by);
       expect(nextState.filters.inbox_id).toBe(defaultFilterState.inbox_id);
+    });
+  });
+
+  describe('applyListFilters', () => {
+    it('updates status and sort together', () => {
+      const nextState = conversationFilterReducer(
+        { filters: defaultFilterState },
+        applyListFilters({ status: 'pending', sort_by: 'created_at_desc' }),
+      );
+
+      expect(nextState.filters.status).toBe('pending');
+      expect(nextState.filters.sort_by).toBe('created_at_desc');
+      expect(nextState.filters.assignee_type).toBe(defaultFilterState.assignee_type);
     });
   });
 

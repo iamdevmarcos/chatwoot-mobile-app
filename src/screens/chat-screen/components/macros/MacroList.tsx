@@ -1,6 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { LogoSpinner } from '@/components-next';
 import { Icon } from '@/components-next/common';
 import i18n from '@/i18n';
 import { SplitEmptyState } from '@/navigation/split/SplitEmptyState';
@@ -44,7 +45,7 @@ export const MacroList = ({ macros, onSelect, onRun, runningId }: MacroListProps
             {runningId === macro.id ? (
               <View
                 style={tailwind.style('h-8 min-w-[56px] ml-3 mr-2 items-center justify-center')}>
-                <ActivityIndicator size="small" />
+                <LogoSpinner size={20} />
               </View>
             ) : (
               <Pressable

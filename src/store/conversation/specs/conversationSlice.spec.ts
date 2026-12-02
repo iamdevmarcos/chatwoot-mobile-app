@@ -1,7 +1,12 @@
-import conversationReducer, { addConversation, updateConversation } from '../conversationSlice';
+import conversationReducer, {
+  addConversation,
+  clearConversationList,
+  updateConversation,
+} from '../conversationSlice';
 import type { Message } from '@/types/Message';
 import { conversation } from './conversationMockData';
 import { conversationActions } from '../conversationActions';
+import { MESSAGE_STATUS } from '@/constants';
 
 describe('conversation reducer', () => {
   it('ignores outdated conversation updates', () => {
@@ -306,5 +311,68 @@ describe('fetchPreviousMessages first load', () => {
     );
 
     expect(messages.map(m => m.content)).toEqual(['ended']);
+  });
+
+  it('keeps a scheduled message when the server replaces the window', () => {
+    const scheduled = {
+      id: 'temp',
+      echoId: 'temp',
+      status: MESSAGE_STATUS.SCHEDULED,
+      content: 'oi',
+      createdAt: 9,
+    } as unknown as Message;
+    let state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, messages: [scheduled] }),
+    );
+    state = conversationReducer(
+      state,
+      conversationActions.fetchPreviousMessages.fulfilled(
+        { messages: [message(1, 'one')], conversationId: conversation.id, meta: {} } as never,
+        'request-id',
+        { conversationId: conversation.id, resetMessages: true } as never,
+      ),
+    );
+
+    expect(state.entities[conversation.id]?.messages.map(item => item.id)).toEqual([1, 'temp']);
+  });
+
+  it('replaces the scheduled copy when the server message carries the same echo', () => {
+    const scheduled = {
+      id: 'temp',
+      echoId: 'temp',
+      status: MESSAGE_STATUS.SCHEDULED,
+      content: 'oi',
+      createdAt: 9,
+    } as unknown as Message;
+    const messages = load([scheduled], [{ ...message(8, 'oi'), echoId: 'temp' } as Message]);
+
+    expect(messages.map(item => item.id)).toEqual([8]);
+  });
+});
+
+describe('clearConversationList', () => {
+  it('keeps conversations that still have a message waiting to send', () => {
+    const scheduled = {
+      id: 'temp',
+      status: MESSAGE_STATUS.SCHEDULED,
+      createdAt: 1,
+    } as unknown as Message;
+    let state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, messages: [scheduled] }),
+    );
+
+    state = conversationReducer(state, clearConversationList());
+
+    expect(state.ids).toEqual([conversation.id]);
+  });
+
+  it('removes conversations that are already synced', () => {
+    let state = conversationReducer(undefined, addConversation(conversation));
+
+    state = conversationReducer(state, clearConversationList());
+
+    expect(state.ids).toEqual([]);
   });
 });

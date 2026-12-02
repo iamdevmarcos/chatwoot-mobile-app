@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useScaleAnimation } from '@/utils';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
@@ -11,6 +12,8 @@ const NEON = '#70F250';
 const CHIP_INK = '#0C0C0C';
 const CHIP_HEIGHT = 36;
 const COUNT_HEIGHT = 18;
+const FADE_WIDTH = 28;
+const SCROLL_EDGE_EPSILON = 4;
 
 interface AssigneeChipsProps {
   value: AssigneeFilter;
@@ -100,22 +103,106 @@ function AssigneeChip({
   );
 }
 
-export function AssigneeChips({ value, counts, onChange }: AssigneeChipsProps) {
+function ScrollEdgeFade({
+  side,
+  visible,
+  color,
+  gradientId,
+}: {
+  side: 'left' | 'right';
+  visible: boolean;
+  color: string;
+  gradientId: string;
+}) {
+  if (!visible) {
+    return null;
+  }
+
+  const x1 = side === 'right' ? '0%' : '100%';
+  const x2 = side === 'right' ? '100%' : '0%';
+
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginTop: 10, marginBottom: 8, flexGrow: 0 }}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-      {ASSIGNEE_FILTERS.map(filter => (
-        <AssigneeChip
-          key={filter.id}
-          label={filter.label}
-          count={counts[filter.id]}
-          selected={value === filter.id}
-          onPress={() => onChange(filter.id)}
-        />
-      ))}
-    </ScrollView>
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        width: FADE_WIDTH,
+        [side]: 0,
+        zIndex: 1,
+      }}>
+      <Svg width={FADE_WIDTH} height={CHIP_HEIGHT}>
+        <Defs>
+          <LinearGradient id={gradientId} x1={x1} y1="0%" x2={x2} y2="0%">
+            <Stop offset="0%" stopColor={color} stopOpacity={0} />
+            <Stop offset="100%" stopColor={color} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={FADE_WIDTH} height={CHIP_HEIGHT} fill={`url(#${gradientId})`} />
+      </Svg>
+    </View>
+  );
+}
+
+export function AssigneeChips({ value, counts, onChange }: AssigneeChipsProps) {
+  const palette = useChatsPalette();
+  const gradientBaseId = useId().replace(/:/g, '');
+  const [layoutWidth, setLayoutWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  const [scrollX, setScrollX] = useState(0);
+
+  const hasOverflow = contentWidth > layoutWidth + 1;
+  const maxScrollX = Math.max(0, contentWidth - layoutWidth);
+  const showRightFade = hasOverflow && scrollX < maxScrollX - SCROLL_EDGE_EPSILON;
+  const showLeftFade = hasOverflow && scrollX > SCROLL_EDGE_EPSILON;
+
+  const onScroll = useCallback((x: number) => {
+    setScrollX(x);
+  }, []);
+
+  return (
+    <View
+      style={{ marginTop: 10, marginBottom: 8, alignSelf: 'stretch' }}
+      onLayout={event => setLayoutWidth(event.nativeEvent.layout.width)}>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        directionalLockEnabled
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={event => onScroll(event.nativeEvent.contentOffset.x)}
+        onContentSizeChange={width => setContentWidth(width)}
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingRight: hasOverflow ? 20 : 16,
+          gap: 8,
+          alignItems: 'center',
+        }}>
+        {ASSIGNEE_FILTERS.map(filter => (
+          <AssigneeChip
+            key={filter.id}
+            label={filter.label}
+            count={counts[filter.id]}
+            selected={value === filter.id}
+            onPress={() => onChange(filter.id)}
+          />
+        ))}
+      </ScrollView>
+      <ScrollEdgeFade
+        side="right"
+        visible={showRightFade}
+        color={palette.canvas}
+        gradientId={`${gradientBaseId}-right`}
+      />
+      <ScrollEdgeFade
+        side="left"
+        visible={showLeftFade}
+        color={palette.canvas}
+        gradientId={`${gradientBaseId}-left`}
+      />
+    </View>
   );
 }

@@ -14,6 +14,7 @@ type TeamPanelProps = {
 
 const TeamPanel = ({ team, onPress }: TeamPanelProps) => {
   const tailwind = useTailwind();
+  const caret = tailwind.isDark ? (tailwind.color('text-gray-900') as string) : '#6F6F6F';
   const teamName = team ? team.name : i18n.t('CONVERSATION.ACTIONS.TEAM.EMPTY');
   return (
     <Pressable
@@ -38,7 +39,7 @@ const TeamPanel = ({ team, onPress }: TeamPanelProps) => {
               )}>
               {i18n.t('CONVERSATION.ACTIONS.TEAM.ASSIGN')}
             </Animated.Text>
-            <Icon icon={<CaretRight />} size={20} />
+            <Icon icon={<CaretRight stroke={caret} />} size={20} />
           </Animated.View>
         </Animated.View>
       </Animated.View>

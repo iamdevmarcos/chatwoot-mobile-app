@@ -27,18 +27,26 @@ export enum MessageType {
   'template',
 }
 
-export type MessageStatus = 'sent' | 'delivered' | 'read' | 'failed';
+export type MessageStatus = 'sent' | 'delivered' | 'read' | 'failed' | 'progress' | 'scheduled';
 
 export type ImageMetadata = {
   id: number;
   messageId: number;
-  fileType: 'image' | 'video' | 'audio' | 'file' | 'ig_reel';
+  fileType: 'image' | 'video' | 'audio' | 'file' | 'ig_reel' | 'contact' | 'location' | 'fallback';
+  meta?: {
+    firstName?: string | null;
+    lastName?: string | null;
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    thumbnail?: string | null;
+  } | null;
   accountId: number;
   extension: string | null;
   contentType?: string | null;
   dataUrl: string;
   thumbUrl: string;
   fileSize?: number;
+  fileName?: string;
   fallbackTitle: string;
   coordinatesLat: number;
   coordinatesLong: number;

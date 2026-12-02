@@ -85,13 +85,11 @@ import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSel
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
 import { VoiceRecordButton } from './buttons/VoiceRecordButton';
-import { CopilotButton } from './buttons/CopilotButton';
 import { ReplyGlassCircle } from './buttons/ReplyGlassCircle';
 import { ReplySendOrMicButton } from './buttons/ReplySendOrMicButton';
-import { CopilotReplyMenu } from './CopilotReplyMenu';
 import { AddAttachmentMenu } from './AddAttachmentMenu';
 import { Icon } from '@/components-next/common';
-import { AddIcon, SparkleIcon } from '@/svg-icons';
+import { AddIcon } from '@/svg-icons';
 import { CopilotMenu } from '../copilot/CopilotMenu';
 import { CopilotEditorSection } from '../copilot/CopilotEditorSection';
 import { CopilotInputBar } from '../copilot/CopilotInputBar';
@@ -311,17 +309,6 @@ const BottomSheetContent = () => {
       hapticSelection?.();
       setIsCopilotMenuOpen(false);
       setAddMenuOptionSheetState(true);
-    }
-  };
-
-  const handleToggleCopilotMenu = () => {
-    hapticSelection?.();
-    if (isCopilotMenuOpen) {
-      setIsCopilotMenuOpen(false);
-    } else {
-      Keyboard.dismiss();
-      setAddMenuOptionSheetState(false);
-      setIsCopilotMenuOpen(true);
     }
   };
 
@@ -648,21 +635,6 @@ const BottomSheetContent = () => {
                   </ReplyGlassCircle>
                 </AddAttachmentMenu>
               )}
-              {isGenerating ? (
-                <CopilotButton isThinking glass disabled />
-              ) : (
-                <CopilotReplyMenu
-                  editorContent={messageContent}
-                  editorMode={replyEditorMode}
-                  onSelectAction={handleCopilotAction}>
-                  <ReplyGlassCircle>
-                    <Icon
-                      icon={<SparkleIcon stroke={tailwind.color('text-gray-950')} />}
-                      size={22}
-                    />
-                  </ReplyGlassCircle>
-                </CopilotReplyMenu>
-              )}
               <View style={tailwind.style('flex-1')} />
               {canTogglePrivate ? (
                 <Pressable
@@ -767,24 +739,6 @@ const BottomSheetContent = () => {
               <AddCommandButton
                 onPress={handleShowAddMenuOption}
                 derivedAddMenuOptionStateValue={derivedAddMenuOptionStateValue}
-                glass={iosStyle}
-              />
-            )}
-            {iosStyle && !isCopilotActive && !isGenerating ? (
-              <CopilotReplyMenu
-                editorContent={messageContent}
-                editorMode={replyEditorMode}
-                onSelectAction={handleCopilotAction}>
-                <ReplyGlassCircle>
-                  <Icon icon={<SparkleIcon stroke={tailwind.color('text-gray-950')} />} size={22} />
-                </ReplyGlassCircle>
-              </CopilotReplyMenu>
-            ) : (
-              <CopilotButton
-                isActive={isCopilotMenuOpen || isCopilotActive}
-                isThinking={isGenerating}
-                onPress={isCopilotActive ? undefined : handleToggleCopilotMenu}
-                disabled={isCopilotActive}
                 glass={iosStyle}
               />
             )}

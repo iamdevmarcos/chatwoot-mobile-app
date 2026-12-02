@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { TypingUser } from '@/types';
 
 export const isContactTyping = (typingUsers: TypingUser[], userId: number) => {
@@ -17,17 +18,23 @@ export const getTypingUsersText = ({ users }: { users: TypingUser[] }) => {
     const count = users.length;
     if (count === 1) {
       const [user] = users;
-      return `${displayName(user)} is typing`;
+      return i18n.t('CONVERSATION.TYPING.ONE', { user: displayName(user) });
     }
 
     if (count === 2) {
       const [first, second] = users;
-      return `${displayName(first)} and ${displayName(second)} are typing`;
+      return i18n.t('CONVERSATION.TYPING.TWO', {
+        user: displayName(first),
+        secondUser: displayName(second),
+      });
     }
 
     const [user] = users;
     const rest = users.length - 1;
-    return `${displayName(user)} and ${rest} others are typing`;
+    return i18n.t('CONVERSATION.TYPING.MULTIPLE', {
+      user: displayName(user),
+      count: rest,
+    });
   }
   return false;
 };

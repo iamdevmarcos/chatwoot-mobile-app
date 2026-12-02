@@ -9,6 +9,7 @@ import { selectUser, selectUserThumbnail } from '@/store/auth/authSelectors';
 import { selectAssignableAgentsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { useChatWindowContext } from '@/context';
 import { conversationActions } from '@/store/conversation/conversationActions';
+import { removeLocalMessage } from '@/store/conversation/conversationSlice';
 import { IOS_DESIGN, isPhoneNumberName, unixTimestampToReadableTime, useHaptic } from '@/utils';
 import {
   ComposedBubble,
@@ -24,6 +25,7 @@ import {
   EmailBubble,
   UnsupportedBubble,
   MessageError,
+  ScheduledMessageNotice,
 } from '../message-components';
 import { showToast } from '@/utils/toastUtils';
 import {
@@ -52,6 +54,7 @@ import { CaptainAvatar } from './CaptainAvatar';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsInDetailPane } from '@/navigation/split/SplitViewContext';
 import { messageBubbleBackgroundClass } from './messageBubbleTheme';
+import { resolveMessageMetaLayout } from './messageBubbleLayout';
 
 // import { ImageMetadata } from '@/types';
 
@@ -146,6 +149,46 @@ const variantBorderMap = {
   [MESSAGE_VARIANTS.UNSUPPORTED]: 'border-gray-100',
 };
 
+type MessageTimestampProps = {
+  item: Message;
+  channel?: Channel;
+  overlay: boolean;
+};
+
+const MessageTimestamp = ({ item, channel, overlay }: MessageTimestampProps) => {
+  const tailwind = useTailwind();
+  const timeColor = overlay ? 'text-white' : 'text-gray-700';
+
+  return (
+    <View
+      style={tailwind.style(
+        'flex flex-row items-center',
+        overlay ? 'rounded-md bg-blackA-A9 px-1.5 py-[2px]' : '',
+      )}>
+      <Text
+        style={tailwind.style('text-[11px] leading-[14px] font-inter-normal-20 pr-0.5', timeColor)}>
+        {unixTimestampToReadableTime(item.createdAt)}
+      </Text>
+      <DeliveryStatus
+        isPrivate={item.private}
+        status={item.status}
+        messageType={item.messageType}
+        channel={channel}
+        sourceId={item.sourceId}
+        errorMessage={item.contentAttributes?.externalError || ''}
+        deliveredColor={timeColor}
+        sentColor={timeColor}
+      />
+      {item.private ? (
+        <Icon
+          icon={<LockIcon fill={tailwind.color(variantTextMap[MESSAGE_VARIANTS.PRIVATE])} />}
+          size={11}
+        />
+      ) : null}
+    </View>
+  );
+};
+
 const MessageWrapper = ({
   children,
   item,
@@ -200,8 +243,7 @@ const MessageWrapper = ({
     ? shouldShowAvatar && !!item.sameSenderAsBelow
     : shouldGroupWithPrevious && orientation === ORIENTATION.LEFT;
   const isRight = orientation === ORIENTATION.RIGHT;
-  const resolvedVariant =
-    variant === MESSAGE_VARIANTS.TEMPLATE ? MESSAGE_VARIANTS.BOT : variant;
+  const resolvedVariant = variant === MESSAGE_VARIANTS.TEMPLATE ? MESSAGE_VARIANTS.BOT : variant;
   const bubbleClass =
     variant === MESSAGE_VARIANTS.EMAIL
       ? messageBubbleBackgroundClass(
@@ -217,6 +259,18 @@ const MessageWrapper = ({
       (orientation === ORIENTATION.RIGHT && !isOwnMessage));
   const shouldShowSenderName = !IOS_DESIGN && hasAvatar && !!avatarInfo.name;
   const shouldShowTail = hasAvatar && !isRight && variant !== MESSAGE_VARIANTS.UNSUPPORTED;
+  const metaLayout = resolveMessageMetaLayout(item, {
+    email: variant === MESSAGE_VARIANTS.EMAIL,
+    showSenderName: shouldShowSenderName,
+  });
+  const bubblePadding =
+    metaLayout === 'overlay' || metaLayout === 'embedded'
+      ? 'p-0'
+      : metaLayout === 'inline'
+        ? 'pt-[6px] pb-[5px] pl-[10px] pr-2'
+        : isCompactAudio
+          ? 'pt-1.5 pb-1 pl-3 pr-2.5'
+          : 'py-2 pl-3 pr-2.5';
 
   return (
     <Animated.View
@@ -258,8 +312,8 @@ const MessageWrapper = ({
           <BubbleContainer style={[tailwind.style('relative'), isTargetMessage && zoomStyle]}>
             <View
               style={tailwind.style(
-                'relative pl-3 pr-2.5 rounded-2xl overflow-hidden',
-                isCompactAudio ? 'pt-1.5 pb-1' : 'py-2',
+                'relative rounded-2xl overflow-hidden',
+                bubblePadding,
                 `${variant === MESSAGE_VARIANTS.EMAIL ? `max-w-[${EMAIL_WIDTH}px]` : `max-w-[${textMaxWidth}px]`}`,
                 bubbleClass,
                 variantBorderMap[variant],
@@ -288,56 +342,70 @@ const MessageWrapper = ({
                   pointerEvents="none"
                 />
               )}
-              {(IOS_DESIGN || !shouldGroupWithPrevious) && (
-                <View
-                  style={tailwind.style(
-                    isCompactAudio
-                      ? 'mt-1 flex flex-row items-center'
-                      : 'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline',
-                    shouldShowSenderName ? 'justify-between' : 'justify-end',
-                  )}>
-                  {shouldShowSenderName ? (
-                    <Text
-                      numberOfLines={1}
-                      style={tailwind.style(
-                        'flex-shrink text-xs font-inter-420-20 tracking-[0.32px] pr-10 opacity-85',
-                        variantTextMap[variant],
-                      )}>
-                      {capitalizeWords(firstName(avatarInfo.name))}
-                    </Text>
-                  ) : null}
-                  <View style={tailwind.style('flex flex-row items-center')}>
-                    <Text
-                      style={tailwind.style(
-                        'text-xs font-inter-420-20 tracking-[0.32px] pr-1',
-                        variantTextMap[variant],
-                        orientation === ORIENTATION.LEFT ? 'opacity-85' : '',
-                      )}>
-                      {unixTimestampToReadableTime(item.createdAt)}
-                    </Text>
-                    <DeliveryStatus
-                      isPrivate={item.private}
-                      status={item.status}
-                      messageType={item.messageType}
+              {(IOS_DESIGN || !shouldGroupWithPrevious) &&
+                metaLayout !== 'embedded' &&
+                (metaLayout === 'inline' || metaLayout === 'overlay' ? (
+                  <View
+                    style={tailwind.style(
+                      'absolute flex-row items-center',
+                      metaLayout === 'overlay' ? 'bottom-1.5 right-1.5' : 'bottom-[4px] right-2',
+                    )}>
+                    <MessageTimestamp
+                      item={item}
                       channel={channel}
-                      sourceId={item.sourceId}
-                      errorMessage={item.contentAttributes?.externalError || ''}
-                      deliveredColor="text-gray-700"
-                      sentColor="text-gray-700"
+                      overlay={metaLayout === 'overlay'}
                     />
-                    {item.private ? (
-                      <Icon
-                        icon={
-                          <LockIcon
-                            fill={tailwind.color(variantTextMap[MESSAGE_VARIANTS.PRIVATE])}
-                          />
-                        }
-                        size={11}
-                      />
-                    ) : null}
                   </View>
-                </View>
-              )}
+                ) : (
+                  <View
+                    style={tailwind.style(
+                      isCompactAudio
+                        ? 'mt-1 flex flex-row items-center'
+                        : 'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline',
+                      shouldShowSenderName ? 'justify-between' : 'justify-end',
+                    )}>
+                    {shouldShowSenderName ? (
+                      <Text
+                        numberOfLines={1}
+                        style={tailwind.style(
+                          'flex-shrink text-xs font-inter-420-20 tracking-[0.32px] pr-10 opacity-85',
+                          variantTextMap[variant],
+                        )}>
+                        {capitalizeWords(firstName(avatarInfo.name))}
+                      </Text>
+                    ) : null}
+                    <View style={tailwind.style('flex flex-row items-center')}>
+                      <Text
+                        style={tailwind.style(
+                          'text-xs font-inter-420-20 tracking-[0.32px] pr-1',
+                          variantTextMap[variant],
+                          orientation === ORIENTATION.LEFT ? 'opacity-85' : '',
+                        )}>
+                        {unixTimestampToReadableTime(item.createdAt)}
+                      </Text>
+                      <DeliveryStatus
+                        isPrivate={item.private}
+                        status={item.status}
+                        messageType={item.messageType}
+                        channel={channel}
+                        sourceId={item.sourceId}
+                        errorMessage={item.contentAttributes?.externalError || ''}
+                        deliveredColor="text-gray-700"
+                        sentColor="text-gray-700"
+                      />
+                      {item.private ? (
+                        <Icon
+                          icon={
+                            <LockIcon
+                              fill={tailwind.color(variantTextMap[MESSAGE_VARIANTS.PRIVATE])}
+                            />
+                          }
+                          size={11}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
             </View>
             {shouldShowTail ? <BubbleTail color={tailwind.color(bubbleClass) as string} /> : null}
           </BubbleContainer>
@@ -359,6 +427,9 @@ const MessageWrapper = ({
           onRetry={onRetry}
           canSendPublicReply={canSendPublicReply}
         />
+      ) : null}
+      {item.status === MESSAGE_STATUS.SCHEDULED ? (
+        <ScheduledMessageNotice orientation={orientation} />
       ) : null}
     </Animated.View>
   );
@@ -427,8 +498,14 @@ export const MessageComponent = (props: MessageComponentProps) => {
     }
   };
 
-  const handleDeleteMessage = async (messageId: number) => {
-    await dispatch(conversationActions.deleteMessage({ conversationId, messageId }));
+  const handleDeleteMessage = async (messageId: number | string) => {
+    if (item.status === MESSAGE_STATUS.SCHEDULED) {
+      dispatch(removeLocalMessage({ conversationId, messageId }));
+      return;
+    }
+    await dispatch(
+      conversationActions.deleteMessage({ conversationId, messageId: messageId as number }),
+    );
     showToast({ message: i18n.t('CONVERSATION.DELETE_MESSAGE_SUCCESS') });
   };
 
@@ -474,7 +551,9 @@ export const MessageComponent = (props: MessageComponentProps) => {
     const hasAttachments = !!(attachments && attachments.length > 0);
     const isDeleted = message.contentAttributes?.deleted;
     const isFailedOrProcessing =
-      messageStatus === MESSAGE_STATUS.FAILED || messageStatus === MESSAGE_STATUS.PROGRESS;
+      messageStatus === MESSAGE_STATUS.FAILED ||
+      messageStatus === MESSAGE_STATUS.PROGRESS ||
+      messageStatus === MESSAGE_STATUS.SCHEDULED;
 
     const menuOptions: MenuOption[] = [];
     if (messageType === MESSAGE_TYPES.ACTIVITY || isDeleted) {
@@ -531,6 +610,9 @@ export const MessageComponent = (props: MessageComponentProps) => {
     if (status === MESSAGE_STATUS.PROGRESS && messageType === MESSAGE_TYPES.OUTGOING) {
       return true;
     }
+    if (status === MESSAGE_STATUS.SCHEDULED && messageType === MESSAGE_TYPES.OUTGOING) {
+      return true;
+    }
 
     const senderIdentifier = senderId ?? sender?.id;
     const senderTypeValue = senderType ?? sender?.type;
@@ -561,12 +643,12 @@ export const MessageComponent = (props: MessageComponentProps) => {
   };
 
   const shouldGroupWithNext = () => {
-    if (status === MESSAGE_STATUS.FAILED) return false;
+    if (status === MESSAGE_STATUS.FAILED || status === MESSAGE_STATUS.SCHEDULED) return false;
     return groupWithNext ?? false;
   };
 
   const shouldGroupWithPrevious = () => {
-    if (status === MESSAGE_STATUS.FAILED) return false;
+    if (status === MESSAGE_STATUS.FAILED || status === MESSAGE_STATUS.SCHEDULED) return false;
     return groupWithPrevious ?? false;
   };
 
@@ -599,7 +681,11 @@ export const MessageComponent = (props: MessageComponentProps) => {
       name = name || currentUser?.name?.trim() || '';
     }
 
-    if (!uri && senderIdentifier && senderTypeValue?.toLowerCase() === SENDER_TYPES.USER.toLowerCase()) {
+    if (
+      !uri &&
+      senderIdentifier &&
+      senderTypeValue?.toLowerCase() === SENDER_TYPES.USER.toLowerCase()
+    ) {
       const agent = inboxAgents.find(entry => entry.id === senderIdentifier);
       if (agent?.thumbnail?.trim()) {
         uri = agent.thumbnail.trim();

@@ -9,6 +9,7 @@ import { Icon } from '@/components-next';
 import { ATTACHMENT_TYPES, ORIENTATION, TEXT_MAX_WIDTH } from '@/constants';
 import { groupAttachmentsByType } from '@/utils/attachmentUtils';
 import { messageAudioTranscript } from '@/utils/audioTranscript';
+import { isContactOnlyMessage } from '../message-item/messageBubbleLayout';
 import i18n from '@/i18n';
 
 import { ImageBubbleContainer, ImageThumbnail } from './ImageBubble';
@@ -16,6 +17,7 @@ import { FileBubblePreview } from './FileBubble';
 import { AudioBubble } from './AudioBubble';
 import { VideoBubble, VideoThumbnail } from './VideoBubble';
 import { LocationBubble } from './LocationBubble';
+import { ContactBubble } from './ContactBubble';
 
 type MessageAttachmentsProps = {
   item: Message;
@@ -23,6 +25,7 @@ type MessageAttachmentsProps = {
   orientation?: string;
   /** Email bubbles show fixed-size thumbnails, chat bubbles show full-width media. */
   mediaSize?: 'default' | 'thumbnail';
+  flushMedia?: boolean;
 };
 
 const isInstagramStoryExpired = (messageTimestamp: number) => {
@@ -34,7 +37,13 @@ const isInstagramStoryExpired = (messageTimestamp: number) => {
 
 export const MessageAttachments = (props: MessageAttachmentsProps) => {
   const tailwind = useTailwind();
-  const { item, variant, orientation = ORIENTATION.LEFT, mediaSize = 'default' } = props;
+  const {
+    item,
+    variant,
+    orientation = ORIENTATION.LEFT,
+    mediaSize = 'default',
+    flushMedia = false,
+  } = props;
   const { attachments, private: isPrivate, contentAttributes, createdAt } = item;
 
   if (!attachments || attachments.length === 0) {
@@ -42,16 +51,19 @@ export const MessageAttachments = (props: MessageAttachmentsProps) => {
   }
 
   const isAnInstagramStory = contentAttributes?.imageType === ATTACHMENT_TYPES.STORY_MENTION;
-  const imageWidth = TEXT_MAX_WIDTH - 24 - (isPrivate ? 13 : 0);
+  const imageWidth = flushMedia ? TEXT_MAX_WIDTH : TEXT_MAX_WIDTH - 24 - (isPrivate ? 13 : 0);
   const isThumbnail = mediaSize === 'thumbnail';
   // Rows stay stretched so percentage-width media resolves against the bubble; the
   // contents are aligned inside each row instead.
   const rowAlignment = orientation === ORIENTATION.RIGHT ? 'justify-end' : 'justify-start';
-  const { media, recordings, files, locations } = groupAttachmentsByType(attachments);
+  const { media, recordings, files, locations, contacts } = groupAttachmentsByType(attachments);
+  const contactOnly = isContactOnlyMessage(item);
   const transcript = recordings.length > 0 ? messageAudioTranscript(item) : null;
 
   // Thumbnails sit side by side and wrap; full-width media stacks.
-  const mediaItemStyle = isThumbnail ? '' : `flex flex-row my-2 ${rowAlignment}`;
+  const mediaItemStyle = isThumbnail
+    ? ''
+    : `flex flex-row ${flushMedia ? '' : 'my-2 '}${rowAlignment}`;
 
   const renderMedia = (attachment: ImageMetadata, index: number) => {
     const key = `${attachment.fileType}-${attachment.id ?? index}`;
@@ -149,10 +161,19 @@ export const MessageAttachments = (props: MessageAttachmentsProps) => {
           )}>
           <FileBubblePreview
             fileSrc={attachment.dataUrl}
+            fileName={attachment.fileName}
             fileSize={attachment.fileSize}
             isComposed
             variant={variant}
           />
+        </Animated.View>
+      ))}
+
+      {contacts.map((attachment, index) => (
+        <Animated.View
+          key={`contact-${attachment.id ?? index}`}
+          style={tailwind.style('flex flex-row', rowAlignment)}>
+          <ContactBubble attachment={attachment} item={item} showMeta={contactOnly} />
         </Animated.View>
       ))}
 

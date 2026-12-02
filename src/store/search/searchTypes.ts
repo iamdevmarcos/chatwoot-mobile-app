@@ -9,6 +9,7 @@ export type SearchItem = Contact | Conversation | Message;
 export interface SearchPayload {
   q: string;
   page?: number;
+  inboxId?: number;
 }
 
 export interface SearchContactsAPIResponse {

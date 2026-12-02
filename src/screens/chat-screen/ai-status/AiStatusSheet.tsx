@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import Animated from 'react-native-reanimated';
 
-import { Icon } from '@/components-next';
+import { Icon, LogoSpinner } from '@/components-next';
 import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import { useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
@@ -189,7 +189,7 @@ export const AiStatusSheet = ({
           ) : null}
           {status === 'loading' ? (
             <View style={tailwind.style('absolute inset-0 items-center justify-center bg-white')}>
-              <ActivityIndicator />
+              <LogoSpinner />
             </View>
           ) : null}
           {status === 'error' ? (

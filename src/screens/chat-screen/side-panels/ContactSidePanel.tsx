@@ -3,6 +3,7 @@ import { StackActions, useNavigation } from '@react-navigation/native';
 import camelCase from 'camelcase';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Clipboard from '@react-native-clipboard/clipboard';
 
 import { Avatar, Icon } from '@/components-next';
@@ -25,7 +26,7 @@ import { selectSingleConversation } from '@/store/conversation/conversationSelec
 import { macroActions } from '@/store/macro/macroActions';
 import { selectAllMacros } from '@/store/macro/macroSelectors';
 import type { Contact } from '@/types';
-import { MailIcon, PhoneIcon, Trash } from '@/svg-icons';
+import { ChatIcon, MailIcon, PhoneIcon, Trash } from '@/svg-icons';
 import { showToast } from '@/utils/toastUtils';
 
 import { ConversationActionsSection } from './ConversationActionsSection';
@@ -81,6 +82,32 @@ const InfoRow = ({
   );
 };
 
+const PencilGlyph = ({ stroke }: { stroke: string }) => (
+  <Svg width="100%" height="100%" viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 20h4.2L19.1 9.1a1.8 1.8 0 0 0 0-2.5l-1.7-1.7a1.8 1.8 0 0 0-2.5 0L4 15.8V20Z"
+      stroke={stroke}
+      strokeWidth={1.7}
+      strokeLinejoin="round"
+    />
+    <Path d="M13.2 6.6l4.2 4.2" stroke={stroke} strokeWidth={1.7} strokeLinecap="round" />
+  </Svg>
+);
+
+const MergeGlyph = ({ stroke }: { stroke: string }) => (
+  <Svg width="100%" height="100%" viewBox="0 0 24 24" fill="none">
+    <Path d="M7 4v8.2a4 4 0 0 0 4 4H17" stroke={stroke} strokeWidth={1.7} strokeLinecap="round" />
+    <Path d="M17 7v13" stroke={stroke} strokeWidth={1.7} strokeLinecap="round" />
+    <Path
+      d="M14 10l3-3 3 3"
+      stroke={stroke}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 const ActionButton = ({
   label,
   onPress,
@@ -93,14 +120,24 @@ const ActionButton = ({
   children: React.ReactNode;
 }) => {
   const tailwind = useTailwind();
+  const backgroundColor = danger
+    ? tailwind.isDark
+      ? 'rgba(255, 99, 92, 0.28)'
+      : undefined
+    : tailwind.isDark
+      ? (tailwind.color('bg-gray-400') as string)
+      : undefined;
   return (
     <Pressable
       onPress={onPress}
       accessibilityLabel={label}
-      style={tailwind.style(
-        'w-11 h-11 rounded-xl items-center justify-center',
-        danger ? 'bg-ruby-100' : 'bg-gray-100',
-      )}>
+      style={[
+        tailwind.style(
+          'w-11 h-11 rounded-xl items-center justify-center',
+          !tailwind.isDark && (danger ? 'bg-ruby-100' : 'bg-gray-100'),
+        ),
+        backgroundColor ? { backgroundColor } : null,
+      ]}>
       {children}
     </Pressable>
   );
@@ -135,6 +172,8 @@ const MacroRows = () => {
 
 export const ContactSidePanel = ({ onClose }: ContactSidePanelProps) => {
   const tailwind = useTailwind();
+  const iconInk = tailwind.isDark ? '#F4F4F5' : '#3A3A3A';
+  const dangerInk = tailwind.isDark ? '#FFD2CC' : '#9F1239';
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
   const { conversationId } = useChatWindowContext();
@@ -451,7 +490,7 @@ export const ContactSidePanel = ({ onClose }: ContactSidePanelProps) => {
           )}
           <View style={tailwind.style('flex-row gap-2 mt-3')}>
             <ActionButton label={i18n.t('SIDE_PANEL.MESSAGE')} onPress={onClose}>
-              <Text style={tailwind.style('text-base')}>💬</Text>
+              <Icon icon={<ChatIcon stroke={iconInk} strokeWidth={1.8} />} size={20} />
             </ActionButton>
             <ActionButton
               label={i18n.t('SIDE_PANEL.EDIT')}
@@ -464,7 +503,7 @@ export const ContactSidePanel = ({ onClose }: ContactSidePanelProps) => {
                 setEditing(current => !current);
                 setMerging(false);
               }}>
-              <Text style={tailwind.style('text-base')}>✎</Text>
+              <Icon icon={<PencilGlyph stroke={iconInk} />} size={20} />
             </ActionButton>
             {currentUser?.role === 'administrator' ? (
               <ActionButton
@@ -473,14 +512,14 @@ export const ContactSidePanel = ({ onClose }: ContactSidePanelProps) => {
                   setMerging(current => !current);
                   setEditing(false);
                 }}>
-                <Text style={tailwind.style('text-base')}>⑂</Text>
+                <Icon icon={<MergeGlyph stroke={iconInk} />} size={20} />
               </ActionButton>
             ) : null}
             <ActionButton
               label={i18n.t('SIDE_PANEL.DELETE_CONTACT')}
               onPress={removeContact}
               danger>
-              <Icon icon={<Trash />} size={18} />
+              <Icon icon={<Trash stroke={dangerInk} />} size={20} />
             </ActionButton>
           </View>
           {merging ? (

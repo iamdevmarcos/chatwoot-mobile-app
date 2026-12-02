@@ -1,10 +1,12 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { ActivityIndicator, Pressable, TextInput, TextInputProps } from 'react-native';
+import { Pressable, TextInput, TextInputProps } from 'react-native';
 import Animated, { withTiming } from 'react-native-reanimated';
 
 import { CloseIcon, SearchIcon } from '@/svg-icons';
 import { RenderPropType } from '@/types';
+import { LogoSpinner } from '@/components-next/logo-spinner';
+
 import { Icon } from '../icon';
 
 interface SearchBarProps extends TextInputProps {
@@ -56,9 +58,11 @@ export const SearchBar = (props: SearchBarProps) => {
         {...otherProps}
       />
       {isLoading ? (
-        <ActivityIndicator
-          size="small"
-          style={tailwind.style('absolute bg-transparent z-10 inset-y-0 right-0 mr-5.5')}
+        <LogoSpinner
+          size={18}
+          style={tailwind.style(
+            'absolute bg-transparent z-10 inset-y-0 right-0 mr-5.5 self-center',
+          )}
         />
       ) : value && onClear ? (
         <Pressable

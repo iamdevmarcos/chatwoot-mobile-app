@@ -4,7 +4,9 @@ import Svg, { G, Mask, Rect } from 'react-native-svg';
 
 export const NoPriorityIcon = () => {
   const tailwind = useTailwind();
-  const emptyBar = tailwind.color('bg-slate-400');
+  const emptyBar = tailwind.isDark
+    ? tailwind.color('text-gray-950')
+    : tailwind.color('bg-slate-400');
   return (
     <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
       <Mask id="mask0_3248_52021" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">

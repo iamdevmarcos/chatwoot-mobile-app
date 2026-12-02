@@ -1,12 +1,13 @@
 import { useTailwind, ThemeTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 import { openURL } from '@/utils/urlUtils';
 import { expandTabs } from '@/utils/expandTabs';
 
 import { MESSAGE_VARIANTS } from '@/constants';
 import { appFont } from '@/theme/appFont';
+import { lastTextGroupKey, MarkdownTreeNode } from '../message-item/messageBubbleLayout';
 
 // Shared parser instance; the options are static.
 const markdownItInstance = MarkdownIt({ linkify: true, typographer: true, breaks: true });
@@ -14,6 +15,14 @@ const markdownItInstance = MarkdownIt({ linkify: true, typographer: true, breaks
 type MarkdownBubbleProps = {
   messageContent: string;
   variant: string;
+  metaSpacer?: string;
+};
+
+const spacerStyle = {
+  color: 'transparent',
+  fontSize: 11,
+  letterSpacing: 0,
+  lineHeight: 14,
 };
 
 const variantTextMap = {
@@ -36,12 +45,12 @@ const buildStyles = (variant: string, tailwind: ThemeTailwind) => {
 
   return StyleSheet.create({
     body: {
-      rowGap: 12,
+      rowGap: 6,
     },
     text: {
       fontSize: 16,
-      letterSpacing: 0.32,
-      lineHeight: 22,
+      letterSpacing: -0.2,
+      lineHeight: 20,
       ...textStyle,
     },
     strong: {
@@ -108,14 +117,40 @@ const getStyles = (variant: string, tailwind: ThemeTailwind) => {
 
 export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
   const tailwind = useTailwind();
-  const { variant } = props;
+  const { variant, metaSpacer } = props;
   const text = expandTabs(props.messageContent);
+  const rules = React.useMemo(() => {
+    if (!metaSpacer) {
+      return undefined;
+    }
+
+    return {
+      textgroup: (
+        node: MarkdownTreeNode,
+        children: React.ReactNode,
+        parent: MarkdownTreeNode[],
+        styles: { textgroup?: object },
+      ) => {
+        const ancestors = Array.isArray(parent) ? parent : [];
+        const root = ancestors[ancestors.length - 1];
+        const isLast = !root || node.key === lastTextGroupKey(root);
+
+        return (
+          <Text key={node.key} style={styles.textgroup}>
+            {children}
+            {isLast ? <Text style={spacerStyle}>{metaSpacer}</Text> : null}
+          </Text>
+        );
+      },
+    };
+  }, [metaSpacer]);
 
   return (
     <Markdown
       mergeStyle
       markdownit={markdownItInstance}
       onLinkPress={handleURL}
+      rules={rules}
       style={getStyles(variant, tailwind)}>
       {text}
     </Markdown>

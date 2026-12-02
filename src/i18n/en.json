@@ -187,6 +187,11 @@
     "UN_ASSIGNED": "Unassigned",
     "ALL": "All",
     "EMPTY": "There are no active conversations in this group.",
+    "LIST_EMPTY": {
+      "TITLE": "No conversations here yet",
+      "BODY_BEFORE": "When a customer reaches out, ",
+      "BODY_AFTER": " will notify you."
+    },
     "PICTURE_CONTENT": "Picture message",
     "ATTACHMENT_CONTENT": "File Attachment",
     "DOWNLOAD": "Download",
@@ -200,7 +205,11 @@
       "CLOSE": "Close",
       "SEND": "Send"
     },
-    "TYPING": "typing",
+    "TYPING": {
+      "ONE": "%{user} is typing",
+      "TWO": "%{user} and %{secondUser} are typing",
+      "MULTIPLE": "%{user} and %{count} others are typing"
+    },
     "ALL_CONVERSATION_LOADED": "All conversations loaded",
     "ASSIGN": "Assign conversation",
     "FILE_SIZE_LIMIT": "File exceeds the 5MB attachment limit",
@@ -403,6 +412,9 @@
       "ASSIGN": "Assign",
       "STATUS": "Status"
     },
+    "SAVE_CONTACT": "Save contact",
+    "SAVE_CONTACT_SUCCESS": "Contact saved",
+    "SAVE_CONTACT_ERROR": "Couldn't save the contact",
     "ATTACHMENTS": {
       "image": {
         "CONTENT": "Picture message"
@@ -433,6 +445,8 @@
       "TRANSLATE": "Translate"
     },
     "FAILED_TO_SEND": "Failed to send",
+    "MESSAGE_SCHEDULED": "Scheduled message. We'll send it when you're back online.",
+    "ACTION_SCHEDULED": "Saved. We'll sync this when you're back online.",
     "RETRY_MESSAGE": "Retry",
     "RETRY_MESSAGE_ERROR": "Failed to retry message",
     "TRANSLATE_SUCCESS": "Message translated",

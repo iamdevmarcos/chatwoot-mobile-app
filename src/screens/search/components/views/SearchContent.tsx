@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { FlashListRef } from '@shopify/flash-list';
 
 import { useTailwind } from '@/theme/useTailwind';
 import type { SearchItem, SearchSectionType } from '@/store/search/searchTypes';
 import { SEARCH_SECTIONS } from '@/screens/search/config';
 import type { TabType } from '../../hooks/useSearchScreen';
+import { LogoSpinner } from '@/components-next';
 import { FadeInView } from '../shared/FadeInView';
 import { RecentSearchesView } from './RecentSearchesView';
 import { AllResultsView } from './AllResultsView';
@@ -150,7 +151,7 @@ export function SearchContent({
     if (!section) {
       return (
         <FadeInView style={tailwind.style('flex-1 items-center justify-center')}>
-          <ActivityIndicator />
+          <LogoSpinner />
         </FadeInView>
       );
     }

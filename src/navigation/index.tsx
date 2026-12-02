@@ -1,5 +1,5 @@
 import React, { useCallback, useRef } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   getMessaging,
@@ -12,6 +12,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
+import { LogoSpinner } from '@/components-next';
 import { useTailwind } from '@/theme/useTailwind';
 import { DefaultTheme, DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { AppTabs } from './tabs/AppTabs';
@@ -225,7 +226,11 @@ export const AppNavigationContainer = () => {
       onStateChange={async () => {
         routeNameRef.current = navigationRef.current?.getCurrentRoute()?.name;
       }}
-      fallback={<ActivityIndicator animating />}>
+      fallback={
+        <View style={styles.navigationLoader}>
+          <LogoSpinner />
+        </View>
+      }>
       <View style={styles.navigationLayout} onLayout={onLayoutRootView}>
         {isLoggedIn ? <StatusBar style={tailwind.isDark ? 'light' : 'dark'} /> : null}
         <AppTabs />
@@ -254,5 +259,10 @@ export const AppNavigator = () => {
 const styles = StyleSheet.create({
   navigationLayout: {
     flex: 1,
+  },
+  navigationLoader: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

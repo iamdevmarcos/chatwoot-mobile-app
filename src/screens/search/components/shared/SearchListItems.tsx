@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 
 import { useTailwind } from '@/theme/useTailwind';
 import { TAB_BAR_HEIGHT } from '@/constants';
 import type { SearchItem, SearchSectionType } from '@/store/search/searchTypes';
+import { LogoSpinner } from '@/components-next';
 import { FadeInView } from './FadeInView';
 
 const AnimatedFlashList = Animated.createAnimatedComponent(
@@ -54,7 +55,7 @@ export function SearchListItems({
           ListFooterComponent={
             isLoadingMore ? (
               <FadeInView style={tailwind.style('py-4 items-center')}>
-                <ActivityIndicator size="small" />
+                <LogoSpinner size={20} />
               </FadeInView>
             ) : null
           }

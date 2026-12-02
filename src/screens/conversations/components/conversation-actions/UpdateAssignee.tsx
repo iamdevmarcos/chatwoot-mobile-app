@@ -1,11 +1,11 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useRefsContext } from '@/context';
 import { Agent } from '@/types';
-import { Avatar, Icon, SearchBar } from '@/components-next';
+import { Avatar, Icon, LogoSpinner, SearchBar } from '@/components-next';
 import { SelfAssign, TickIcon } from '@/svg-icons';
 
 import { assignableAgentActions } from '@/store/assignable-agent/assignableAgentActions';
@@ -137,7 +137,7 @@ export const UpdateAssignee = () => {
 
       <ScrollView showsVerticalScrollIndicator={false} style={tailwind.style('my-1 pl-3')}>
         {isFetching && !hasAgentRecords ? (
-          <ActivityIndicator />
+          <LogoSpinner />
         ) : (
           <>
             {!isSelfAssign && selfAgent && (

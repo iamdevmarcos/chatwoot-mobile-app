@@ -1,6 +1,7 @@
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import NetInfo from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tailwind } from '@/theme';
@@ -12,10 +13,21 @@ import {
   getFilteredConversations,
   selectConversationsLoading,
   selectConversationsState,
+  selectIsAllConversationsFetched,
 } from '@/store/conversation/conversationSelectors';
-import { clearAllConversations } from '@/store/conversation/conversationSlice';
-import { selectFilters, setFilters } from '@/store/conversation/conversationFilterSlice';
+import {
+  clearConversationList,
+  showCachedConversations,
+} from '@/store/conversation/conversationSlice';
+import { getIsOnline, isDeviceOnline, subscribeNetwork } from '@/store/offline/networkReachability';
+import {
+  applyListFilters,
+  defaultFilterState,
+  selectFilters,
+  setFilters,
+} from '@/store/conversation/conversationFilterSlice';
 import type { FilterState } from '@/store/conversation/conversationFilterSlice';
+import { toggleSortDirection } from '@/store/conversation/conversationSort';
 import type { ConversationPayload } from '@/store/conversation/conversationTypes';
 import { selectAllInboxes } from '@/store/inbox/inboxSelectors';
 import { selectAllLabels } from '@/store/label/labelSelectors';
@@ -23,9 +35,16 @@ import { clearAllContacts } from '@/store/contact/contactSlice';
 import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentSlice';
 
 import { AssigneeChips } from '@/screens/auth/login-preview/AssigneeChips';
+import { SearchGlyph } from '@/screens/auth/login-preview/glyphs';
 import { ConversationRowContainer } from '@/screens/chats/ConversationRowContainer';
-import { MenuDotsGlyph } from '@/screens/auth/login-preview/glyphs';
+import { ActiveFilterChips } from '@/screens/chats/ActiveFilterChips';
+import { ConversationFiltersSheet } from '@/screens/chats/ConversationFiltersSheet';
+import type { ListFilterDraft } from '@/screens/chats/ConversationFiltersSheet';
+import { ConversationListSearchPanel } from '@/screens/chats/ConversationListSearchPanel';
+import { activeFilterChips, presentedFilterChips } from '@/screens/chats/conversationFilterModel';
+import type { ActiveFilterChip } from '@/screens/chats/conversationFilterModel';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { FilterIcon } from '@/svg-icons';
 import {
   AssigneeFilter,
   DEFAULT_INBOX_VIEW,
@@ -34,27 +53,20 @@ import {
 import {
   channelsFromInboxes,
   conversationMatchesView,
-  inboxViewCaption,
   labelsOnSidebar,
   queryFromInboxView,
 } from '@/screens/chats/conversationListFilters';
-import { InboxSheet } from '@/screens/auth/login-preview/InboxSheet';
 import { LiquidGlass, liquidGlassEnabled } from '@/screens/auth/login-preview/LiquidGlass';
 import { EmptyConversations } from '@/screens/auth/login-preview/EmptyConversations';
 import type { Conversation } from '@/types';
+import { LogoSpinner } from '@/components-next';
 import type { SheetRef } from '@/components-next/common/sheet/Sheet';
 import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { ConversationContextMenuSheet } from '@/screens/conversations/components/conversation-context-menu';
 import { selectSingleConversation } from '@/store/conversation/conversationSelectedSlice';
 
 const ACTION_SIZE = 36;
-const FILTER_DOT = 8;
-const TITLE_GAP_TOP = 16;
-const TITLE_GAP_BOTTOM = 10;
-
-function isDefaultView(view: InboxView) {
-  return view.kind === 'conversations' && view.id === 'all';
-}
+const TITLE_GAP_TOP = 8;
 
 function assigneeFilterToRedux(filter: AssigneeFilter): FilterState['assignee_type'] {
   if (filter === 'mine') return 'me';
@@ -100,65 +112,6 @@ function CircleAction({
   );
 }
 
-function ChatsListHeader({
-  caption,
-  captionDot,
-  assignee,
-  counts,
-  onAssignee,
-}: {
-  caption: string | null;
-  captionDot: string | null;
-  assignee: AssigneeFilter;
-  counts: Record<AssigneeFilter, number>;
-  onAssignee: (value: AssigneeFilter) => void;
-}) {
-  const palette = useChatsPalette();
-
-  return (
-    <View>
-      <Text
-        style={[
-          tailwind.style('font-inter-semibold-20 px-4'),
-          {
-            color: palette.ink,
-            fontSize: 34,
-            lineHeight: 40,
-            letterSpacing: -0.6,
-            marginTop: TITLE_GAP_TOP,
-            marginBottom: TITLE_GAP_BOTTOM,
-          },
-        ]}>
-        Conversas
-      </Text>
-      {caption ? (
-        <View style={tailwind.style('flex-row items-center px-4 mt-0.5')}>
-          {captionDot ? (
-            <View
-              style={{
-                width: FILTER_DOT,
-                height: FILTER_DOT,
-                borderRadius: FILTER_DOT / 2,
-                backgroundColor: captionDot,
-                marginRight: 6,
-              }}
-            />
-          ) : null}
-          <Text
-            numberOfLines={1}
-            style={[
-              tailwind.style('text-[13px] font-inter-medium-20'),
-              { color: palette.muted, letterSpacing: 0.1 },
-            ]}>
-            {caption}
-          </Text>
-        </View>
-      ) : null}
-      <AssigneeChips value={assignee} counts={counts} onChange={onAssignee} />
-    </View>
-  );
-}
-
 const ChatsHomeScreen = () => {
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
@@ -167,8 +120,12 @@ const ChatsHomeScreen = () => {
   const dispatch = useAppDispatch();
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersRevealed, setFiltersRevealed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [view, setView] = useState<InboxView>(DEFAULT_INBOX_VIEW);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [isFlashListReady, setFlashListReady] = useState(false);
   const contextMenuSheetRef = useRef<SheetRef>(null);
   const [contextMenuConversationId, setContextMenuConversationId] = useState<number | null>(null);
 
@@ -209,6 +166,7 @@ const ChatsHomeScreen = () => {
   const filterLabels = useMemo(() => labelsOnSidebar(accountLabels), [accountLabels]);
   const assignee = reduxToAssigneeFilter(filters.assignee_type);
   const isLoading = useAppSelector(selectConversationsLoading);
+  const isAllConversationsFetched = useAppSelector(selectIsAllConversationsFetched);
   const listMeta = useAppSelector(selectConversationsState).meta;
   const listQuery = useMemo(() => queryFromInboxView(view), [view]);
 
@@ -219,8 +177,8 @@ const ChatsHomeScreen = () => {
   const fetchConversations = useCallback(
     (page = 1) => {
       const payload: ConversationPayload = {
-        status: filters.status,
-        assigneeType: filters.assignee_type,
+        status: filters.status as ConversationPayload['status'],
+        assigneeType: filters.assignee_type as ConversationPayload['assigneeType'],
         page,
         sortBy: filters.sort_by,
         inboxId: listQuery.inboxId,
@@ -233,11 +191,35 @@ const ChatsHomeScreen = () => {
   );
 
   const clearAndFetch = useCallback(async () => {
-    await dispatch(clearAllConversations());
+    const netState = await NetInfo.fetch();
+    if (!isDeviceOnline(netState)) {
+      dispatch(showCachedConversations());
+      return;
+    }
+    setPageNumber(1);
+    setFlashListReady(false);
+    await dispatch(clearConversationList());
     await dispatch(clearAllContacts());
     await dispatch(clearAssignableAgents());
     fetchConversations(1);
   }, [dispatch, fetchConversations]);
+
+  const loadNextPage = useCallback(() => {
+    const shouldLoadMore =
+      isFlashListReady && !isAllConversationsFetched && !isLoading && getIsOnline();
+    if (!shouldLoadMore) {
+      return;
+    }
+    const nextPage = pageNumber + 1;
+    setPageNumber(nextPage);
+    fetchConversations(nextPage);
+  }, [fetchConversations, isAllConversationsFetched, isFlashListReady, isLoading, pageNumber]);
+
+  const onScrollBeginDrag = useCallback(() => {
+    if (!isFlashListReady) {
+      setFlashListReady(true);
+    }
+  }, [isFlashListReady]);
 
   useEffect(() => {
     if (accountId) {
@@ -249,12 +231,34 @@ const ChatsHomeScreen = () => {
     filters.status,
     filters.sort_by,
     filters.inbox_id,
+    listQuery.conversationType,
+    listQuery.inboxId,
+    listQuery.labels?.join('\0'),
     clearAndFetch,
   ]);
+
+  useEffect(
+    () =>
+      subscribeNetwork(online => {
+        if (online) void clearAndFetch();
+      }),
+    [clearAndFetch],
+  );
 
   const rows = useMemo(() => {
     return allConversations.filter(conversation => conversationMatchesView(conversation, view));
   }, [allConversations, view]);
+
+  const listFooter = useMemo(() => {
+    if (isAllConversationsFetched || !isFlashListReady || rows.length === 0) {
+      return null;
+    }
+    return (
+      <View style={tailwind.style('items-center justify-center py-6')}>
+        <LogoSpinner size={20} color={palette.ink} />
+      </View>
+    );
+  }, [isAllConversationsFetched, isFlashListReady, palette.ink, rows.length]);
 
   const counts = useMemo(
     () => ({
@@ -265,9 +269,20 @@ const ChatsHomeScreen = () => {
     [listMeta.allCount, listMeta.mineCount, listMeta.unassignedCount, rows.length],
   );
 
-  const filtersActive = !isDefaultView(view) || assignee !== 'all';
-  const captionMeta = inboxViewCaption(view, channels, filterLabels);
-  const caption = captionMeta?.title ? captionMeta.title : null;
+  const filterChips = useMemo(
+    () =>
+      presentedFilterChips(
+        activeFilterChips({
+          status: filters.status,
+          sortBy: filters.sort_by,
+          view,
+          channels,
+          labels: filterLabels,
+        }),
+        filtersRevealed,
+      ),
+    [channels, filterLabels, filters.sort_by, filters.status, filtersRevealed, view],
+  );
   const showLoading = isLoading && rows.length === 0;
 
   const onAssignee = (next: AssigneeFilter) => {
@@ -276,9 +291,60 @@ const ChatsHomeScreen = () => {
   };
 
   const onRefresh = () => {
+    setFlashListReady(false);
     setIsRefreshing(true);
     void clearAndFetch().finally(() => setIsRefreshing(false));
   };
+
+  const onApplyFilters = useCallback(
+    (next: ListFilterDraft) => {
+      tap?.();
+      dispatch(
+        applyListFilters({
+          status: next.status,
+          sort_by: next.sortBy,
+          inbox_id: next.view.kind === 'channel' ? next.view.id : '0',
+        }),
+      );
+      setView(next.view);
+      setFiltersRevealed(true);
+      setFiltersOpen(false);
+    },
+    [dispatch, tap],
+  );
+
+  const onRemoveChip = useCallback(
+    (id: ActiveFilterChip['id']) => {
+      tap?.();
+      if (id === 'status') {
+        dispatch(applyListFilters({ status: 'all' }));
+        return;
+      }
+      if (id === 'channel') {
+        dispatch(applyListFilters({ inbox_id: '0' }));
+      }
+      setView(DEFAULT_INBOX_VIEW);
+    },
+    [dispatch, tap],
+  );
+
+  const onToggleSort = useCallback(() => {
+    tap?.();
+    dispatch(applyListFilters({ sort_by: toggleSortDirection(filters.sort_by) }));
+  }, [dispatch, filters.sort_by, tap]);
+
+  const onClearChips = useCallback(() => {
+    tap?.();
+    dispatch(
+      applyListFilters({
+        status: defaultFilterState.status,
+        sort_by: defaultFilterState.sort_by,
+        inbox_id: '0',
+      }),
+    );
+    setView(DEFAULT_INBOX_VIEW);
+    setFiltersRevealed(false);
+  }, [dispatch, tap]);
 
   if (showLoading) {
     return (
@@ -287,7 +353,7 @@ const ChatsHomeScreen = () => {
           tailwind.style('flex-1 items-center justify-center'),
           { backgroundColor: palette.canvas, paddingBottom: tabBarHeight },
         ]}>
-        <ActivityIndicator color={palette.ink} />
+        <LogoSpinner color={palette.ink} />
       </View>
     );
   }
@@ -298,7 +364,7 @@ const ChatsHomeScreen = () => {
         tailwind.style('flex-1'),
         { backgroundColor: palette.canvas, paddingTop: insets.top },
       ]}>
-      <View style={tailwind.style('flex-row items-center px-4 pt-1 pb-1')}>
+      <View style={[tailwind.style('flex-row items-center px-4'), { marginTop: TITLE_GAP_TOP }]}>
         <View>
           <CircleAction
             label="Filtros"
@@ -306,60 +372,109 @@ const ChatsHomeScreen = () => {
               tap?.();
               setFiltersOpen(true);
             }}>
-            <MenuDotsGlyph color={palette.ink} />
+            <View style={{ width: 18, height: 18 }}>
+              <FilterIcon stroke={palette.ink} />
+            </View>
           </CircleAction>
-          {filtersActive ? (
+          {filtersRevealed && filterChips.length > 0 ? (
             <View
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                top: 2,
-                right: 2,
-                width: FILTER_DOT,
-                height: FILTER_DOT,
-                borderRadius: FILTER_DOT / 2,
+                top: -4,
+                right: -4,
+                minWidth: 18,
+                height: 18,
+                paddingHorizontal: 4,
+                borderRadius: 9,
                 backgroundColor: palette.check,
                 borderWidth: 1.5,
                 borderColor: palette.canvas,
-              }}
-            />
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: palette.isDark ? '#0C0C0C' : '#FFFFFF',
+                  fontSize: 10,
+                  lineHeight: 12,
+                  fontFamily: 'Inter-600-20',
+                }}>
+                {filterChips.length}
+              </Text>
+            </View>
           ) : null}
         </View>
+        <View style={tailwind.style('w-2.5')} />
+        <CircleAction
+          label={searchOpen ? 'Voltar para conversas' : 'Buscar'}
+          onPress={() => {
+            tap?.();
+            setSearchOpen(current => !current);
+          }}>
+          <SearchGlyph color={searchOpen ? palette.check : palette.ink} size={18} />
+        </CircleAction>
       </View>
 
-      <FlashList
-        data={rows}
-        renderItem={renderConversation}
-        keyExtractor={item => item.id}
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={palette.ink} />
-        }
-        ListHeaderComponent={
-          <ChatsListHeader
-            caption={caption}
-            captionDot={captionMeta?.dot ?? null}
-            assignee={assignee}
-            counts={counts}
-            onAssignee={onAssignee}
-          />
-        }
-        ListEmptyComponent={<EmptyConversations />}
-        contentContainerStyle={{
-          paddingBottom: tabBarHeight + 24,
-        }}
-      />
+      <Text
+        style={{
+          color: palette.ink,
+          fontSize: 34,
+          lineHeight: 40,
+          letterSpacing: -0.6,
+          fontFamily: 'Inter-600-20',
+          marginTop: 12,
+          marginHorizontal: 16,
+        }}>
+        Conversas
+      </Text>
 
-      <InboxSheet
+      {searchOpen ? (
+        <ConversationListSearchPanel
+          inboxId={listQuery.inboxId > 0 ? listQuery.inboxId : null}
+          onClose={() => setSearchOpen(false)}
+        />
+      ) : (
+        <>
+          <AssigneeChips value={assignee} counts={counts} onChange={onAssignee} />
+          <ActiveFilterChips
+            chips={filterChips}
+            onRemove={onRemoveChip}
+            onToggleSort={onToggleSort}
+            onClear={onClearChips}
+          />
+          <View style={tailwind.style('flex-1 min-h-0')}>
+            <FlashList
+              data={rows}
+              renderItem={renderConversation}
+              keyExtractor={item => String(item.id)}
+              onScrollBeginDrag={onScrollBeginDrag}
+              onEndReached={loadNextPage}
+              onEndReachedThreshold={0.5}
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefreshing}
+                  onRefresh={onRefresh}
+                  tintColor={palette.ink}
+                />
+              }
+              ListEmptyComponent={<EmptyConversations />}
+              ListFooterComponent={listFooter}
+              contentContainerStyle={{
+                paddingBottom: tabBarHeight + 24,
+              }}
+            />
+          </View>
+        </>
+      )}
+
+      <ConversationFiltersSheet
         visible={filtersOpen}
-        view={view}
+        draft={{ status: filters.status, sortBy: filters.sort_by, view }}
         channels={channels}
         labels={filterLabels}
         onClose={() => setFiltersOpen(false)}
-        onSelect={next => {
-          tap?.();
-          setView(next);
-          setFiltersOpen(false);
-        }}
+        onApply={onApplyFilters}
       />
       <ActionBottomSheet />
       <ConversationContextMenuSheet

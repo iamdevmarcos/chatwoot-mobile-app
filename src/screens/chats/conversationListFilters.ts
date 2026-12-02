@@ -105,3 +105,43 @@ export function inboxViewCaption(
   const label = labels.find(item => item.id === view.id);
   return { title: label?.name ?? '', dot: label?.color ?? null };
 }
+
+export function buildChatsFilterCaption(input: {
+  view: InboxView;
+  channels: readonly FilterChannel[];
+  labels: readonly FilterLabel[];
+  status: string;
+  sortBy: string;
+  defaultStatus?: string;
+  defaultSort?: string;
+  statusLabel: (id: string) => string;
+  sortLabel: (id: string) => string;
+}): { title: string; dot: string | null } | null {
+  const {
+    view,
+    channels,
+    labels,
+    status,
+    sortBy,
+    defaultStatus = 'open',
+    defaultSort = 'latest',
+    statusLabel,
+    sortLabel,
+  } = input;
+
+  const segments: string[] = [];
+  const viewCaption = inboxViewCaption(view, channels, labels);
+  if (viewCaption?.title) {
+    segments.push(viewCaption.title);
+  }
+  if (status !== defaultStatus) {
+    segments.push(statusLabel(status));
+  }
+  if (sortBy !== defaultSort) {
+    segments.push(sortLabel(sortBy));
+  }
+  if (segments.length === 0) {
+    return null;
+  }
+  return { title: segments.join(' · '), dot: viewCaption?.dot ?? null };
+}

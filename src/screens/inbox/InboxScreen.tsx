@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl } from 'react-native';
+import { RefreshControl } from 'react-native';
 import Animated, { SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SplitView } from '@/navigation/split/SplitView';
@@ -11,6 +11,7 @@ import {
   ScrollEdgeHeader,
   useScrollEdge,
 } from '@/components-next/side-toolbar';
+import { LogoSpinner } from '@/components-next';
 import { FlashList, ListRenderItem } from '@shopify/flash-list';
 
 import { InboxListStateProvider } from '@/context';
@@ -81,7 +82,7 @@ const InboxList = ({
     return (
       <Animated.View
         style={tailwind.style('flex-1 items-center justify-center pt-8', `pb-[${tabBarHeight}px]`)}>
-        <ActivityIndicator size="small" />
+        <LogoSpinner size={20} />
       </Animated.View>
     );
   });
@@ -154,7 +155,7 @@ const InboxList = ({
   return shouldShowEmptyLoader ? (
     <Animated.View
       style={tailwind.style('flex-1 items-center justify-center', `pb-[${tabBarHeight}px]`)}>
-      <ActivityIndicator />
+      <LogoSpinner />
     </Animated.View>
   ) : notifications.length === 0 ? (
     <Animated.View style={tailwind.style('flex-1')}>

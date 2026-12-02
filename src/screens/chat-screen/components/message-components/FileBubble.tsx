@@ -29,24 +29,30 @@ const generateUniqueFileName = (url: string, originalFileName: string) => {
 };
 
 type FilePreviewProps = Pick<FileBubbleProps, 'fileSrc'> & {
+  fileName?: string;
   fileSize?: number;
   isComposed?: boolean;
   variant: string;
 };
 
+const isLocalFile = (fileSrc: string) =>
+  fileSrc.startsWith('file://') || fileSrc.startsWith('content://');
+
 export const FileBubblePreview = (props: FilePreviewProps) => {
   const tailwind = useTailwind();
-  const { fileSrc, fileSize, isComposed = false, variant } = props;
+  const { fileSrc, fileName: providedFileName, fileSize, isComposed = false, variant } = props;
   const dirs = ReactNativeBlobUtil.fs.dirs;
+  const localSource = isLocalFile(fileSrc);
 
   const [fileDownload, setFileDownload] = useState(false);
-  const fileName = fileSrc.split('/')[fileSrc.split('/').length - 1];
+  const fileName = providedFileName || fileSrc.split('/')[fileSrc.split('/').length - 1];
   const uniqueFileName = generateUniqueFileName(fileSrc, fileName);
   const localFilePath = dirs.DocumentDir + `/${uniqueFileName}`;
 
   const previewFile = () => {
+    const path = localSource ? fileSrc.replace(/^file:\/\//, '') : localFilePath;
     try {
-      FileViewer.open(localFilePath).catch(e =>
+      FileViewer.open(path).catch(e =>
         Alert.alert(i18n.t('CONVERSATION.FILE_PREVIEW_ERROR'), errorMessage(e)),
       );
     } catch (e) {
@@ -55,6 +61,7 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
   };
 
   useEffect(() => {
+    if (localSource) return;
     const { fs } = ReactNativeBlobUtil;
 
     const isCachedFileComplete = async () => {

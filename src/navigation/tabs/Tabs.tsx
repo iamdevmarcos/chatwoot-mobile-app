@@ -39,6 +39,7 @@ import { dashboardAppActions } from '@/store/dashboard-app/dashboardAppActions';
 import { customAttributeActions } from '@/store/custom-attribute/customAttributeActions';
 import { accountActions } from '@/store/account/accountActions';
 import { clearSelection } from '@/store/conversation/conversationSelectedSlice';
+import { getIsOnline, subscribeNetwork } from '@/store/offline/networkReachability';
 import { runCallReadiness } from '@/screens/call/utils/callReadiness';
 import { RESULTS, checkNotifications, requestNotifications } from 'react-native-permissions';
 import { CustomTabBar } from './CustomTabBar';
@@ -72,6 +73,7 @@ export const Tabs = () => {
         dispatch(logout());
         return;
       }
+      if (!getIsOnline()) return;
 
       dispatch(authActions.getProfile());
       dispatch(
@@ -160,6 +162,19 @@ export const Tabs = () => {
     dispatch(settingsActions.getChatwootVersion({ installationUrl: installationUrl }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [installationUrl]);
+
+  useEffect(() => {
+    return subscribeNetwork(online => {
+      if (!online) return;
+      dispatch(authActions.getProfile());
+      dispatch(inboxActions.fetchInboxes());
+      dispatch(labelActions.fetchLabels());
+      dispatch(dashboardAppActions.index());
+      dispatch(customAttributeActions.index());
+      dispatch(accountActions.show());
+      initActionCable();
+    });
+  }, [dispatch, initActionCable]);
 
   const userPermissions = user ? getUserPermissions(user, user.account_id) : [];
 

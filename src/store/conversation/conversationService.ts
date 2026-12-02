@@ -1,4 +1,5 @@
 import { apiService } from '@/services/APIService';
+import { uploadFileToStorage } from '@/utils/directUpload';
 import type {
   ConversationPayload,
   MessagesPayload,
@@ -34,6 +35,7 @@ import type {
   TranslateMessagePayload,
   TranslateMessageAPIResponse,
   RetryMessagePayload,
+  AttachmentFile,
   UpdateCustomAttributesPayload,
   UpdateCustomAttributesResponse,
   CustomAttributesAPIResponse,
@@ -122,6 +124,10 @@ export class ConversationService {
       messages: messages.map(transformMessage),
       conversationId,
     };
+  }
+
+  static async uploadAttachment(conversationId: number, file: AttachmentFile): Promise<string> {
+    return uploadFileToStorage(conversationId, file);
   }
 
   static async sendMessage(
@@ -267,7 +273,9 @@ export class ConversationService {
     };
   }
 
-  static async unpinConversation(payload: PinConversationPayload): Promise<PinConversationResponse> {
+  static async unpinConversation(
+    payload: PinConversationPayload,
+  ): Promise<PinConversationResponse> {
     const { conversationId } = payload;
     const response = await apiService.delete<{ pinned_conversation_ids: number[] }>(
       `conversations/${conversationId}/unpin`,

@@ -1,7 +1,8 @@
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 
+import { LogoSpinner } from '@/components-next';
 import { Icon } from '@/components-next/common/icon';
 import { CloseIcon, SearchIcon } from '@/svg-icons';
 import { useTailwind } from '@/theme/useTailwind';
@@ -57,7 +58,7 @@ export const IOSSearchField = ({
         )}
       />
       {isLoading ? (
-        <ActivityIndicator size="small" style={tailwind.style('ml-1')} />
+        <LogoSpinner size={18} style={tailwind.style('ml-1')} />
       ) : value ? (
         <Pressable
           onPress={onClear}

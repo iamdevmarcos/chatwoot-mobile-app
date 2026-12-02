@@ -2,6 +2,7 @@ import type { Inbox } from '@/types/Inbox';
 import type { Label } from '@/types';
 
 import {
+  buildChatsFilterCaption,
   channelMarkFor,
   channelsFromInboxes,
   conversationMatchesView,
@@ -132,8 +133,58 @@ describe('conversation list filters', () => {
     );
   });
 
+  it('builds a caption with view, status and sort segments', () => {
+    const channels = [
+      {
+        id: '4',
+        name: 'Auth cria.chat',
+        mark: 'phone' as const,
+        channelType: 'Channel::Whatsapp' as const,
+        medium: 'whatsapp',
+        officialWhatsAppApi: true,
+      },
+    ];
+    const labels = [{ id: 'cliente', name: 'cliente', color: '#3DDC4A' }];
+
+    expect(
+      buildChatsFilterCaption({
+        view: { kind: 'conversations', id: 'all' },
+        channels,
+        labels,
+        status: 'open',
+        sortBy: 'latest',
+        statusLabel: id => `status:${id}`,
+        sortLabel: id => `sort:${id}`,
+      }),
+    ).toBeNull();
+
+    expect(
+      buildChatsFilterCaption({
+        view: { kind: 'channel', id: '4' },
+        channels,
+        labels,
+        status: 'resolved',
+        sortBy: 'sort_on_priority',
+        statusLabel: id => `status:${id}`,
+        sortLabel: id => `sort:${id}`,
+      }),
+    ).toEqual({
+      title: 'Auth cria.chat · status:resolved · sort:sort_on_priority',
+      dot: null,
+    });
+  });
+
   it('reads the caption from the live channel and label', () => {
-    const channels = [{ id: '4', name: 'Auth cria.chat', mark: 'phone' as const }];
+    const channels = [
+      {
+        id: '4',
+        name: 'Auth cria.chat',
+        mark: 'phone' as const,
+        channelType: 'Channel::Whatsapp' as const,
+        medium: 'whatsapp',
+        officialWhatsAppApi: true,
+      },
+    ];
     const labels = [{ id: 'cliente', name: 'cliente', color: '#3DDC4A' }];
 
     expect(inboxViewCaption({ kind: 'conversations', id: 'all' }, channels, labels)).toBeNull();

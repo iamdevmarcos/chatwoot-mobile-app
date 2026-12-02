@@ -30,8 +30,8 @@ import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { TAB_BAR_HEIGHT } from '@/constants';
 import { ErrorIcon } from '@/svg-icons';
-import { Button } from '@/components-next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Button, LogoSpinner } from '@/components-next';
+import { Pressable, View } from 'react-native';
 import i18n from '@/i18n';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import { MacrosList } from './components/macros/MacrosList';
@@ -238,7 +238,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     return (
       <Animated.View
         style={tailwind.style('flex-1 items-center justify-center', `pb-[${TAB_BAR_HEIGHT}px]`)}>
-        <ActivityIndicator />
+        <LogoSpinner />
       </Animated.View>
     );
   }

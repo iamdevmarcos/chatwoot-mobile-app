@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppSelector, useAppDispatch } from '@/hooks';
 import { useChatWindowContext, useRefsContext } from '@/context';
-import { AppState, Platform, View, ActivityIndicator } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { flatMap } from 'lodash';
 import useDeepCompareEffect from 'use-deep-compare-effect';
@@ -18,6 +18,7 @@ import { Animated } from 'react-native';
 import { getGroupedMessages, isAnEmailChannel } from '@/utils';
 import { MessagesList } from './MessagesList';
 import { useScrollToMessage } from './useScrollToMessage';
+import { LogoSpinner } from '@/components-next';
 import { useTailwind } from '@/theme/useTailwind';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
 import { MESSAGE_TYPES, SCREENS } from '@/constants';
@@ -25,6 +26,7 @@ import { Message } from '@/types';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { selectUserId } from '@/store/auth/authSelectors';
 import { getCurrentRouteName } from '@/utils/navigationUtils';
+import { getIsOnline, subscribeNetwork } from '@/store/offline/networkReachability';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 
 type DateSeparator = { date: string; type: 'date' };
@@ -49,7 +51,7 @@ const shouldGroupWithNext = (index: number, searchList: MessageOrDate[]) => {
 
   if (!current.id || !next.id) return false;
 
-  if (next.status === 'failed') return false;
+  if (next.status === 'failed' || next.status === 'scheduled') return false;
 
   const nextSenderId = next.senderId ?? next.sender?.id;
   const currentSenderId = current.senderId ?? current.sender?.id;
@@ -220,7 +222,7 @@ export const MessagesListContainer = () => {
         // Only refresh to the latest page when already at the newest edge. While a
         // search window (older messages) is showing, refreshing would prepend the
         // latest page with a gap and disable newer pagination.
-        if (routeName && SCREENS.CHAT === routeName && isAllNewerMessagesFetched) {
+        if (routeName && SCREENS.CHAT === routeName && isAllNewerMessagesFetched && getIsOnline()) {
           dispatch(
             conversationActions.fetchPreviousMessages({
               conversationId,
@@ -238,7 +240,8 @@ export const MessagesListContainer = () => {
   // Inverted list: older history is at the end of the data, fetched when the
   // user scrolls to the bottom (visually the top).
   const onEndReached = () => {
-    const shouldFetchMoreMessages = !isAllMessagesFetched && !isLoadingMessages && isFlashListReady;
+    const shouldFetchMoreMessages =
+      !isAllMessagesFetched && !isLoadingMessages && isFlashListReady && getIsOnline();
     if (shouldFetchMoreMessages) {
       loadMessages({ loadingMessagesForFirstTime: false });
     }
@@ -269,10 +272,12 @@ export const MessagesListContainer = () => {
       loadMessages({ targetMessageId: messageId }).finally(() => {
         if (active) setIsSearchLoading(false);
       });
-    } else {
+    } else if (getIsOnline()) {
       loadMessages({ loadingMessagesForFirstTime: true });
     }
-    dispatch(conversationParticipantActions.index({ conversationId }));
+    if (getIsOnline()) {
+      dispatch(conversationParticipantActions.index({ conversationId }));
+    }
     return () => {
       active = false;
       inFlightSearchFetchesRef.current.forEach(request => request.abort());
@@ -280,6 +285,15 @@ export const MessagesListContainer = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, messageId]);
+
+  useEffect(
+    () =>
+      subscribeNetwork(online => {
+        if (!online || messageId) return;
+        loadMessages({ loadingMessagesForFirstTime: true });
+      }),
+    [loadMessages, messageId],
+  );
 
   const groupedMessages = getGroupedMessages(messages);
 
@@ -327,7 +341,7 @@ export const MessagesListContainer = () => {
   if (messageId && isSearchLoading) {
     return (
       <View style={tailwind.style('flex-1 justify-center items-center')}>
-        <ActivityIndicator />
+        <LogoSpinner />
       </View>
     );
   }
@@ -360,7 +374,7 @@ export const MessagesListContainer = () => {
         <View
           pointerEvents="none"
           style={tailwind.style('flex-1 justify-center items-center absolute inset-0')}>
-          <ActivityIndicator />
+          <LogoSpinner />
         </View>
       )}
     </PlatformSpecificKeyboardWrapperComponent>

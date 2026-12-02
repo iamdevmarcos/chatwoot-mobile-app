@@ -1,4 +1,5 @@
 import {
+  buildCreatePayload,
   canRetryMessage,
   createPendingMessage,
   hasMessageFailedWithExternalError,
@@ -55,11 +56,13 @@ describe('createPendingMessage', () => {
         dataUrl: 'file:///cache/audio-0.m4a',
         contentType: 'audio/m4a',
         extension: 'm4a',
+        fileName: 'audio-0.m4a',
+        fileSize: undefined,
       },
     ]);
   });
 
-  it('does not treat a photo as a voice note preview', () => {
+  it('keeps a local preview of a photo while the upload is still in progress', () => {
     const pendingMessage = createPendingMessage({
       conversationId: 1,
       message: '',
@@ -69,10 +72,70 @@ describe('createPendingMessage', () => {
         uri: 'file:///cache/photo.jpg',
         type: 'image/jpeg',
         fileName: 'photo.jpg',
+        fileSize: 1200,
       },
     } as SendMessagePayload);
 
-    expect(pendingMessage.attachments).toEqual([{ id: pendingMessage.id }]);
+    expect(pendingMessage.attachments).toEqual([
+      {
+        id: pendingMessage.id,
+        fileType: 'image',
+        dataUrl: 'file:///cache/photo.jpg',
+        contentType: 'image/jpeg',
+        extension: 'jpg',
+        fileName: 'photo.jpg',
+        fileSize: 1200,
+      },
+    ]);
+  });
+});
+
+describe('buildCreatePayload', () => {
+  const file = {
+    uri: 'file:///cache/photo.jpg',
+    type: 'image/jpeg',
+    fileName: 'photo.jpg',
+  };
+
+  const pendingWithFile = () =>
+    createPendingMessage({
+      conversationId: 1,
+      message: 'foto',
+      private: false,
+      sender: { id: 7 },
+      file,
+    } as SendMessagePayload);
+
+  const capturedAppends = () => {
+    const appended: unknown[][] = [];
+    const append = jest.spyOn(FormData.prototype, 'append').mockImplementation((...args) => {
+      appended.push(args);
+    });
+    return { appended, append };
+  };
+
+  it('sends the storage signed id instead of the file bytes', () => {
+    const { appended, append } = capturedAppends();
+    const pending = pendingWithFile();
+    pending.fileSignedId = 'signed-id';
+
+    buildCreatePayload(pending);
+
+    expect(appended).toContainEqual(['attachments[]', 'signed-id']);
+    expect(appended.some(([, value]) => typeof value === 'object')).toBe(false);
+    append.mockRestore();
+  });
+
+  it('keeps the file bytes when storage has not issued a signed id', () => {
+    const { appended, append } = capturedAppends();
+
+    buildCreatePayload(pendingWithFile());
+
+    expect(appended).toContainEqual([
+      'attachments[]',
+      { uri: file.uri, name: file.fileName, type: file.type },
+    ]);
+    append.mockRestore();
   });
 });
 

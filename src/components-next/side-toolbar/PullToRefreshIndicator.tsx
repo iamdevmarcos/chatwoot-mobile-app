@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+
+import { LogoSpinner } from '@/components-next/logo-spinner';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -42,7 +44,7 @@ export const PullToRefreshIndicator = ({
   });
   return (
     <Animated.View pointerEvents="none" style={[refreshStyles.refresh, { top }, style]}>
-      <ActivityIndicator animating />
+      <LogoSpinner size={24} />
     </Animated.View>
   );
 };

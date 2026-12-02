@@ -1,8 +1,8 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { Icon } from '@/components-next';
+import { Icon, LogoSpinner } from '@/components-next';
 import { ChevronLeft, CloseIcon, Overflow } from '@/svg-icons';
 import i18n from '@/i18n';
 
@@ -91,7 +91,7 @@ export const PanelSpinner = () => {
   const tailwind = useTailwind();
   return (
     <View style={tailwind.style('flex-1 items-center justify-center')}>
-      <ActivityIndicator />
+      <LogoSpinner />
     </View>
   );
 };

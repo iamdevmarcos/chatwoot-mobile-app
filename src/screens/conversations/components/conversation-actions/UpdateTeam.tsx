@@ -1,11 +1,11 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useRefsContext } from '@/context';
 import { Team } from '@/types';
-import { Avatar, Icon, SearchBar } from '@/components-next';
+import { Avatar, Icon, LogoSpinner, SearchBar } from '@/components-next';
 import { TickIcon } from '@/svg-icons';
 
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -76,7 +76,7 @@ const TeamStack = ({ teams, teamId }: { teams: Team[]; teamId: number | undefine
   return (
     <ScrollView showsVerticalScrollIndicator={false} style={tailwind.style('my-1 pl-3')}>
       {isFetching ? (
-        <ActivityIndicator />
+        <LogoSpinner />
       ) : (
         teams.map((value, index) => {
           return (

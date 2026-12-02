@@ -1,15 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { withAlpha } from '@/theme/withAlpha';
 import React, { ReactNode, useCallback, useEffect, useMemo } from 'react';
-import {
-  BlurEvent,
-  FocusEvent,
-  Platform,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { BlurEvent, FocusEvent, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import Animated, {
   LayoutAnimationConfig,
   LinearTransition,
@@ -85,6 +77,7 @@ export const Locked = ({ plain = false }: { plain?: boolean }) => {
   );
 };
 const TYPING_INDICATOR_IDLE_TIME = 4000;
+const COMPOSER_MAX_HEIGHT = 112;
 const useLiquidGlass = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 // eslint-disable-next-line no-empty-pattern
@@ -99,8 +92,6 @@ export const MessageTextInput = ({
   const tailwind = useTailwind();
   const dispatch = useAppDispatch();
   const messageContent = useAppSelector(selectMessageContent);
-  const { height: windowHeight } = useWindowDimensions();
-  const iosMaxHeight = Math.max(124, Math.round(windowHeight * 0.4));
 
   const lockIconAnimatedPosition = useAnimatedStyle(() => {
     return {
@@ -287,7 +278,7 @@ export const MessageTextInput = ({
               isInsertSpaceAfterMention: true,
             },
           ]}
-          maxNumberOfLines={iosStyle ? 5 : 3}
+          maxNumberOfLines={iosStyle ? 4 : 3}
           containerStyle={
             composer
               ? tailwind.style('flex-1 self-stretch')
@@ -308,7 +299,7 @@ export const MessageTextInput = ({
                       'text-[17px] leading-[22px] font-inter-normal-20 text-gray-950',
                       'pt-[7px] pb-[7px] pl-3.5 pr-1 min-h-9',
                     ),
-                    { maxHeight: iosMaxHeight },
+                    { maxHeight: COMPOSER_MAX_HEIGHT },
                   ]
                 : tailwind.style(
                     'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',

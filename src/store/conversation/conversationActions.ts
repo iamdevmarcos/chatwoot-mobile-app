@@ -45,10 +45,55 @@ import {
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
 import { Platform } from 'react-native';
+import { isTransportError } from '@/utils/sentryUtils';
+import i18n from '@/i18n';
+import { showToast } from '@/utils/toastUtils';
+import type { RootState } from '@/store';
+import {
+  unixNow,
+  pinnedIdsAfter,
+  resolveAgent,
+  resolveTeam,
+} from '@/store/offline/conversationPatch';
+import { getIsOnline } from '@/store/offline/networkReachability';
+import { offlineAction, runWhenOnline } from '@/store/offline/runWhenOnline';
 
 const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
   if (!file) return 'application/json';
   return Platform.OS === 'ios' ? file.type : 'multipart/form-data';
+};
+
+const sendHeaders = (pendingMessage: PendingMessage) => {
+  if (pendingMessage.fileSignedId) return {};
+  return { 'Content-Type': getSendMessageContentType(pendingMessage.file) };
+};
+
+const deliverPendingMessage = async (pendingMessage: PendingMessage) => {
+  if (pendingMessage.file && !pendingMessage.fileSignedId) {
+    pendingMessage.fileSignedId = await ConversationService.uploadAttachment(
+      pendingMessage.conversationId,
+      pendingMessage.file,
+    );
+  }
+  return ConversationService.sendMessage(
+    pendingMessage.conversationId,
+    buildCreatePayload(pendingMessage),
+    { headers: sendHeaders(pendingMessage) },
+  );
+};
+
+const scheduleMessage = (
+  dispatch: (action: { type: string; payload: PendingMessage }) => void,
+  pendingMessage: PendingMessage,
+) => {
+  dispatch({
+    type: 'conversation/addOrUpdateMessage',
+    payload: {
+      ...pendingMessage,
+      status: MESSAGE_STATUS.SCHEDULED,
+    },
+  });
+  showToast({ message: i18n.t('CONVERSATION.MESSAGE_SCHEDULED') });
 };
 
 export const conversationActions = {
@@ -94,11 +139,14 @@ export const conversationActions = {
       }
     },
   ),
-  sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload>(
+  sendMessage: createAsyncThunk<SendMessageAPIResponse | { queued: true }, SendMessagePayload>(
     'conversations/sendMessage',
     async (sendMessagePayload, { dispatch, rejectWithValue }) => {
-      const { conversationId } = sendMessagePayload;
       const pendingMessage = createPendingMessage(sendMessagePayload);
+      if (!getIsOnline()) {
+        scheduleMessage(dispatch, pendingMessage);
+        return { queued: true };
+      }
 
       try {
         dispatch({
@@ -108,15 +156,7 @@ export const conversationActions = {
             status: MESSAGE_STATUS.PROGRESS,
           },
         });
-        const payload = buildCreatePayload(pendingMessage);
-        const { file } = sendMessagePayload;
-        const contentType = getSendMessageContentType(file);
-
-        const response = await ConversationService.sendMessage(conversationId, payload, {
-          headers: {
-            'Content-Type': contentType,
-          },
-        });
+        const response = await deliverPendingMessage(pendingMessage);
 
         const camelCaseMessage = transformMessage(response);
 
@@ -129,6 +169,10 @@ export const conversationActions = {
         });
         return response;
       } catch (error) {
+        if (isTransportError(error)) {
+          scheduleMessage(dispatch, pendingMessage);
+          return { queued: true };
+        }
         const { response } = error as AxiosError<ApiErrorResponse>;
         const errorMessage = response?.data?.errors?.[0];
         dispatch({
@@ -148,7 +192,7 @@ export const conversationActions = {
       }
     },
   ),
-  retryMessage: createAsyncThunk<SendMessageAPIResponse, Message>(
+  retryMessage: createAsyncThunk<SendMessageAPIResponse | { queued: true }, Message>(
     'conversations/retryMessage',
     async (failedMessage, { dispatch, rejectWithValue }) => {
       const { conversationId, id } = failedMessage;
@@ -168,13 +212,7 @@ export const conversationActions = {
         if (hasMessageFailedWithExternalError(failedMessage)) {
           response = await ConversationService.retryMessage({ conversationId, messageId: id });
         } else {
-          const pendingMessage = failedMessage as unknown as PendingMessage;
-          const payload = buildCreatePayload(pendingMessage);
-          response = await ConversationService.sendMessage(conversationId, payload, {
-            headers: {
-              'Content-Type': getSendMessageContentType(pendingMessage.file),
-            },
-          });
+          response = await deliverPendingMessage(failedMessage as unknown as PendingMessage);
         }
 
         const camelCaseMessage = transformMessage(response);
@@ -188,7 +226,9 @@ export const conversationActions = {
         });
         return response;
       } catch (error) {
+        const wasScheduled = failedMessage.status === MESSAGE_STATUS.SCHEDULED;
         const { response } = error as AxiosError<ApiErrorResponse>;
+        const offline = isTransportError(error);
         const errorMessage = response?.data?.errors?.[0];
         dispatch({
           type: 'conversation/addOrUpdateMessage',
@@ -197,10 +237,14 @@ export const conversationActions = {
             meta: {
               error: errorMessage,
             },
-            status: MESSAGE_STATUS.FAILED,
+            status: offline ? MESSAGE_STATUS.SCHEDULED : MESSAGE_STATUS.FAILED,
           },
         });
+        if (offline && !wasScheduled) {
+          showToast({ message: i18n.t('CONVERSATION.MESSAGE_SCHEDULED') });
+        }
         if (!response) {
+          if (offline) return { queued: true as const };
           throw error;
         }
         return rejectWithValue(response.data);
@@ -210,9 +254,19 @@ export const conversationActions = {
   toggleConversationStatus: createAsyncThunk<
     ToggleConversationStatusResponse,
     ToggleConversationStatusPayload
-  >('conversations/toggleConversationStatus', async (payload, { rejectWithValue }) => {
+  >('conversations/toggleConversationStatus', async (payload, { dispatch, rejectWithValue }) => {
     try {
-      return await ConversationService.toggleConversationStatus(payload);
+      return await runWhenOnline(
+        () => ConversationService.toggleConversationStatus(payload),
+        () => {
+          dispatch(offlineAction({ kind: 'status', payload }));
+          return {
+            conversationId: payload.conversationId,
+            currentStatus: payload.payload.status,
+            snoozedUntil: payload.payload.snoozed_until,
+          };
+        },
+      );
     } catch (error) {
       const { response } = error as AxiosError<ApiErrorResponse>;
       if (!response) {
@@ -235,17 +289,50 @@ export const conversationActions = {
       return rejectWithValue(response.data);
     }
   }),
-  bulkAction: createAsyncThunk<void, BulkActionPayload>(
+  bulkAction: createAsyncThunk<BulkActionPayload, BulkActionPayload>(
     'conversations/bulkAction',
-    async (payload, { rejectWithValue }) => {
-      await ConversationService.bulkAction(payload);
+    async (payload, { dispatch }) => {
+      await runWhenOnline(
+        () => ConversationService.bulkAction(payload),
+        () => {
+          dispatch(offlineAction({ kind: 'bulk', payload }));
+        },
+      );
+      return payload;
     },
   ),
-  assignConversation: createAsyncThunk<AssigneeAPIResponse, AssigneePayload>(
+  assignConversation: createAsyncThunk<
+    AssigneeAPIResponse & {
+      assignee: ReturnType<typeof resolveAgent>;
+      team: ReturnType<typeof resolveTeam>;
+    },
+    AssigneePayload
+  >(
     'conversations/assignConversation',
-    async (payload, { rejectWithValue }) => {
+    async (payload, { dispatch, getState, rejectWithValue }) => {
+      const localPatch = () => {
+        const state = getState() as RootState;
+        return {
+          assignee: 'assigneeId' in payload ? resolveAgent(state, payload.assigneeId) : null,
+          team: 'teamId' in payload ? resolveTeam(state, payload.teamId) : null,
+        };
+      };
       try {
-        return await ConversationService.assignConversation(payload);
+        return await runWhenOnline(
+          async () => {
+            const response = await ConversationService.assignConversation(payload);
+            return { ...response, ...localPatch() };
+          },
+          () => {
+            dispatch(offlineAction({ kind: 'assign', payload }));
+            return {
+              data: {
+                payload: localPatch().assignee ?? ({} as AssigneeAPIResponse['data']['payload']),
+              },
+              ...localPatch(),
+            };
+          },
+        );
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {
@@ -273,24 +360,50 @@ export const conversationActions = {
     MarkMessageReadOrUnreadResponse,
     MarkMessagesUnreadPayload,
     { rejectValue: ApiErrorResponse }
-  >('conversations/markMessagesUnread', async (payload, { rejectWithValue }) => {
-    try {
-      return await ConversationService.markMessagesUnread(payload);
-    } catch (error) {
-      const { response } = error as AxiosError<ApiErrorResponse>;
-      if (!response) {
-        throw error;
+  >(
+    'conversations/markMessagesUnread',
+    async (payload, { dispatch, getState, rejectWithValue }) => {
+      try {
+        return await runWhenOnline(
+          () => ConversationService.markMessagesUnread(payload),
+          () => {
+            dispatch(offlineAction({ kind: 'unread', payload }));
+            const conversation = (getState() as RootState).conversations.entities[
+              payload.conversationId
+            ];
+            return {
+              conversationId: payload.conversationId,
+              unreadCount: Math.max(conversation?.unreadCount ?? 0, 1),
+              agentLastSeenAt: conversation?.agentLastSeenAt ?? 0,
+            };
+          },
+        );
+      } catch (error) {
+        const { response } = error as AxiosError<ApiErrorResponse>;
+        if (!response) {
+          throw error;
+        }
+        return rejectWithValue(response.data);
       }
-      return rejectWithValue(response.data);
-    }
-  }),
+    },
+  ),
   markMessageRead: createAsyncThunk<
     MarkMessageReadOrUnreadResponse,
     MarkMessageReadPayload,
     { rejectValue: ApiErrorResponse }
-  >('conversations/markMessageRead', async (payload, { rejectWithValue }) => {
+  >('conversations/markMessageRead', async (payload, { dispatch, rejectWithValue }) => {
     try {
-      return await ConversationService.markMessageRead(payload);
+      return await runWhenOnline(
+        () => ConversationService.markMessageRead(payload),
+        () => {
+          dispatch(offlineAction({ kind: 'read', payload }));
+          return {
+            conversationId: payload.conversationId,
+            unreadCount: 0,
+            agentLastSeenAt: unixNow(),
+          };
+        },
+      );
     } catch (error) {
       const { response } = error as AxiosError<ApiErrorResponse>;
       if (!response) {
@@ -304,25 +417,47 @@ export const conversationActions = {
       conversationId: number;
     },
     MuteOrUnmuteConversationPayload
-  >('conversations/muteConversation', async (payload, { rejectWithValue }) => {
-    await ConversationService.muteConversation(payload);
-    return { conversationId: payload.conversationId };
+  >('conversations/muteConversation', async (payload, { dispatch }) => {
+    return runWhenOnline(
+      async () => {
+        await ConversationService.muteConversation(payload);
+        return { conversationId: payload.conversationId };
+      },
+      () => {
+        dispatch(offlineAction({ kind: 'mute', payload }));
+        return { conversationId: payload.conversationId };
+      },
+    );
   }),
   unmuteConversation: createAsyncThunk<
     {
       conversationId: number;
     },
     MuteOrUnmuteConversationPayload
-  >('conversations/unmuteConversation', async (payload, { rejectWithValue }) => {
-    await ConversationService.unmuteConversation(payload);
-    return { conversationId: payload.conversationId };
+  >('conversations/unmuteConversation', async (payload, { dispatch }) => {
+    return runWhenOnline(
+      async () => {
+        await ConversationService.unmuteConversation(payload);
+        return { conversationId: payload.conversationId };
+      },
+      () => {
+        dispatch(offlineAction({ kind: 'unmute', payload }));
+        return { conversationId: payload.conversationId };
+      },
+    );
   }),
-  addOrUpdateConversationLabels: createAsyncThunk<void, ConversationLabelPayload>(
-    'conversations/addOrUpdateConversationLabels',
-    async (payload, { rejectWithValue }) => {
-      await ConversationService.addOrUpdateConversationLabels(payload);
-    },
-  ),
+  addOrUpdateConversationLabels: createAsyncThunk<
+    ConversationLabelPayload,
+    ConversationLabelPayload
+  >('conversations/addOrUpdateConversationLabels', async (payload, { dispatch }) => {
+    await runWhenOnline(
+      () => ConversationService.addOrUpdateConversationLabels(payload),
+      () => {
+        dispatch(offlineAction({ kind: 'labels', payload }));
+      },
+    );
+    return payload;
+  }),
   deleteMessage: createAsyncThunk<DeleteMessageAPIResponse, DeleteMessagePayload>(
     'conversations/deleteMessage',
     async (payload, { rejectWithValue }) => {
@@ -335,10 +470,16 @@ export const conversationActions = {
       return await ConversationService.toggleTyping(payload);
     },
   ),
-  togglePriority: createAsyncThunk<void, TogglePriorityPayload>(
+  togglePriority: createAsyncThunk<TogglePriorityPayload, TogglePriorityPayload>(
     'conversations/togglePriority',
-    async (payload, { rejectWithValue }) => {
-      return await ConversationService.togglePriority(payload);
+    async (payload, { dispatch }) => {
+      await runWhenOnline(
+        () => ConversationService.togglePriority(payload),
+        () => {
+          dispatch(offlineAction({ kind: 'priority', payload }));
+        },
+      );
+      return payload;
     },
   ),
   sendEmailTranscript: createAsyncThunk<void, SendEmailTranscriptPayload>(
@@ -372,9 +513,22 @@ export const conversationActions = {
   ),
   pinConversation: createAsyncThunk<PinConversationResponse, PinConversationPayload>(
     'conversations/pinConversation',
-    async (payload, { rejectWithValue }) => {
+    async (payload, { dispatch, getState, rejectWithValue }) => {
       try {
-        return await ConversationService.pinConversation(payload);
+        return await runWhenOnline(
+          () => ConversationService.pinConversation(payload),
+          () => {
+            dispatch(offlineAction({ kind: 'pin', payload }));
+            return {
+              conversationId: payload.conversationId,
+              pinnedConversationIds: pinnedIdsAfter(
+                getState() as RootState,
+                payload.conversationId,
+                true,
+              ),
+            };
+          },
+        );
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse & { error?: string }>;
         if (!response) {
@@ -386,9 +540,22 @@ export const conversationActions = {
   ),
   unpinConversation: createAsyncThunk<PinConversationResponse, PinConversationPayload>(
     'conversations/unpinConversation',
-    async (payload, { rejectWithValue }) => {
+    async (payload, { dispatch, getState, rejectWithValue }) => {
       try {
-        return await ConversationService.unpinConversation(payload);
+        return await runWhenOnline(
+          () => ConversationService.unpinConversation(payload),
+          () => {
+            dispatch(offlineAction({ kind: 'unpin', payload }));
+            return {
+              conversationId: payload.conversationId,
+              pinnedConversationIds: pinnedIdsAfter(
+                getState() as RootState,
+                payload.conversationId,
+                false,
+              ),
+            };
+          },
+        );
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {

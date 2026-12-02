@@ -6,7 +6,9 @@ import { Message } from '@/types';
 import { MarkdownBubble } from './MarkdownBubble';
 import { EmailMeta } from './EmailMeta';
 import i18n from '@/i18n';
-import { MESSAGE_VARIANTS } from '@/constants';
+import { MESSAGE_TYPES } from '@/constants';
+import { unixTimestampToReadableTime } from '@/utils';
+import { messageMetaLayout, messageMetaSpacer } from '../message-item/messageBubbleLayout';
 
 export type TextBubbleProps = {
   item: Message;
@@ -34,12 +36,21 @@ export const TextBubble = (props: TextBubbleProps) => {
   }, []);
 
   const displayContent = hasTranslations && !showOriginal ? translatedText : content || '';
+  const metaSpacer =
+    messageMetaLayout(messageItem) === 'inline'
+      ? messageMetaSpacer(
+          unixTimestampToReadableTime(messageItem.createdAt),
+          !isPrivate &&
+            (messageItem.messageType === MESSAGE_TYPES.OUTGOING ||
+              messageItem.messageType === MESSAGE_TYPES.TEMPLATE),
+        )
+      : undefined;
 
   const toggleTextColor = 'text-blue-700';
 
   const renderContent = () => (
     <React.Fragment>
-      <MarkdownBubble messageContent={displayContent} variant={variant} />
+      <MarkdownBubble messageContent={displayContent} variant={variant} metaSpacer={metaSpacer} />
       {hasTranslations && (
         <Pressable onPress={toggleTranslation} hitSlop={4}>
           <Animated.Text

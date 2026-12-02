@@ -1,6 +1,11 @@
+import i18n from '@/i18n';
+
 import { getTypingUsersText } from '@/utils/typingUtils';
 
 describe('#getTypingUsersText', () => {
+  beforeAll(() => {
+    i18n.locale = 'en';
+  });
   it('returns the correct text is there is only one typing user', () => {
     expect(
       getTypingUsersText({

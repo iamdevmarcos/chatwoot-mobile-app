@@ -21,6 +21,7 @@ import AnimatedReanimated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { BRAND_LINKS, storeListingUrl } from '../settings/brandLinks';
 
 import { EMAIL_REGEX } from '@/constants';
 import { EyeIcon, EyeSlash, LockKeyholeIcon, MailIcon } from '@/svg-icons';
@@ -95,9 +96,8 @@ const FIELD_HEIGHT = 54;
 const FIELD_GAP = 12;
 const BEFORE_BUTTON = 20;
 const BUTTON_HEIGHT = 56;
-const FORGOT_LINK = 54;
 const KEYBOARD_GAP = 16;
-const CLEARANCE_BELOW_PASSWORD = BEFORE_BUTTON + BUTTON_HEIGHT + FORGOT_LINK + KEYBOARD_GAP;
+const CLEARANCE_BELOW_PASSWORD = BEFORE_BUTTON + BUTTON_HEIGHT + KEYBOARD_GAP;
 const CLEARANCE_BELOW_EMAIL = FIELD_GAP + FIELD_HEIGHT + CLEARANCE_BELOW_PASSWORD;
 
 const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL?.trim() || 'https://cria.chat/termos-de-uso';
@@ -325,7 +325,6 @@ const LoginScreen = () => {
       <LoginTopGradient height={gradientHeight} />
 
       <KeyboardAwareScrollView
-        mode="layout"
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -333,9 +332,9 @@ const LoginScreen = () => {
         style={tailwind.style('flex-1')}
         contentContainerStyle={{
           flexGrow: 1,
-          justifyContent: keyboardOpen ? 'flex-end' : 'center',
+          justifyContent: 'center',
           paddingHorizontal: 24,
-          paddingBottom: keyboardOpen ? 12 : 72,
+          paddingBottom: 72,
         }}>
         <Animated.View
           style={[
@@ -514,50 +513,52 @@ const LoginScreen = () => {
         </Animated.View>
       </KeyboardAwareScrollView>
 
-      <AnimatedReanimated.View
-        style={[
-          {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: Math.max(insets.bottom, 8),
-            paddingHorizontal: 24,
-            alignItems: 'center',
-            backgroundColor: '#FFFFFF',
-          },
-          formStyle,
-        ]}>
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}>
-          <Pressable
-            onPress={() => void openURL({ URL: TERMS_URL })}
-            accessibilityRole="link"
-            accessibilityLabel={i18n.t('LOGIN.FOOTER_TERMS')}
-            hitSlop={8}
-            style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
-              {i18n.t('LOGIN.FOOTER_TERMS')}
-            </Text>
-          </Pressable>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: '#767676' }}>·</Text>
-          <Pressable
-            onPress={() => void openURL({ URL: PRIVACY_URL })}
-            accessibilityRole="link"
-            accessibilityLabel={i18n.t('LOGIN.FOOTER_PRIVACY')}
-            hitSlop={8}
-            style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
-              {i18n.t('LOGIN.FOOTER_PRIVACY')}
-            </Text>
-          </Pressable>
-        </View>
-      </AnimatedReanimated.View>
+      {keyboardOpen ? null : (
+        <AnimatedReanimated.View
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: Math.max(insets.bottom, 8),
+              paddingHorizontal: 24,
+              alignItems: 'center',
+              backgroundColor: '#FFFFFF',
+            },
+            formStyle,
+          ]}>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}>
+            <Pressable
+              onPress={() => void openURL({ URL: BRAND_LINKS.terms })}
+              accessibilityRole="link"
+              accessibilityLabel={i18n.t('LOGIN.FOOTER_TERMS')}
+              hitSlop={8}
+              style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
+                {i18n.t('LOGIN.FOOTER_TERMS')}
+              </Text>
+            </Pressable>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: '#767676' }}>·</Text>
+            <Pressable
+              onPress={() => void openURL({ URL: BRAND_LINKS.privacy })}
+              accessibilityRole="link"
+              accessibilityLabel={i18n.t('LOGIN.FOOTER_PRIVACY')}
+              hitSlop={8}
+              style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
+                {i18n.t('LOGIN.FOOTER_PRIVACY')}
+              </Text>
+            </Pressable>
+          </View>
+        </AnimatedReanimated.View>
+      )}
     </View>
   );
 };

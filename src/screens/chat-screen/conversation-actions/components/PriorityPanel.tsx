@@ -23,6 +23,7 @@ const priorityAvatar = (priority: ConversationPriority) => {
 
 const PriorityPanel = ({ priority, onPress }: PriorityPanelProps) => {
   const tailwind = useTailwind();
+  const caret = tailwind.isDark ? (tailwind.color('text-gray-900') as string) : '#6F6F6F';
   const priorityName = priority ? priority : i18n.t('CONVERSATION.ACTIONS.PRIORITY.EMPTY');
   return (
     <Pressable
@@ -47,7 +48,7 @@ const PriorityPanel = ({ priority, onPress }: PriorityPanelProps) => {
               )}>
               {i18n.t('CONVERSATION.ACTIONS.PRIORITY.EDIT')}
             </Animated.Text>
-            <Icon icon={<CaretRight />} size={20} />
+            <Icon icon={<CaretRight stroke={caret} />} size={20} />
           </Animated.View>
         </Animated.View>
       </Animated.View>

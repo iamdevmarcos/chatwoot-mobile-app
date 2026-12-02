@@ -13,6 +13,7 @@ export * from './Clear';
 export * from './Close';
 export * from './DoubleCheck';
 export * from './Empty';
+export * from './BrandEmptySymbol';
 export * from './NotificationPaneEmptyIcon';
 export * from './ConversationPaneEmptyIcon';
 export * from './Eye';

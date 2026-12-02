@@ -1,10 +1,10 @@
 import React from 'react';
-import { ActivityIndicator } from 'react-native';
 import { FlashListRef } from '@shopify/flash-list';
 
 import { useTailwind } from '@/theme/useTailwind';
 import type { SearchItem, SearchSectionType } from '@/store/search/searchTypes';
 import { SEARCH_SECTIONS } from '@/screens/search/config';
+import { LogoSpinner } from '@/components-next';
 import { FadeInView } from '../shared/FadeInView';
 import { SearchEmptyState } from '../shared/SearchEmptyState';
 import { SearchListItems } from '../shared/SearchListItems';
@@ -39,7 +39,7 @@ export function SearchResultsList({
   if (!section || (isLoading && items.length === 0)) {
     return (
       <FadeInView style={tailwind.style('flex-1 items-center justify-center')}>
-        <ActivityIndicator />
+        <LogoSpinner />
       </FadeInView>
     );
   }

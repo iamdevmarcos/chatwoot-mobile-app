@@ -27,6 +27,7 @@ const assigneeAvatar = (assignee: Agent | null) => {
 
 const AssigneePanel = ({ assignee, onPress }: AssigneePanelProps) => {
   const tailwind = useTailwind();
+  const caret = tailwind.isDark ? (tailwind.color('text-gray-900') as string) : '#6F6F6F';
   const assigneeName = assignee ? assignee.name : i18n.t('CONVERSATION.ACTIONS.ASSIGNEE.EMPTY');
   const assigneeActionText = assignee
     ? i18n.t('CONVERSATION.ACTIONS.ASSIGNEE.EDIT')
@@ -54,7 +55,7 @@ const AssigneePanel = ({ assignee, onPress }: AssigneePanelProps) => {
               )}>
               {assigneeActionText}
             </Animated.Text>
-            <Icon icon={<CaretRight />} size={20} />
+            <Icon icon={<CaretRight stroke={caret} />} size={20} />
           </Animated.View>
         </Animated.View>
       </Animated.View>

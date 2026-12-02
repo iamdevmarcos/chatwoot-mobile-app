@@ -35,10 +35,13 @@ const conversationFilterSlice = createSlice({
     resetFilters: state => {
       state.filters = defaultFilterState;
     },
+    applyListFilters: (state, action: PayloadAction<Partial<FilterState>>) => {
+      state.filters = { ...state.filters, ...action.payload };
+    },
   },
 });
 
-export const { setFilters, resetFilters } = conversationFilterSlice.actions;
+export const { setFilters, resetFilters, applyListFilters } = conversationFilterSlice.actions;
 
 export const selectFilters = (state: RootState) => state.conversationFilter.filters;
 

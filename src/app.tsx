@@ -5,6 +5,7 @@ import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './store';
 import { AppNavigator } from '@/navigation';
 import { AppErrorBoundary } from '@/components-next/error-boundary';
+import { OfflineSync } from '@/store/offline/OfflineSync';
 
 import i18n from '@/i18n';
 import { AppearanceProvider } from '@/theme/appearance';
@@ -35,6 +36,7 @@ const Chatwoot = () => {
     <Provider store={store}>
       <PersistGate loading={null} persistor={persistor}>
         <AppearanceProvider>
+          <OfflineSync />
           <AppErrorBoundary>
             <AppNavigator />
           </AppErrorBoundary>

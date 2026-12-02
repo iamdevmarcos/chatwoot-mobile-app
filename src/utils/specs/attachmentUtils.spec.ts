@@ -26,6 +26,12 @@ describe('groupAttachmentsByType', () => {
     expect(grouped.files).toEqual([]);
   });
 
+  it('keeps a shared contact, which has a name and phone instead of a file', () => {
+    const contact = attachment(ATTACHMENT_TYPES.CONTACT, null, 1);
+
+    expect(groupAttachmentsByType([contact]).contacts).toEqual([contact]);
+  });
+
   it('keeps a location, which carries coordinates instead of a source', () => {
     const location = attachment(ATTACHMENT_TYPES.LOCATION, null, 1);
 

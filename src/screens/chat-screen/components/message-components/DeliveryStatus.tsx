@@ -50,7 +50,7 @@ export const DeliveryStatus = (props: DeliveryStatusProps) => {
   const isTemplate = messageType === MESSAGE_TYPES.TEMPLATE;
   const isASmsInbox = channel === INBOX_TYPES.SMS;
   const isAPIChannel = channel === INBOX_TYPES.API;
-  const isPending = status === MESSAGE_STATUS.PROGRESS;
+  const isPending = status === MESSAGE_STATUS.PROGRESS || status === MESSAGE_STATUS.SCHEDULED;
   const isOutgoing = messageType === MESSAGE_TYPES.OUTGOING;
   const shouldShowStatusIndicator =
     (messageType === MESSAGE_TYPES.OUTGOING || isTemplate) && !isPrivate;

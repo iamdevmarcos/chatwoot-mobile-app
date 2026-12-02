@@ -3,8 +3,8 @@ import { Conversation } from '@/types/Conversation';
 import { conversationActions } from './conversationActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
 
-import { CONTENT_TYPES, MESSAGE_TYPES } from '@/constants';
-import { Message } from '@/types/Message';
+import { CONTENT_TYPES, MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
+import { Agent, Message, Team } from '@/types';
 import { PendingMessage } from './conversationTypes';
 
 export interface ConversationState {
@@ -126,11 +126,62 @@ const preserveLocalStatus = (
   };
 };
 
+const isUnsentLocalMessage = (message: Message) =>
+  message.status === MESSAGE_STATUS.SCHEDULED ||
+  (message.status === MESSAGE_STATUS.PROGRESS && typeof message.id !== 'number');
+
+const localMessagesToKeep = (held: Message[], incoming: Message[]) => {
+  const incomingIds = new Set(incoming.flatMap(message => [message.id, message.echoId]));
+  return held.filter(message => {
+    if (!isUnsentLocalMessage(message)) return false;
+    const echoId = message.echoId ?? message.id;
+    return !incomingIds.has(message.id) && !incomingIds.has(echoId);
+  });
+};
+
 const conversationSlice = createSlice({
   name: 'conversation',
   initialState,
   reducers: {
     clearAllConversations: conversationAdapter.removeAll,
+    clearConversationList: state => {
+      const kept = Object.values(state.entities).flatMap(conversation => {
+        if (!conversation?.messages.some(isUnsentLocalMessage)) return [];
+        return [
+          {
+            ...conversation,
+            messages: conversation.messages.map(message => ({ ...message })),
+            meta: { ...conversation.meta },
+          },
+        ];
+      });
+      conversationAdapter.removeAll(state);
+      conversationAdapter.addMany(state, kept);
+    },
+    removeLocalMessage: (
+      state,
+      action: { payload: { conversationId: number; messageId: number | string } },
+    ) => {
+      const conversation = state.entities[action.payload.conversationId];
+      if (!conversation) return;
+      conversation.messages = conversation.messages.filter(
+        message => message.id !== action.payload.messageId,
+      );
+    },
+    markInFlightMessagesScheduled: state => {
+      Object.values(state.entities).forEach(conversation => {
+        conversation?.messages.forEach(message => {
+          if (message.status === MESSAGE_STATUS.PROGRESS && typeof message.id !== 'number') {
+            message.status = 'scheduled';
+          }
+        });
+      });
+    },
+    showCachedConversations: state => {
+      state.isLoadingConversations = false;
+      state.isConversationFetching = false;
+      state.isLoadingMessages = false;
+    },
     addConversation: (state, action) => {
       const conversation = action.payload;
       conversationAdapter.addOne(state, conversation);
@@ -261,22 +312,47 @@ const conversationSlice = createSlice({
           // Search navigation: replace the list with the target + older window so
           // there is no gap with previously loaded messages. Newer messages are
           // fetched separately and paged in on scroll-down.
-          conversation.messages = [...messages].sort((a, b) => b.createdAt - a.createdAt);
+          const pending = localMessagesToKeep(conversation.messages, messages);
+          conversation.messages = [...messages, ...pending].sort(
+            (a, b) => b.createdAt - a.createdAt,
+          );
           state.isAllMessagesFetched = messages.length < 20;
           state.isAllNewerMessagesFetched = false;
         } else if (afterId != null) {
           // Load newer: merge, dedupe, sort newest-first.
-          const existingIds = new Set(conversation.messages.map(m => m.id));
-          const newMessages = messages.filter(m => !existingIds.has(m.id));
+          messages.forEach(message => {
+            if (message.echoId == null) return;
+            const index = conversation.messages.findIndex(
+              held => held.id === message.echoId || held.echoId === message.echoId,
+            );
+            if (index !== -1 && isUnsentLocalMessage(conversation.messages[index])) {
+              conversation.messages[index] = message;
+            }
+          });
+          const existingIds = new Set<number | string>(
+            conversation.messages.map(message => message.id),
+          );
+          const newMessages = messages.filter(
+            message =>
+              !existingIds.has(message.id) &&
+              (message.echoId == null || !existingIds.has(message.echoId)),
+          );
           conversation.messages.push(...newMessages);
           conversation.messages.sort((a, b) => b.createdAt - a.createdAt);
           state.isAllNewerMessagesFetched = messages.length < 20;
         } else {
           // Fetched calls can carry newer statuses.
-          const heldIndex = new Map(conversation.messages.map((m, index) => [m.id, index]));
+          const heldIndex = new Map<number | string, number>(
+            conversation.messages.map((message, index) => [message.id, index]),
+          );
           const unseen: Message[] = [];
           messages.forEach(message => {
             const index = heldIndex.get(message.id);
+            const echoIndex = message.echoId == null ? undefined : heldIndex.get(message.echoId);
+            if (echoIndex !== undefined && isUnsentLocalMessage(conversation.messages[echoIndex])) {
+              conversation.messages[echoIndex] = message;
+              return;
+            }
             if (index === undefined) {
               unseen.push(message);
             } else if (message.contentType === CONTENT_TYPES.VOICE_CALL) {
@@ -323,6 +399,64 @@ const conversationSlice = createSlice({
         if (conversation) {
           conversation.customAttributes = payload.customAttributes;
         }
+      })
+      .addCase(conversationActions.assignConversation.fulfilled, (state, action) => {
+        const conversation = state.entities[action.meta.arg.conversationId];
+        if (!conversation) return;
+        const { assignee, team } = action.payload as {
+          assignee?: Agent | null;
+          team?: Team | null;
+        };
+        if ('assigneeId' in action.meta.arg) {
+          conversation.meta.assignee = assignee as Agent;
+        }
+        if ('teamId' in action.meta.arg) {
+          conversation.meta.team = team ?? null;
+        }
+      })
+      .addCase(conversationActions.bulkAction.fulfilled, (state, action) => {
+        const { ids, fields, labels } = action.payload;
+        ids.forEach(id => {
+          const conversation = state.entities[id];
+          if (!conversation) return;
+          if (fields?.status) conversation.status = fields.status;
+          if (fields && 'assignee_id' in fields) {
+            conversation.meta.assignee = fields.assignee_id
+              ? ({ id: fields.assignee_id, name: conversation.meta?.assignee?.name ?? '' } as Agent)
+              : (null as unknown as Agent);
+          }
+          if (fields?.team_id) {
+            conversation.meta.team = {
+              id: fields.team_id,
+              name: conversation.meta?.team?.name ?? '',
+              description: null,
+              allowAutoAssign: false,
+              accountId: conversation.accountId,
+              isMember: false,
+            };
+          }
+          if (labels?.add?.length) {
+            conversation.labels = [...new Set([...(conversation.labels ?? []), ...labels.add])];
+          }
+        });
+      })
+      .addCase(conversationActions.togglePriority.fulfilled, (state, action) => {
+        const { conversationId, priority } = action.payload as {
+          conversationId: number;
+          priority: Conversation['priority'] | 'none';
+        };
+        const conversation = state.entities[conversationId];
+        if (!conversation) return;
+        conversation.priority = priority === 'none' ? null : priority;
+      })
+      .addCase(conversationActions.addOrUpdateConversationLabels.fulfilled, (state, action) => {
+        const { conversationId, labels } = action.payload as {
+          conversationId: number;
+          labels: string[];
+        };
+        const conversation = state.entities[conversationId];
+        if (!conversation) return;
+        conversation.labels = labels;
       })
       .addCase(conversationActions.muteConversation.fulfilled, (state, action) => {
         const { conversationId } = action.payload;
@@ -398,6 +532,10 @@ const conversationSlice = createSlice({
 
 export const {
   clearAllConversations,
+  clearConversationList,
+  removeLocalMessage,
+  markInFlightMessagesScheduled,
+  showCachedConversations,
   updateConversation,
   updateConversationLastActivity,
   addOrUpdateMessage,

@@ -5,6 +5,7 @@ import { setAccount } from '@/store/auth/authSlice';
 import { authActions } from '@/store/auth/authActions';
 import { clearAllConversations } from '@/store/conversation/conversationSlice';
 import { clearAllContacts } from '@/store/contact/contactSlice';
+import { clearOutbox } from '@/store/offline/offlineOutboxSlice';
 import { resetNotifications } from '@/store/notification/notificationSlice';
 import { clearSearchResults } from '@/store/search/searchSlice';
 import { clearSelection } from '@/store/conversation/conversationSelectedSlice';
@@ -44,6 +45,7 @@ export const switchAccount = (dispatch: AppDispatch, accountId: number) => {
   }
   dispatch(clearAllContacts());
   dispatch(clearAllConversations());
+  dispatch(clearOutbox());
   dispatch(resetNotifications());
   dispatch(clearSearchResults());
   dispatch(clearSelection());

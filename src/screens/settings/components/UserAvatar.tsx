@@ -1,15 +1,9 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  ImageSourcePropType,
-  Pressable,
-  Text,
-  View,
-  ViewProps,
-} from 'react-native';
+import { ImageSourcePropType, Pressable, Text, View, ViewProps } from 'react-native';
 import { Image } from 'expo-image';
 
+import { LogoSpinner } from '@/components-next';
 import { userStatusList } from '@/constants';
 import { AvailabilityStatus } from '@/types';
 import { styleAdapter } from '@/utils';
@@ -114,7 +108,7 @@ export const UserAvatar: React.FC<Partial<UserAvatarProps>> = props => {
           style={tailwind.style(
             'absolute inset-0 items-center justify-center rounded-full bg-black/35',
           )}>
-          <ActivityIndicator color="#FFFFFF" />
+          <LogoSpinner size={28} color="#FFFFFF" />
         </View>
       ) : null}
       {onPress && !isUpdating ? (

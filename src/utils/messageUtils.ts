@@ -17,6 +17,8 @@ export const getUuid = () =>
     return v.toString(16);
   });
 
+const IMAGE_CONTENT_PREFIX = 'image/';
+const VIDEO_CONTENT_PREFIX = 'video/';
 const AUDIO_CONTENT_PREFIX = 'audio/';
 
 function fileExtension(fileName: string): string | null {
@@ -25,16 +27,24 @@ function fileExtension(fileName: string): string | null {
   return fileName.slice(dot + 1).toLowerCase();
 }
 
+function attachmentFileType(contentType: string): string {
+  if (contentType.startsWith(IMAGE_CONTENT_PREFIX)) return ATTACHMENT_TYPES.IMAGE;
+  if (contentType.startsWith(VIDEO_CONTENT_PREFIX)) return ATTACHMENT_TYPES.VIDEO;
+  if (contentType.startsWith(AUDIO_CONTENT_PREFIX)) return ATTACHMENT_TYPES.AUDIO;
+  return ATTACHMENT_TYPES.FILE;
+}
+
 function pendingAttachments(file: AttachmentFile | undefined, id: string) {
   if (!file) return null;
-  if (!file.type.startsWith(AUDIO_CONTENT_PREFIX)) return [{ id }];
   return [
     {
       id,
-      fileType: ATTACHMENT_TYPES.AUDIO,
+      fileType: attachmentFileType(file.type),
       dataUrl: file.uri,
       contentType: file.type,
       extension: fileExtension(file.fileName),
+      fileSize: file.fileSize,
+      fileName: file.fileName,
     },
   ];
 }
@@ -105,19 +115,24 @@ export const buildCreatePayload = (data: PendingMessage): MessageBuilderPayload 
     contentAttributes,
     templateParams,
     toEmails,
+    fileSignedId,
   } = data;
-  if (file) {
+  if (file || fileSignedId) {
     payload = new FormData();
     if (message) {
       payload.append('content', message);
     }
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-expect-error
-    payload.append('attachments[]', {
-      uri: file.uri,
-      name: file.fileName,
-      type: file.type,
-    });
+    if (fileSignedId) {
+      payload.append('attachments[]', fileSignedId);
+    } else if (file) {
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-expect-error
+      payload.append('attachments[]', {
+        uri: file.uri,
+        name: file.fileName,
+        type: file.type,
+      });
+    }
     payload.append('private', isPrivate.toString());
     payload.append('echo_id', echoId);
     payload.append('cc_emails', ccEmails || '');

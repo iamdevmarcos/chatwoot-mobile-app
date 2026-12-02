@@ -25,5 +25,6 @@ export const groupAttachmentsByType = (attachments: ImageMetadata[]) => {
     recordings: ofType(ATTACHMENT_TYPES.AUDIO).filter(({ dataUrl }) => dataUrl),
     files: ofType(ATTACHMENT_TYPES.FILE).filter(({ dataUrl }) => dataUrl),
     locations: ofType(ATTACHMENT_TYPES.LOCATION),
+    contacts: ofType(ATTACHMENT_TYPES.CONTACT),
   };
 };

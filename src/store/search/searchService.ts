@@ -13,9 +13,13 @@ export class SearchService {
     payload: SearchPayload,
     signal?: AbortSignal,
   ): Promise<SearchSectionResponse> {
-    const { q, page = 1 } = payload;
+    const { q, page = 1, inboxId } = payload;
+    const params: { q: string; page: number; inbox_id?: number } = { q, page };
+    if (inboxId && inboxId > 0) {
+      params.inbox_id = inboxId;
+    }
     const response = await apiService.get(apiEndpoint, {
-      params: { q, page },
+      params,
       signal,
     } as AxiosRequestConfig);
 

@@ -23,7 +23,11 @@ import { CameraGlyph, ChatsGlyph, PhoneGlyph } from './glyphs';
 import { FilterChannelIcon } from '@/screens/chats/FilterChannelIcon';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
-import type { Channel } from '@/types';
+import { Icon } from '@/components-next';
+import i18n from '@/i18n';
+import type { AllStatusTypes, Channel, SortTypes } from '@/types';
+import { SortOptions, StatusOptions } from '@/types/common/ConversationStatus';
+import { getStatusTypeIcon } from '@/utils';
 import {
   CHANNELS,
   ChannelMark,
@@ -71,7 +75,21 @@ interface InboxSheetProps {
   onSelect: (view: InboxView) => void;
   channels?: readonly SheetChannel[];
   labels?: readonly SheetLabel[];
+  status?: string;
+  sortBy?: string;
+  onStatusSelect?: (status: string) => void;
+  onSortSelect?: (sortBy: string) => void;
+  onClearFilters?: () => void;
 }
+
+const STATUS_ORDER = Object.keys(StatusOptions) as AllStatusTypes[];
+const SORT_ORDER = Object.keys(SortOptions) as SortTypes[];
+
+const statusOptionLabel = (id: string) =>
+  i18n.t(`CONVERSATION.FILTERS.STATUS.OPTIONS.${id.toUpperCase()}`);
+
+const sortOptionLabel = (id: string) =>
+  i18n.t(`CONVERSATION.FILTERS.SORT_BY.OPTIONS.${id.toUpperCase()}`);
 
 function CheckGlyph({ color }: { color: string }) {
   return (
@@ -245,6 +263,11 @@ export function InboxSheet({
   onSelect,
   channels = CHANNELS,
   labels = LABELS,
+  status,
+  sortBy,
+  onStatusSelect,
+  onSortSelect,
+  onClearFilters,
 }: InboxSheetProps) {
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
@@ -308,6 +331,8 @@ export function InboxSheet({
     { kind: 'conversations', id: 'all' },
     { kind: 'conversations', id: 'unattended' },
   ];
+  const showListFilters = Boolean(onStatusSelect && onSortSelect && status && sortBy);
+  const canClearFilters = Boolean(onClearFilters);
 
   return (
     <Modal
@@ -392,6 +417,37 @@ export function InboxSheet({
                 />
               ))}
             </SheetGroup>
+            {showListFilters ? (
+              <SheetGroup title={i18n.t('CONVERSATION.FILTERS.STATUS.TITLE')}>
+                {STATUS_ORDER.map((item, index) => (
+                  <SheetRow
+                    key={item}
+                    label={statusOptionLabel(item)}
+                    selected={status === item}
+                    last={index === STATUS_ORDER.length - 1}
+                    onPress={() => onStatusSelect?.(item)}
+                    leading={
+                      <Mark>
+                        <Icon icon={getStatusTypeIcon(item)} size={15} />
+                      </Mark>
+                    }
+                  />
+                ))}
+              </SheetGroup>
+            ) : null}
+            {showListFilters ? (
+              <SheetGroup title={i18n.t('CONVERSATION.FILTERS.SORT_BY.TITLE')}>
+                {SORT_ORDER.map((item, index) => (
+                  <SheetRow
+                    key={item}
+                    label={sortOptionLabel(item)}
+                    selected={sortBy === item}
+                    last={index === SORT_ORDER.length - 1}
+                    onPress={() => onSortSelect?.(item)}
+                  />
+                ))}
+              </SheetGroup>
+            ) : null}
             {channels.length > 0 ? (
               <SheetGroup title="Canais">
                 {channels.map((channel, index) => {
@@ -447,6 +503,30 @@ export function InboxSheet({
                   );
                 })}
               </SheetGroup>
+            ) : null}
+            {canClearFilters ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Limpar filtros"
+                onPress={onClearFilters}
+                style={({ pressed }) => ({
+                  marginTop: 28,
+                  minHeight: 48,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: pressed ? palette.pressed : palette.mist,
+                })}>
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontSize: 16,
+                    lineHeight: 22,
+                    fontFamily: 'Inter-600-20',
+                  }}>
+                  {i18n.t('CONVERSATION.HEADER.CLEAR_FILTER')}
+                </Text>
+              </Pressable>
             ) : null}
           </ScrollView>
         </Animated.View>

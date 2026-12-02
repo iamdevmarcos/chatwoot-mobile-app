@@ -12,7 +12,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     scheme: 'chatwootapp',
     ios: {
       supportsTablet: true,
-      bundleIdentifier: 'com.marcos.criachat',
+      bundleIdentifier: 'com.criachat.app',
       infoPlist: {
         UIViewControllerBasedStatusBarAppearance: false,
         NSCameraUsageDescription:
@@ -32,8 +32,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       associatedDomains: noPush ? undefined : ['applinks:app.chatwoot.com'],
     },
     android: {
-      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#70F250' },
-      package: 'com.marcos.criachat',
+      adaptiveIcon: {
+        foregroundImage: './assets/android/adaptive-icon.png',
+        monochromeImage: './assets/android/adaptive-icon-monochrome.png',
+        backgroundColor: '#70F250',
+      },
+      package: 'com.criachat.app',
       permissions: [
         'android.permission.CAMERA',
         'android.permission.RECORD_AUDIO',
@@ -88,7 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           image: './assets/splash-icon.png',
           resizeMode: 'contain',
           backgroundColor: '#70F250',
-          imageWidth: 200,
+          imageWidth: 176,
         },
       ],
       [

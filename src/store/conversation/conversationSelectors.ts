@@ -2,10 +2,9 @@ import { createDraftSafeSelector, createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/store';
 import { conversationAdapter } from './conversationSlice';
 import { FilterState } from '@/store/conversation/conversationFilterSlice';
-import { CONVERSATION_PRIORITY_ORDER } from '@/constants';
 import { shouldApplyFilters } from '@/utils/conversationUtils';
-import type { Conversation } from '@/types';
 import { MESSAGE_TYPES } from '@/constants';
+import { compareConversations } from '@/store/conversation/conversationSort';
 
 export const selectConversationsState = (state: RootState) => state.conversations;
 
@@ -58,52 +57,20 @@ export const getFilteredConversations = createDraftSafeSelector(
   ],
   (conversations, filters, userId) => {
     const { assignee_type: assigneeType, sort_by: sortBy } = filters;
-    let sortType = filters.sort_by; // Create mutable variable
 
-    type SortComparator = {
-      latest: (a: Conversation, b: Conversation) => number;
-      sort_on_created_at: (a: Conversation, b: Conversation) => number;
-      sort_on_priority: (a: Conversation, b: Conversation) => number;
-    };
-
-    const comparator: SortComparator = {
-      latest: (a, b) => b.lastActivityAt - a.lastActivityAt,
-      sort_on_created_at: (a, b) => a.createdAt - b.createdAt,
-      sort_on_priority: (a, b) => {
-        const priorityA = a.priority || 'low';
-        const priorityB = b.priority || 'low';
-        return CONVERSATION_PRIORITY_ORDER[priorityA] - CONVERSATION_PRIORITY_ORDER[priorityB];
-      },
-    };
-
-    // Type guard to ensure sortBy is a valid key of comparator
-    const isValidSortBy = (sort: string): sort is keyof SortComparator => {
-      return sort in comparator;
-    };
-
-    if (!isValidSortBy(sortBy)) {
-      // Default to 'latest' if invalid sortBy
-      sortType = 'latest';
-    }
-
-    // Ids can outlive their record, so entries without one are dropped before
-    // sorting. The copy keeps the sort off the memoized input array.
-    const sortedConversations = [...conversations]
-      .filter(Boolean)
-      .sort((a, b) => {
-        if (Boolean(a.pinned) !== Boolean(b.pinned)) {
-          return a.pinned ? -1 : 1;
-        }
-        return comparator[sortType as keyof SortComparator](a, b);
-      });
+    const sortedConversations = [...conversations].filter(Boolean).sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+        return a.pinned ? -1 : 1;
+      }
+      return compareConversations(sortBy, a, b);
+    });
 
     if (assigneeType === 'me') {
       return sortedConversations.filter(conversation => {
         const assignee = conversation.meta?.assignee;
 
         const shouldFilter = shouldApplyFilters(conversation, filters);
-        const isAssignedToMe =
-          assignee && userId != null && Number(assignee.id) === Number(userId);
+        const isAssignedToMe = assignee && userId != null && Number(assignee.id) === Number(userId);
         const isChatMine = isAssignedToMe && shouldFilter;
         return isChatMine;
       });

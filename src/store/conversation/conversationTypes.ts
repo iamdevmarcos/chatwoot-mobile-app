@@ -1,9 +1,5 @@
 import type { Conversation, ConversationListMeta, ConversationMeta } from '@/types/Conversation';
-import type {
-  AssigneeTypes,
-  ConversationStatus,
-  SortTypes,
-} from '@/types/common/ConversationStatus';
+import type { AssigneeTypes, ConversationStatus } from '@/types/common/ConversationStatus';
 import type { Message } from '@/types/Message';
 import { MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
 import { Agent, ConversationPriority, Team } from '@/types';
@@ -38,7 +34,7 @@ export interface ConversationPayload {
   page: number;
   status: ConversationStatus;
   assigneeType: AssigneeTypes;
-  sortBy: SortTypes;
+  sortBy: string;
   inboxId?: number;
   labels?: string[];
   conversationType?: 'unattended';
@@ -134,18 +130,21 @@ export interface PendingAttachment {
   dataUrl?: string;
   contentType?: string;
   extension?: string | null;
+  fileSize?: number;
+  fileName?: string;
 }
 
 export interface PendingMessage extends SendMessagePayload {
   content: string | null;
   id: string;
   echoId: string;
-  status: typeof MESSAGE_STATUS.PROGRESS;
+  status: typeof MESSAGE_STATUS.PROGRESS | typeof MESSAGE_STATUS.SCHEDULED;
   createdAt: number;
   messageType: typeof MESSAGE_TYPES.OUTGOING;
   attachments: PendingAttachment[] | null;
   senderId: number;
   senderType: string;
+  fileSignedId?: string;
 }
 
 export type MessageBuilderPayload =

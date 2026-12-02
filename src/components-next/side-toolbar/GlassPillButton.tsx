@@ -1,6 +1,8 @@
 import { useTailwind } from '@/theme/useTailwind';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+
+import { LogoSpinner } from '@/components-next/logo-spinner';
 
 import { SIZE } from './GlassCircleButton';
 
@@ -47,9 +49,10 @@ export const GlassPillButton = ({
         {label}
       </Text>
       {isLoading ? (
-        <ActivityIndicator
+        <LogoSpinner
+          size={20}
           color={tailwind.color('text-gray-700')}
-          style={tailwind.style('absolute inset-0')}
+          style={tailwind.style('absolute self-center')}
         />
       ) : null}
       {count ? (

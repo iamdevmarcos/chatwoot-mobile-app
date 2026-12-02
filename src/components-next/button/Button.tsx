@@ -1,9 +1,10 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useCallback } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { ThemeTailwind } from '@/theme/useTailwind';
+import { LogoSpinner } from '@/components-next/logo-spinner';
 import { useHaptic, useScaleAnimation } from '@/utils';
 
 type ButtonProps = {
@@ -75,9 +76,10 @@ export const Button = ({
           {text}
         </Animated.Text>
         {isLoading ? (
-          <ActivityIndicator
+          <LogoSpinner
+            size={20}
             color={tailwind.color(isPrimary ? 'text-[#0C0C0C]' : 'text-gray-950')}
-            style={tailwind.style('absolute inset-0')}
+            style={tailwind.style('absolute self-center')}
           />
         ) : null}
       </Pressable>

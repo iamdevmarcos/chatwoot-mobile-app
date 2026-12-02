@@ -114,6 +114,7 @@ export const MESSAGE_STATUS = {
   FAILED: 'failed',
   SENT: 'sent',
   PROGRESS: 'progress',
+  SCHEDULED: 'scheduled',
   DELIVERED: 'delivered',
   READ: 'read',
 };

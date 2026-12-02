@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -10,6 +10,7 @@ import Animated, {
 
 import { useTailwind } from '@/theme/useTailwind';
 import { CaretBottomSmall } from '@/svg-icons';
+import { LogoSpinner } from '@/components-next';
 import { Icon } from '@/components-next/common';
 import type { SearchItem, SearchSectionType } from '@/store/search/searchTypes';
 import { getSearchSectionById } from '@/screens/search/config';
@@ -188,7 +189,7 @@ export function SearchSection({
         />
       ) : isInitialLoading && items.length === 0 ? (
         <FadeInView style={tailwind.style('px-4 py-8 items-center')}>
-          <ActivityIndicator />
+          <LogoSpinner />
         </FadeInView>
       ) : items.length === 0 && activeTab === 'all' && !isInitialLoading ? (
         <SearchEmptyState

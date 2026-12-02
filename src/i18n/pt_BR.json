@@ -58,6 +58,8 @@
     "API_SUCCESS": "O link de redefinição de senha foi enviado para o seu endereço de e-mail"
   },
   "CONVERSATION": {
+    "MESSAGE_SCHEDULED": "Mensagem agendada. Enviaremos quando a internet voltar.",
+    "ACTION_SCHEDULED": "Alteração guardada. Enviaremos quando a internet voltar.",
     "HEADER": {
       "TITLE": "Conversas",
       "CLEAR_FILTER": "Limpar",
@@ -131,13 +133,22 @@
     "UN_ASSIGNED": "Não atribuídas",
     "ALL": "Todas",
     "EMPTY": "Não há conversas ativas neste grupo.",
+    "LIST_EMPTY": {
+      "TITLE": "Nenhuma conversa por aqui",
+      "BODY_BEFORE": "Quando um cliente chamar, o ",
+      "BODY_AFTER": " avisa você."
+    },
     "PICTURE_CONTENT": "Mensagem de imagem",
     "ATTACHMENT_CONTENT": "Anexo",
     "DOWNLOAD": "Baixar",
     "TODAY": "Hoje",
     "YESTERDAY": "Ontem",
     "TYPE_MESSAGE": "Digite a mensagem",
-    "TYPING": "digitando",
+    "TYPING": {
+      "ONE": "%{user} está digitando",
+      "TWO": "%{user} e %{secondUser} estão digitando",
+      "MULTIPLE": "%{user} e %{count} outros estão digitando"
+    },
     "ALL_CONVERSATION_LOADED": "Todas as conversas foram carregadas",
     "ASSIGN": "Atribuir conversa",
     "FILE_SIZE_LIMIT": "O arquivo excede o limite de anexos de 5MB",
@@ -147,6 +158,13 @@
     "ASSIGNED_AGENT": "Agente atribuído",
     "TEAM": "Time",
     "PRIVATE_MSG_INPUT": "Isto será visível apenas para Agentes",
+    "PRIVATE_NOTE_SHORT": "Nota privada",
+    "COMPOSE": {
+      "REPLY": "Responder",
+      "PRIVATE_NOTE": "Nota privada",
+      "CLOSE": "Fechar",
+      "SEND": "Enviar"
+    },
     "UNSUPPORTED_MESSAGE": "Esta mensagem não é suportada. Você pode ver esta mensagem no aplicativo Facebook Messenger.",
     "NOT_FOUND": {
       "TITLE": "Não foi possível carregar a conversa",
@@ -286,6 +304,9 @@
       "ASSIGN": "Atribuir",
       "STATUS": "Situação"
     },
+    "SAVE_CONTACT": "Salvar contato",
+    "SAVE_CONTACT_SUCCESS": "Contato salvo",
+    "SAVE_CONTACT_ERROR": "Não foi possível salvar o contato",
     "ATTACHMENTS": {
       "image": {
         "CONTENT": "Mensagem de imagem"
