@@ -256,6 +256,7 @@ const LoginPreviewScreen = () => {
           }
           ListEmptyComponent={<EmptyConversations />}
           contentContainerStyle={{
+            flexGrow: 1,
             paddingBottom: insets.bottom + CHATS_TAB_BAR_HEIGHT + 24,
           }}
         />

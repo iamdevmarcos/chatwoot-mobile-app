@@ -461,6 +461,7 @@ const ChatsHomeScreen = () => {
               ListEmptyComponent={<EmptyConversations />}
               ListFooterComponent={listFooter}
               contentContainerStyle={{
+                flexGrow: 1,
                 paddingBottom: tabBarHeight + 24,
               }}
             />

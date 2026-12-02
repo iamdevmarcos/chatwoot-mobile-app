@@ -188,9 +188,9 @@
     "ALL": "All",
     "EMPTY": "There are no active conversations in this group.",
     "LIST_EMPTY": {
-      "TITLE": "No conversations here yet",
-      "BODY_BEFORE": "When a customer reaches out, ",
-      "BODY_AFTER": " will notify you."
+      "TITLE": "Queue's clear!",
+      "BODY_BEFORE": "No conversations in this list for now. When a customer reaches out, ",
+      "BODY_AFTER": " will let you know."
     },
     "PICTURE_CONTENT": "Picture message",
     "ATTACHMENT_CONTENT": "File Attachment",

@@ -134,8 +134,8 @@
     "ALL": "Todas",
     "EMPTY": "Não há conversas ativas neste grupo.",
     "LIST_EMPTY": {
-      "TITLE": "Nenhuma conversa por aqui",
-      "BODY_BEFORE": "Quando um cliente chamar, o ",
+      "TITLE": "Fila zerada!",
+      "BODY_BEFORE": "Nenhuma conversa nesta lista por enquanto. Quando um cliente chamar, o ",
       "BODY_AFTER": " avisa você."
     },
     "PICTURE_CONTENT": "Mensagem de imagem",

@@ -50,7 +50,7 @@ const buildStyles = (variant: string, tailwind: ThemeTailwind) => {
     text: {
       fontSize: 16,
       letterSpacing: -0.2,
-      lineHeight: 20,
+      lineHeight: 22,
       ...textStyle,
     },
     strong: {
