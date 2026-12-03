@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/components-next/common/icon';
@@ -108,11 +108,7 @@ export const SettingsSection = ({ title, rows }: SettingsSectionProps) => {
           </Animated.Text>
         </Animated.View>
       ) : null}
-      <Animated.View
-        style={[
-          tailwind.style('rounded-[13px] mx-4 overflow-hidden bg-white'),
-          Platform.OS === 'ios' ? null : styles.listShadow,
-        ]}>
+      <Animated.View style={tailwind.style('rounded-[13px] mx-4 overflow-hidden bg-white')}>
         {rows.map((row, index) => (
           <MenuRow key={row.key} row={row} isLast={index === rows.length - 1} />
         ))}
@@ -136,14 +132,13 @@ export const SettingsSignOut = ({
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed }) =>
         tailwind.style(
           'mx-4 mt-6 rounded-[13px] bg-white py-[14px] items-center',
           pressed ? 'bg-gray-100' : '',
           disabled ? 'opacity-50' : '',
-        ),
-        Platform.OS === 'ios' ? null : styles.listShadow,
-      ]}>
+        )
+      }>
       <Animated.Text style={tailwind.style('text-base font-inter-medium-24 text-ruby-800')}>
         {label}
       </Animated.Text>
@@ -155,9 +150,4 @@ const styles = StyleSheet.create({
   switch: {
     transform: [{ scale: 0.85 }],
   },
-  listShadow:
-    Platform.select({
-      ios: {},
-      android: { elevation: 4 },
-    }) || {},
 });

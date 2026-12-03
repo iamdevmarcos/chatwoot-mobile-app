@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { Platform, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 
@@ -44,14 +44,18 @@ const MessageSignatureScreen = () => {
       <View style={tailwind.style('mx-4 rounded-[13px] bg-white px-4 py-3')}>
         <TextInput
           multiline
+          underlineColorAndroid="transparent"
           value={signature}
           onChangeText={setSignature}
           placeholder={i18n.t('SETTINGS.SIGNATURE_PLACEHOLDER')}
           placeholderTextColor={tailwind.color('text-gray-700')}
           textAlignVertical="top"
-          style={tailwind.style('text-base font-inter-normal-20 text-gray-950', {
-            minHeight: SIGNATURE_MIN_HEIGHT,
-          })}
+          style={[
+            tailwind.style('text-base font-inter-normal-20 text-gray-950', {
+              minHeight: SIGNATURE_MIN_HEIGHT,
+            }),
+            Platform.OS === 'android' ? { includeFontPadding: false } : null,
+          ]}
         />
       </View>
       <View style={tailwind.style('mx-4 mt-6')}>

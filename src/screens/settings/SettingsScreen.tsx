@@ -67,7 +67,7 @@ const SettingsScreen = () => {
   const hasOverlayHeader = IOS_DESIGN || sideTabBar !== null;
   const scrollEdge = useScrollEdge();
   const [headerHeight, setHeaderHeight] = useState(0);
-  const pageBackground = IOS_DESIGN ? 'bg-gray-50' : 'bg-white';
+  const pageBackground = 'bg-gray-50';
   const hapticSelection = useHaptic();
   const { userAvailabilityStatusSheetRef, debugActionsSheetRef } = useRefsContext();
   const { isLoggingOut, confirmSignOut } = useSignOut();
@@ -148,6 +148,7 @@ const SettingsScreen = () => {
         onScroll={hasOverlayHeader ? scrollEdge.onScroll : undefined}
         scrollEventThrottle={16}
         scrollIndicatorInsets={hasOverlayHeader ? { top: headerHeight } : undefined}
+        style={tailwind.style('flex-1', pageBackground)}
         contentContainerStyle={tailwind.style(`pb-[${tabBarHeight}px]`)}>
         {hasOverlayHeader ? <HeaderSpacer height={headerHeight} /> : null}
         <Animated.View style={tailwind.style('items-center pt-4 gap-3 px-6')}>

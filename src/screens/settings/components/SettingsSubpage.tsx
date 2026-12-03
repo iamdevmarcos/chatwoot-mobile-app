@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
 import { PageHeader } from '@/navigation/split/PageHeader';
-import { IOS_DESIGN, useTabBarHeight } from '@/utils';
+import { useTabBarHeight } from '@/utils';
 
 const PAGE_BOTTOM_GAP = 24;
 
@@ -19,7 +19,7 @@ export const SettingsSubpage = ({
   const tailwind = useTailwind();
   const navigation = useNavigation();
   const tabBarHeight = useTabBarHeight();
-  const pageBackground = IOS_DESIGN ? 'bg-gray-50' : 'bg-white';
+  const pageBackground = 'bg-gray-50';
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={tailwind.style('flex-1', pageBackground)}>

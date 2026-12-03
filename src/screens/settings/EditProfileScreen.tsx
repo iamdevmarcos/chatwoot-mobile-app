@@ -9,7 +9,6 @@ import { useAppDispatch, useAppSelector } from '@/hooks';
 import i18n from 'i18n';
 import { authActions } from '@/store/auth/authActions';
 import { selectIsUpdatingProfile, selectUser } from '@/store/auth/authSelectors';
-import { IOS_DESIGN } from '@/utils';
 import { showToast } from '@/utils/toastUtils';
 
 import { ProfileField } from './components/ProfileField';
@@ -26,7 +25,7 @@ const EditProfileScreen = () => {
   const user = useAppSelector(selectUser);
   const isUpdating = useAppSelector(selectIsUpdatingProfile);
   const { signOut } = useSignOut();
-  const pageBackground = IOS_DESIGN ? 'bg-gray-50' : 'bg-white';
+  const pageBackground = 'bg-gray-50';
   const { displayAvatarUrl, isUpdatingAvatar, openPhotoOptions, stagedAvatar, clearStagedAvatar } =
     useProfileAvatar(user?.avatar_url, { deferUpload: true });
 
