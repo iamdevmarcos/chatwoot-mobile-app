@@ -42,6 +42,7 @@ import { clearSelection } from '@/store/conversation/conversationSelectedSlice';
 import { getIsOnline, subscribeNetwork } from '@/store/offline/networkReachability';
 import { runCallReadiness } from '@/screens/call/utils/callReadiness';
 import { RESULTS, checkNotifications, requestNotifications } from 'react-native-permissions';
+import { getMessaging, onTokenRefresh } from '@react-native-firebase/messaging';
 import { CustomTabBar } from './CustomTabBar';
 
 const Tab = createBottomTabNavigator();
@@ -129,6 +130,14 @@ export const Tabs = () => {
   const initPushNotifications = useCallback(async () => {
     clearAllDeliveredNotifications();
   }, []);
+
+  useEffect(
+    () =>
+      onTokenRefresh(getMessaging(), () => {
+        dispatch(settingsActions.saveDeviceDetails());
+      }),
+    [dispatch],
+  );
 
   const initSentry = useCallback(async () => {
     setSentryUser(user, installationUrl);

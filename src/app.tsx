@@ -9,8 +9,13 @@ import { OfflineSync } from '@/store/offline/OfflineSync';
 
 import i18n from '@/i18n';
 import { AppearanceProvider } from '@/theme/appearance';
+import { requestStartupPermissionsOnce } from '@/utils/startupPermissions';
 
 const Chatwoot = () => {
+  useEffect(() => {
+    void requestStartupPermissionsOnce().catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackButtonClick);
     return () => subscription.remove();

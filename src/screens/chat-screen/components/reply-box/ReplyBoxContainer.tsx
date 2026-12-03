@@ -62,6 +62,7 @@ import { SendMessageButton } from './buttons/SendMessageButton';
 import { MessageTextInput } from './MessageTextInput';
 import { QuoteReply } from './QuoteReply';
 import { ReplyWarning } from './ReplyWarning';
+import { ReplyWindowClosed, ReplyWindowCountdown } from './ReplyWindowCountdown';
 import { CannedResponses } from './CannedResponses';
 import { AttachedMedia } from '../message-components/AttachedMedia';
 import { CommandOptionsMenu } from '../message-components/CommandOptionsMenu';
@@ -136,7 +137,7 @@ const BottomSheetContent = () => {
   const dispatch = useAppDispatch();
   const { bottom } = useSafeAreaInsets();
   const { progress: keyboardProgress } = useReanimatedKeyboardAnimation();
-  const { messageListRef } = useRefsContext();
+  const { messageListRef, whatsAppTemplatesSheetRef } = useRefsContext();
 
   // Selectors
   const userId = useAppSelector(selectUserId);
@@ -546,6 +547,21 @@ const BottomSheetContent = () => {
 
   if (iosStyle && !isComposer && isComposeColumnOpen) return null;
 
+  if (inbox && isAWhatsAppChannel(inbox) && !canReply) {
+    const closed = (
+      <ReplyWindowClosed onSendTemplate={() => whatsAppTemplatesSheetRef.current?.present()} />
+    );
+    if (isComposer) {
+      return <View style={tailwind.style('flex-1')}>{closed}</View>;
+    }
+    return (
+      <AnimatedKeyboardStickyView
+        style={[tailwind.style('bg-transparent'), animatedInputWrapperStyle]}>
+        {closed}
+      </AnimatedKeyboardStickyView>
+    );
+  }
+
   if (isComposer) {
     const canSend = messageContent.trim().length > 0 || attachmentsLength > 0;
     const canTogglePrivate = replyEditorMode === REPLY_EDITOR_MODES.REPLY;
@@ -572,6 +588,13 @@ const BottomSheetContent = () => {
             />
           }
         />
+        {conversation?.canReply && conversation.replyWindowExpiresAt ? (
+          <ReplyWindowCountdown
+            conversationId={conversation.id}
+            expiresAt={conversation.replyWindowExpiresAt}
+            showLabel={!isPrivate}
+          />
+        ) : null}
         {shouldShowReplyHeader && (
           <ReplyEmailHead
             ccEmails={ccEmails}
@@ -658,6 +681,13 @@ const BottomSheetContent = () => {
   return (
     <AnimatedKeyboardStickyView
       style={[tailwind.style('bg-transparent'), animatedInputWrapperStyle]}>
+      {conversation?.canReply && conversation.replyWindowExpiresAt ? (
+        <ReplyWindowCountdown
+          conversationId={conversation.id}
+          expiresAt={conversation.replyWindowExpiresAt}
+          showLabel={!isPrivate}
+        />
+      ) : null}
       {!canReply && inbox && conversation && (
         <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut.duration(10)}>
           <ReplyWarning inbox={inbox} conversation={conversation} />

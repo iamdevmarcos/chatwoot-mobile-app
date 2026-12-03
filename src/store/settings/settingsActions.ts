@@ -1,7 +1,12 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import * as Sentry from '@sentry/react-native';
 
-import { getMessaging, getToken } from '@react-native-firebase/messaging';
+import {
+  AuthorizationStatus,
+  getMessaging,
+  getToken,
+  requestPermission,
+} from '@react-native-firebase/messaging';
 import {
   getSystemName,
   getManufacturer,
@@ -102,11 +107,19 @@ export const settingsActions = {
         const brandName = await getBrand();
         const buildNumber = await getBuildNumber();
 
+        const messaging = getMessaging();
+        const permission = await requestPermission(messaging);
+        const allowed =
+          permission === AuthorizationStatus.AUTHORIZED ||
+          permission === AuthorizationStatus.PROVISIONAL ||
+          permission === AuthorizationStatus.EPHEMERAL;
+        if (!allowed) {
+          return rejectWithValue('notifications-disabled');
+        }
+
         const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-        // https://github.com/invertase/react-native-firebase/issues/6893#issuecomment-1427998691
-        // await messaging().registerDeviceForRemoteMessages();
         await sleep(1000);
-        const fcmToken = await getToken(getMessaging());
+        const fcmToken = await getToken(messaging);
 
         const pushData: PushPayload = {
           subscription_type: 'fcm',

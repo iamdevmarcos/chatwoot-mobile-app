@@ -11,6 +11,8 @@ export interface Conversation {
   agentLastSeenAt: UnixTimestamp;
   assigneeLastSeenAt: UnixTimestamp;
   canReply: boolean;
+  replyWindowExpiresAt?: number | null;
+  replyWindowSeconds?: number | null;
   anonymousCaller?: boolean;
   contactLastSeenAt: UnixTimestamp;
   createdAt: UnixTimestamp;

@@ -123,6 +123,18 @@
     "TODAY": "Hoy",
     "YESTERDAY": "Ayer",
     "TYPE_MESSAGE": "Escribir mensaje",
+    "REPLY_WINDOW": {
+      "DAYS": "%{count}d",
+      "HOURS": "%{count}h",
+      "MINUTES": "%{count}min",
+      "SECONDS": "%{count}s",
+      "TODAY": "La ventana de respuesta se cierra en %{remaining} (a las %{time}).",
+      "OTHER_DAY": "La ventana de respuesta se cierra en %{remaining} (el %{date} a las %{time}).",
+      "CLOSED": "Ventana cerrada",
+      "CLOSED_TITLE": "Ventana de respuesta cerrada.",
+      "CLOSED_BODY": "Pasaron 24 h desde el último mensaje del cliente. Envía una plantilla aprobada para retomar la conversación.",
+      "SEND_TEMPLATE": "Enviar plantilla"
+    },
     "TYPING": "escribiendo",
     "ALL_CONVERSATION_LOADED": "Todas las conversaciones cargadas",
     "ASSIGN": "Asignar conversación",

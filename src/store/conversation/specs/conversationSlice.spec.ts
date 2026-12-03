@@ -1,12 +1,16 @@
 import conversationReducer, {
   addConversation,
+  addOrUpdateMessage,
   clearConversationList,
+  closeReplyWindow,
   updateConversation,
 } from '../conversationSlice';
 import type { Message } from '@/types/Message';
 import { conversation } from './conversationMockData';
 import { conversationActions } from '../conversationActions';
-import { MESSAGE_STATUS } from '@/constants';
+import { MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
+
+jest.mock('react-native-blob-util', () => ({ fetch: jest.fn() }));
 
 describe('conversation reducer', () => {
   it('ignores outdated conversation updates', () => {
@@ -348,6 +352,63 @@ describe('fetchPreviousMessages first load', () => {
     const messages = load([scheduled], [{ ...message(8, 'oi'), echoId: 'temp' } as Message]);
 
     expect(messages.map(item => item.id)).toEqual([8]);
+  });
+});
+
+describe('reply window', () => {
+  const incoming = (createdAt: number) =>
+    ({
+      id: createdAt,
+      conversationId: conversation.id,
+      messageType: MESSAGE_TYPES.INCOMING,
+      createdAt,
+      content: 'oi',
+    }) as unknown as Message;
+
+  it('extends the window from a newer incoming message', () => {
+    let state = conversationReducer(
+      undefined,
+      addConversation({
+        ...conversation,
+        canReply: false,
+        replyWindowSeconds: 86400,
+        replyWindowExpiresAt: 1000,
+      }),
+    );
+
+    state = conversationReducer(state, addOrUpdateMessage(incoming(5000)));
+
+    expect(state.entities[conversation.id]?.canReply).toBe(true);
+    expect(state.entities[conversation.id]?.replyWindowExpiresAt).toBe(5000 + 86400);
+  });
+
+  it('keeps the current window when an older incoming message arrives', () => {
+    let state = conversationReducer(
+      undefined,
+      addConversation({
+        ...conversation,
+        canReply: false,
+        replyWindowSeconds: 86400,
+        replyWindowExpiresAt: 200000,
+      }),
+    );
+
+    state = conversationReducer(state, addOrUpdateMessage(incoming(1000)));
+
+    expect(state.entities[conversation.id]?.canReply).toBe(false);
+    expect(state.entities[conversation.id]?.replyWindowExpiresAt).toBe(200000);
+    expect(state.entities[conversation.id]?.messages).toHaveLength(1);
+  });
+
+  it('closes the window when the countdown finishes', () => {
+    let state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, canReply: true, replyWindowExpiresAt: 10 }),
+    );
+
+    state = conversationReducer(state, closeReplyWindow(conversation.id));
+
+    expect(state.entities[conversation.id]?.canReply).toBe(false);
   });
 });
 

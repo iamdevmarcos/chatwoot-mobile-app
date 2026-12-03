@@ -78,13 +78,34 @@ export const resolveMessageMetaLayout = (
 };
 
 const SPACER_GAP = '\u00A0\u00A0';
+const SINGLE_LINE_GAP = '\u00A0\u00A0\u00A0\u00A0';
 const STATUS_GAP = '\u00A0\u00A0\u00A0\u00A0';
 
-export const messageMetaSpacer = (timeLabel: string, showStatus: boolean): string => {
+export const messageMetaSpacer = (
+  timeLabel: string,
+  showStatus: boolean,
+  singleLine = false,
+): string => {
   if (!timeLabel) {
     return '';
   }
-  return `${SPACER_GAP}${timeLabel}${showStatus ? STATUS_GAP : SPACER_GAP}`;
+  const leading = singleLine ? SINGLE_LINE_GAP : SPACER_GAP;
+  return `${leading}${timeLabel}${showStatus ? STATUS_GAP : SPACER_GAP}`;
+};
+
+export const inlineMessageMetaSpacers = (
+  content: string,
+  timeLabel: string,
+  showStatus: boolean,
+): { metaSpacer: string; metaSpacerSingleLine?: string } => {
+  const metaSpacer = messageMetaSpacer(timeLabel, showStatus);
+  if (content.includes('\n') || content.includes('\r')) {
+    return { metaSpacer };
+  }
+  return {
+    metaSpacer,
+    metaSpacerSingleLine: messageMetaSpacer(timeLabel, showStatus, true),
+  };
 };
 
 export type MarkdownTreeNode = {

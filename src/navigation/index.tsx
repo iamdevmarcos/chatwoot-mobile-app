@@ -1,9 +1,10 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   getMessaging,
   getInitialNotification,
+  onMessage,
   onNotificationOpenedApp,
   setBackgroundMessageHandler,
 } from '@react-native-firebase/messaging';
@@ -17,10 +18,15 @@ import { useTailwind } from '@/theme/useTailwind';
 import { DefaultTheme, DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { AppTabs } from './tabs/AppTabs';
 import { OngoingCallBar } from '@/screens/call';
-import { isCallPush } from '@/utils/callNotifications';
+import { isCallCancelPush, isCallPush } from '@/utils/callNotifications';
 import i18n from 'i18n';
 import { navigationRef } from '@/utils/navigationUtils';
-import { findConversationLinkFromPush, findNotificationFromFCM } from '@/utils/pushUtils';
+import { bindNotificationPresses } from '@/utils/pushPresentation';
+import {
+  findConversationLinkFromPush,
+  findNotificationFromFCM,
+  presentForegroundNotification,
+} from '@/utils/pushUtils';
 import { extractConversationIdFromUrl } from '@/utils/conversationUtils';
 import { useAppSelector } from '@/hooks';
 import { selectInstallationUrl, selectLocale } from '@/store/settings/settingsSelectors';
@@ -36,10 +42,10 @@ import { useAppDispatch } from '@/hooks';
 import { APP_FONTS } from '@/theme/fonts';
 import { LoginTransitionProvider } from '@/screens/auth/login-transition/LoginTransition';
 
+bindNotificationPresses();
+
 setBackgroundMessageHandler(getMessaging(), async remoteMessage => {
-  // Native code already handles call pushes.
-  if (isCallPush(remoteMessage.data)) return;
-  console.log('Message handled in the background!', remoteMessage);
+  if (isCallPush(remoteMessage.data) || isCallCancelPush(remoteMessage.data)) return;
 });
 
 export const AppNavigationContainer = () => {
@@ -54,6 +60,17 @@ export const AppNavigationContainer = () => {
   const locale = useAppSelector(selectLocale);
   const currentAccountId = useAppSelector(selectCurrentUserAccountId);
   const isLoggedIn = useAppSelector(selectLoggedIn);
+
+  useEffect(
+    () =>
+      onMessage(getMessaging(), async message => {
+        if (isCallPush(message.data) || isCallCancelPush(message.data)) {
+          return;
+        }
+        await presentForegroundNotification(message);
+      }),
+    [],
+  );
 
   const linking = {
     prefixes: [installationUrl, SSO_CALLBACK_URL],

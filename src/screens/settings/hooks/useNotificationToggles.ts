@@ -55,6 +55,9 @@ export function useNotificationToggles() {
         }),
       )
         .unwrap()
+        .then(data => {
+          setPushFlags(data.selected_push_flags ?? next);
+        })
         .catch(() => {
           setPushFlags(previous);
           showToast({ message: i18n.t('SETTINGS.NOTIFICATIONS_SAVE_ERROR') });

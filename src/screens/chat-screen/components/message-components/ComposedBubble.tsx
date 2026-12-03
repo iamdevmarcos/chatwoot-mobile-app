@@ -13,9 +13,9 @@ import { getMessagesByConversationId } from '@/store/conversation/conversationSe
 import { MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
 import { unixTimestampToReadableTime } from '@/utils';
 import {
+  inlineMessageMetaSpacers,
   isContactOnlyMessage,
   messageMetaLayout,
-  messageMetaSpacer,
 } from '../message-item/messageBubbleLayout';
 import { MarkdownBubble } from './MarkdownBubble';
 import { MessageAttachments } from './MessageAttachments';
@@ -50,9 +50,10 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
   const contactOnly = isContactOnlyMessage(props.item);
   const metaLayout = messageMetaLayout(props.item);
   const flushMedia = metaLayout === 'overlay';
-  const metaSpacer =
+  const metaSpacers =
     metaLayout === 'inline' && content
-      ? messageMetaSpacer(
+      ? inlineMessageMetaSpacers(
+          content,
           unixTimestampToReadableTime(props.item.createdAt),
           !isPrivate &&
             (props.item.messageType === MESSAGE_TYPES.OUTGOING ||
@@ -80,7 +81,8 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
           <MarkdownBubble
             messageContent={content}
             variant={props.variant}
-            metaSpacer={metaSpacer}
+            metaSpacer={metaSpacers?.metaSpacer}
+            metaSpacerSingleLine={metaSpacers?.metaSpacerSingleLine}
           />
         ) : null}
         {isWaitingForMedia && (

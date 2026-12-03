@@ -8,6 +8,16 @@ describe('toggleFlag', () => {
     ]);
   });
 
+  it('lists the push events the server actually sends', () => {
+    expect(Object.values(SETTINGS_PUSH_FLAGS)).toEqual([
+      'push_conversation_creation',
+      'push_conversation_assignment',
+      'push_assigned_conversation_new_message',
+      'push_participating_conversation_new_message',
+      'push_conversation_mention',
+    ]);
+  });
+
   it('removes a flag that is on and keeps the others', () => {
     expect(
       toggleFlag(

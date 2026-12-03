@@ -8,7 +8,7 @@ import { EmailMeta } from './EmailMeta';
 import i18n from '@/i18n';
 import { MESSAGE_TYPES } from '@/constants';
 import { unixTimestampToReadableTime } from '@/utils';
-import { messageMetaLayout, messageMetaSpacer } from '../message-item/messageBubbleLayout';
+import { inlineMessageMetaSpacers, messageMetaLayout } from '../message-item/messageBubbleLayout';
 
 export type TextBubbleProps = {
   item: Message;
@@ -36,9 +36,10 @@ export const TextBubble = (props: TextBubbleProps) => {
   }, []);
 
   const displayContent = hasTranslations && !showOriginal ? translatedText : content || '';
-  const metaSpacer =
+  const metaSpacers =
     messageMetaLayout(messageItem) === 'inline'
-      ? messageMetaSpacer(
+      ? inlineMessageMetaSpacers(
+          displayContent,
           unixTimestampToReadableTime(messageItem.createdAt),
           !isPrivate &&
             (messageItem.messageType === MESSAGE_TYPES.OUTGOING ||
@@ -50,7 +51,12 @@ export const TextBubble = (props: TextBubbleProps) => {
 
   const renderContent = () => (
     <React.Fragment>
-      <MarkdownBubble messageContent={displayContent} variant={variant} metaSpacer={metaSpacer} />
+      <MarkdownBubble
+        messageContent={displayContent}
+        variant={variant}
+        metaSpacer={metaSpacers?.metaSpacer}
+        metaSpacerSingleLine={metaSpacers?.metaSpacerSingleLine}
+      />
       {hasTranslations && (
         <Pressable onPress={toggleTranslation} hitSlop={4}>
           <Animated.Text

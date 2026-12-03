@@ -1,5 +1,10 @@
 import { transformNotification } from '../camelCaseKeys';
-import { findConversationLinkFromPush, findNotificationFromFCM } from '../pushUtils';
+import {
+  conversationIdFromPush,
+  findConversationLinkFromPush,
+  findNotificationFromFCM,
+  shouldPresentForegroundNotification,
+} from '../pushUtils';
 
 describe('findNotificationFromFCM', () => {
   it('should return notification from FCM HTTP v1 message', () => {
@@ -171,5 +176,37 @@ describe('findConversationLinkFromPush', () => {
       currentAccountId: 1,
     });
     expect(result).toBe(undefined);
+  });
+});
+
+const messagePayload = JSON.stringify({
+  data: {
+    notification: {
+      notification_type: 'assigned_conversation_new_message',
+      primary_actor_type: 'Conversation',
+      primary_actor: { id: 42 },
+    },
+  },
+});
+
+describe('shouldPresentForegroundNotification', () => {
+  const message = {
+    notification: { title: 'Nova mensagem', body: 'Oi' },
+    data: { payload: messagePayload },
+  };
+
+  it('shows a message notification when that conversation is not open', () => {
+    expect(conversationIdFromPush(message)).toBe(42);
+    expect(shouldPresentForegroundNotification(message, 7)).toBe(true);
+  });
+
+  it('skips the banner when the conversation is already open', () => {
+    expect(shouldPresentForegroundNotification(message, 42)).toBe(false);
+  });
+
+  it('skips a push that has no title or body', () => {
+    expect(shouldPresentForegroundNotification({ data: { payload: messagePayload } }, 7)).toBe(
+      false,
+    );
   });
 });

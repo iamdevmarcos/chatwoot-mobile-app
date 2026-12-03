@@ -65,7 +65,8 @@ const releasePlayer = async (player: AudioRecorderPlayer) => {
   return true;
 };
 
-export const startPlayer = async (path: string, callback: Callback) => {
+export const startPlayer = async (path: string, callback: Callback, from = 0) => {
+  const origin = Number.isFinite(from) && from > 0 ? from : 0;
   if (currentPath === undefined) {
     currentPath = path;
     currentCallback = callback;
@@ -80,6 +81,13 @@ export const startPlayer = async (path: string, callback: Callback) => {
     currentCallback = callback;
   }
 
+  if (audioRecorderPlayer && origin > 0) {
+    currentPosition = origin;
+    await audioRecorderPlayer.seekToPlayer(origin);
+    await resumePlayer();
+    return;
+  }
+
   const shouldBeResumed = currentPath === path && currentPosition > 0;
 
   if (shouldBeResumed) {
@@ -87,7 +95,8 @@ export const startPlayer = async (path: string, callback: Callback) => {
     return;
   }
 
-  await play(path);
+  currentPosition = origin;
+  await play(path, origin);
   currentCallback({
     status: AudioStatus.STARTED,
   });
@@ -107,11 +116,12 @@ export const resumePlayer = async () => {
   currentCallback({ status: AudioStatus.RESUMED });
 };
 
-// Seek completion can precede progress events.
 export const seekTo = async (position: number) => {
+  if (!audioRecorderPlayer || !Number.isFinite(position) || position < 0) return false;
   currentPosition = position;
-  await audioRecorderPlayer?.seekToPlayer(position);
+  await audioRecorderPlayer.seekToPlayer(position);
   currentCallback({ status: AudioStatus.PLAYING });
+  return true;
 };
 
 export const stopPlayer = async () => {

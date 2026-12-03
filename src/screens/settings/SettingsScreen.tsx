@@ -224,6 +224,22 @@ const SettingsScreen = () => {
               onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.assignedToMe),
             },
             {
+              key: 'assigned-message',
+              title: i18n.t('SETTINGS.NOTIFICATION_ASSIGNED_MESSAGE'),
+              icon: <NotificationIcon />,
+              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.assignedMessage),
+              disabled: !notifications.ready,
+              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.assignedMessage),
+            },
+            {
+              key: 'participating-message',
+              title: i18n.t('SETTINGS.NOTIFICATION_PARTICIPATING_MESSAGE'),
+              icon: <NotificationIcon />,
+              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.participatingMessage),
+              disabled: !notifications.ready,
+              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.participatingMessage),
+            },
+            {
               key: 'mentions',
               title: i18n.t('SETTINGS.NOTIFICATION_MENTION'),
               icon: <NotificationIcon />,

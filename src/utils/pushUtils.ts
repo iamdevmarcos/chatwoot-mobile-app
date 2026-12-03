@@ -1,24 +1,39 @@
 import { Platform } from 'react-native';
 import { NOTIFICATION_TYPES } from '@/constants';
 import { Notification } from '@/types/Notification';
+import { navigationRef } from '@/utils/navigationUtils';
+import { transformNotification } from '@/utils/camelCaseKeys';
 
-let notifee: typeof import('@notifee/react-native').default | undefined;
+const ANDROID_CHANNEL_ID = 'default';
 
-if (Platform.OS === 'ios') {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  notifee = require('@notifee/react-native')
-    .default as typeof import('@notifee/react-native').default;
-}
+type NotifeeModule = typeof import('@notifee/react-native');
+
+let notifeeModule: NotifeeModule | undefined;
+
+const loadNotifee = (): NotifeeModule | undefined => {
+  if (notifeeModule) {
+    return notifeeModule;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    notifeeModule = require('@notifee/react-native') as NotifeeModule;
+    return notifeeModule;
+  } catch {
+    return undefined;
+  }
+};
+
+const notifee = () => loadNotifee()?.default;
 
 export const clearAllDeliveredNotifications = async () => {
-  if (Platform.OS === 'ios' && notifee) {
-    await notifee.cancelAllNotifications();
+  if (Platform.OS === 'ios') {
+    await notifee()?.cancelAllNotifications();
   }
 };
 
 export const updateBadgeCount = async ({ count = 0 }) => {
-  if (Platform.OS === 'ios' && count >= 0 && notifee) {
-    await notifee.setBadgeCount(count);
+  if (Platform.OS === 'ios' && count >= 0) {
+    await notifee()?.setBadgeCount(count);
   }
 };
 
@@ -78,4 +93,83 @@ export const findNotificationFromFCM = ({ message }: { message: FCMMessage }) =>
   }
   // FCM legacy. It will be deprecated soon
   return parseJSON(message?.data?.notification);
+};
+
+export type ForegroundPush = FCMMessage & {
+  notification?: { title?: string; body?: string };
+};
+
+export const conversationIdFromPush = (message: FCMMessage): number | null => {
+  const raw = findNotificationFromFCM({ message });
+  if (!raw) {
+    return null;
+  }
+  const notification = transformNotification(raw);
+  if (notification.primaryActorType === 'Conversation') {
+    return notification.primaryActor?.id ?? null;
+  }
+  if (notification.primaryActorType === 'Message') {
+    return notification.primaryActor?.conversationId ?? null;
+  }
+  return null;
+};
+
+export const shouldPresentForegroundNotification = (
+  message: ForegroundPush,
+  openConversationId?: number,
+) => {
+  const kind = (message.data as { type?: string } | undefined)?.type;
+  if (kind === 'voice_call.incoming' || kind === 'voice_call.cancel') {
+    return false;
+  }
+  if (!message.notification?.title && !message.notification?.body) {
+    return false;
+  }
+  const conversationId = conversationIdFromPush(message);
+  return conversationId == null || conversationId !== openConversationId;
+};
+
+const openConversationId = () => {
+  const route = navigationRef.current?.getCurrentRoute();
+  if (route?.name !== 'ChatScreen') {
+    return undefined;
+  }
+  const conversationId = (route.params as { conversationId?: number } | undefined)?.conversationId;
+  return typeof conversationId === 'number' ? conversationId : undefined;
+};
+
+export const presentForegroundNotification = async (message: ForegroundPush) => {
+  if (!shouldPresentForegroundNotification(message, openConversationId())) {
+    return;
+  }
+  const loaded = loadNotifee();
+  if (!loaded) {
+    return;
+  }
+  try {
+    if (Platform.OS === 'android') {
+      await loaded.default.createChannel({
+        id: ANDROID_CHANNEL_ID,
+        name: 'Default',
+        importance: loaded.AndroidImportance.HIGH,
+        sound: 'default',
+      });
+    }
+    await loaded.default.displayNotification({
+      title: message.notification?.title,
+      body: message.notification?.body,
+      data: { payload: message.data?.payload ?? '' },
+      android: {
+        channelId: ANDROID_CHANNEL_ID,
+        pressAction: { id: 'default' },
+        sound: 'default',
+      },
+      ios: {
+        sound: 'default',
+        foregroundPresentationOptions: { banner: true, list: true, sound: true },
+      },
+    });
+  } catch {
+    return;
+  }
 };

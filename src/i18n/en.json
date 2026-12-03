@@ -205,6 +205,18 @@
       "CLOSE": "Close",
       "SEND": "Send"
     },
+    "REPLY_WINDOW": {
+      "DAYS": "%{count}d",
+      "HOURS": "%{count}h",
+      "MINUTES": "%{count}min",
+      "SECONDS": "%{count}s",
+      "TODAY": "The reply window closes in %{remaining} (at %{time}).",
+      "OTHER_DAY": "The reply window closes in %{remaining} (%{date} at %{time}).",
+      "CLOSED": "Window closed",
+      "CLOSED_TITLE": "Reply window closed.",
+      "CLOSED_BODY": "24 hours have passed since the customer's last message. Send an approved template to resume the conversation.",
+      "SEND_TEMPLATE": "Send template"
+    },
     "TYPING": {
       "ONE": "%{user} is typing",
       "TWO": "%{user} and %{secondUser} are typing",
@@ -420,7 +432,8 @@
         "CONTENT": "Picture message"
       },
       "audio": {
-        "CONTENT": "Audio message"
+        "CONTENT": "Audio message",
+        "SEEK": "Audio position"
       },
       "video": {
         "CONTENT": "Video message"
@@ -606,7 +619,9 @@
     "SERVICE": "Service",
     "MESSAGE_SIGNATURE": "Message signature",
     "NOTIFICATION_NEW_CONVERSATION": "New conversation",
-    "NOTIFICATION_ASSIGNED": "Message assigned to me",
+    "NOTIFICATION_ASSIGNED": "Conversation assigned to me",
+    "NOTIFICATION_ASSIGNED_MESSAGE": "New message in an assigned conversation",
+    "NOTIFICATION_PARTICIPATING_MESSAGE": "New message in a conversation I follow",
     "NOTIFICATION_MENTION": "Mentions",
     "THEME": "Theme",
     "PRIVACY": "Privacy",

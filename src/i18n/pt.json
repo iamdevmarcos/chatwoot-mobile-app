@@ -120,6 +120,18 @@
     "TODAY": "Hoje",
     "YESTERDAY": "Ontem",
     "TYPE_MESSAGE": "Escreva a sua mensagem",
+    "REPLY_WINDOW": {
+      "DAYS": "%{count}d",
+      "HOURS": "%{count}h",
+      "MINUTES": "%{count}min",
+      "SECONDS": "%{count}s",
+      "TODAY": "A janela de resposta fecha em %{remaining} (às %{time}).",
+      "OTHER_DAY": "A janela de resposta fecha em %{remaining} (%{date} às %{time}).",
+      "CLOSED": "Janela fechada",
+      "CLOSED_TITLE": "Janela de resposta fechada.",
+      "CLOSED_BODY": "Passaram 24h desde a última mensagem do cliente. Envie um template aprovado para retomar a conversa.",
+      "SEND_TEMPLATE": "Enviar template"
+    },
     "TYPING": "escrevendo",
     "ALL_CONVERSATION_LOADED": "Todas as conversas carregadas",
     "ASSIGN": "Atribuir conversa",

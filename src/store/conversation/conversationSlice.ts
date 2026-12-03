@@ -2,6 +2,7 @@ import { createSlice, createEntityAdapter } from '@reduxjs/toolkit';
 import { Conversation } from '@/types/Conversation';
 import { conversationActions } from './conversationActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
+import { applyIncomingReplyWindow } from '@/utils/replyWindow';
 
 import { CONTENT_TYPES, MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
 import { Agent, Message, Team } from '@/types';
@@ -221,9 +222,8 @@ const conversationSlice = createSlice({
       if (!conversation) {
         return;
       }
-      // If the message type is incoming, set the can reply to true
       if (message.messageType === MESSAGE_TYPES.INCOMING) {
-        conversation.canReply = true;
+        applyIncomingReplyWindow(conversation, message.createdAt);
       }
       // Check message is already present in the conversation
       const pendingMessageIndex = findPendingMessageIndex(conversation, message);
@@ -236,6 +236,11 @@ const conversationSlice = createSlice({
       }
       conversation.timestamp = message.createdAt;
       conversation.unreadCount = (message as Message).conversation?.unreadCount || 0;
+    },
+    closeReplyWindow: (state, action: { payload: number }) => {
+      const conversation = state.entities[action.payload];
+      if (!conversation) return;
+      conversation.canReply = false;
     },
     updateConversationLastActivity: (state, action) => {
       const { conversationId, lastActivityAt } = action.payload;
@@ -540,6 +545,7 @@ export const {
   updateConversationLastActivity,
   addOrUpdateMessage,
   addConversation,
+  closeReplyWindow,
 } = conversationSlice.actions;
 
 export default conversationSlice.reducer;

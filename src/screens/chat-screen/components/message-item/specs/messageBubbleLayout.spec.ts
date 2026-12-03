@@ -1,4 +1,5 @@
 import {
+  inlineMessageMetaSpacers,
   lastTextGroupKey,
   messageMetaLayout,
   messageMetaSpacer,
@@ -108,6 +109,26 @@ describe('messageMetaSpacer', () => {
   it('reserves only the time when there is no status icon', () => {
     expect(messageMetaSpacer('08:53 AM', false)).toBe('\u00A0\u00A008:53 AM\u00A0\u00A0');
     expect(messageMetaSpacer('', true)).toBe('');
+  });
+
+  it('leaves a wider gap before the time when the message stays on one line', () => {
+    expect(messageMetaSpacer('08:53 AM', true, true)).toBe(
+      '\u00A0\u00A0\u00A0\u00A008:53 AM\u00A0\u00A0\u00A0\u00A0',
+    );
+    expect(messageMetaSpacer('08:53 AM', false, true)).toBe(
+      '\u00A0\u00A0\u00A0\u00A008:53 AM\u00A0\u00A0',
+    );
+  });
+});
+
+describe('inlineMessageMetaSpacers', () => {
+  it('offers the wider gap only when the text has no line break', () => {
+    expect(inlineMessageMetaSpacers('Oi', '08:53 AM', false).metaSpacerSingleLine).toBe(
+      messageMetaSpacer('08:53 AM', false, true),
+    );
+    expect(
+      inlineMessageMetaSpacers('Oi\nTudo bem?', '08:53 AM', false).metaSpacerSingleLine,
+    ).toBeUndefined();
   });
 });
 

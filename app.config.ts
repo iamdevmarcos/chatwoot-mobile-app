@@ -1,5 +1,17 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { ConfigContext, ExpoConfig } from 'expo/config';
+
 const noPush = process.env.NO_PUSH === 'true';
+
+const googleServicesFile = (configured: string | undefined, fallback: string) => {
+  const candidate = configured || fallback;
+  if (!candidate) {
+    return undefined;
+  }
+  const absolute = candidate.startsWith('/') ? candidate : join(__dirname, candidate);
+  return existsSync(absolute) ? absolute : undefined;
+};
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   return {
@@ -26,8 +38,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         UIBackgroundModes: ['fetch', 'remote-notification', 'audio', 'voip'],
         ITSAppUsesNonExemptEncryption: false,
       },
-      // Please use the relative path to the google-services.json file
-      googleServicesFile: process.env.EXPO_PUBLIC_IOS_GOOGLE_SERVICES_FILE || undefined,
+      googleServicesFile: googleServicesFile(
+        process.env.EXPO_PUBLIC_IOS_GOOGLE_SERVICES_FILE,
+        './GoogleService-Info.plist',
+      ),
       entitlements: noPush ? {} : { 'aps-environment': 'production' },
       associatedDomains: noPush ? undefined : ['applinks:app.chatwoot.com'],
     },
@@ -47,8 +61,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'android.permission.FOREGROUND_SERVICE_MICROPHONE',
         'android.permission.MANAGE_OWN_CALLS',
       ],
-      // Please use the relative path to the google-services.json file
-      googleServicesFile: process.env.EXPO_PUBLIC_ANDROID_GOOGLE_SERVICES_FILE || undefined,
+      googleServicesFile: googleServicesFile(
+        process.env.EXPO_PUBLIC_ANDROID_GOOGLE_SERVICES_FILE,
+        './google-services.json',
+      ),
       intentFilters: [
         {
           action: 'VIEW',

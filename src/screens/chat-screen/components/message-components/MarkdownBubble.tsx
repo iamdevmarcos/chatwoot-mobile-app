@@ -16,6 +16,7 @@ type MarkdownBubbleProps = {
   messageContent: string;
   variant: string;
   metaSpacer?: string;
+  metaSpacerSingleLine?: string;
 };
 
 const spacerStyle = {
@@ -117,10 +118,18 @@ const getStyles = (variant: string, tailwind: ThemeTailwind) => {
 
 export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
   const tailwind = useTailwind();
-  const { variant, metaSpacer } = props;
+  const { variant, metaSpacer, metaSpacerSingleLine } = props;
   const text = expandTabs(props.messageContent);
+  const spacerKey = `${text}\0${metaSpacer ?? ''}\0${metaSpacerSingleLine ?? ''}`;
+  const [trackedSpacerKey, setTrackedSpacerKey] = React.useState(spacerKey);
+  const [compact, setCompact] = React.useState(false);
+  if (trackedSpacerKey !== spacerKey) {
+    setTrackedSpacerKey(spacerKey);
+    setCompact(false);
+  }
+  const activeSpacer = compact || !metaSpacerSingleLine ? metaSpacer : metaSpacerSingleLine;
   const rules = React.useMemo(() => {
-    if (!metaSpacer) {
+    if (!activeSpacer) {
       return undefined;
     }
 
@@ -136,14 +145,25 @@ export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
         const isLast = !root || node.key === lastTextGroupKey(root);
 
         return (
-          <Text key={node.key} style={styles.textgroup}>
+          <Text
+            key={node.key}
+            style={styles.textgroup}
+            onTextLayout={
+              isLast && metaSpacerSingleLine
+                ? event => {
+                    if (event.nativeEvent.lines.length > 1) {
+                      setCompact(true);
+                    }
+                  }
+                : undefined
+            }>
             {children}
-            {isLast ? <Text style={spacerStyle}>{metaSpacer}</Text> : null}
+            {isLast ? <Text style={spacerStyle}>{activeSpacer}</Text> : null}
           </Text>
         );
       },
     };
-  }, [metaSpacer]);
+  }, [activeSpacer, metaSpacerSingleLine]);
 
   return (
     <Markdown

@@ -51,17 +51,15 @@ const SliderWithState = (args: SliderProps) => {
     currentPosition.value = position;
   };
 
-  const handlePause = () => {
-    console.log('Audio paused');
-  };
-
   return (
     <Slider
       {...args}
+      accessibilityLabel="Audio position"
       currentPosition={currentPosition}
       totalDuration={totalDuration}
       manualSeekTo={handleManualSeek}
-      pauseAudio={handlePause}
+      onScrubCancel={() => undefined}
+      onScrubStart={() => undefined}
     />
   );
 };
@@ -83,17 +81,15 @@ const HalfwayProgressSlider = (args: SliderProps) => {
     currentPosition.value = position;
   };
 
-  const handlePause = () => {
-    console.log('Audio paused');
-  };
-
   return (
     <Slider
       {...args}
+      accessibilityLabel="Audio position"
       currentPosition={currentPosition}
       totalDuration={totalDuration}
       manualSeekTo={handleManualSeek}
-      pauseAudio={handlePause}
+      onScrubCancel={() => undefined}
+      onScrubStart={() => undefined}
     />
   );
 };

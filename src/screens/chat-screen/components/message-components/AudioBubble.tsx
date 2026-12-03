@@ -29,6 +29,9 @@ import { preparePlayableAudio } from '@/utils/audioConverter';
 import { iosNeedsConversion } from '@/utils/audioSource';
 import { audioControlTheme } from './audioBubbleTheme';
 
+const SEEK_APPLY_TOLERANCE_MS = 350;
+const SEEK_GUARD_MS = 800;
+
 // eslint-disable-next-line react/display-name
 export const PlayIcon = React.memo(({ fill, fillOpacity }: IconProps) => {
   return (
@@ -74,19 +77,56 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
 
   const currentPosition = useSharedValue(0);
   const totalDuration = useSharedValue(0);
+  const pendingSeek = React.useRef<number | null>(null);
+  const holdProgress = React.useRef(false);
+  const seekGuard = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resumeAfterScrub = React.useRef(false);
+
+  const clearSeekGuard = useCallback(() => {
+    if (seekGuard.current) clearTimeout(seekGuard.current);
+    seekGuard.current = null;
+  }, []);
+
+  const armSeekGuard = useCallback(
+    (position: number) => {
+      pendingSeek.current = position;
+      holdProgress.current = true;
+      clearSeekGuard();
+      seekGuard.current = setTimeout(() => {
+        if (pendingSeek.current === position) {
+          pendingSeek.current = null;
+          holdProgress.current = false;
+        }
+      }, SEEK_GUARD_MS);
+    },
+    [clearSeekGuard],
+  );
 
   const audioPlayBackStatus = useCallback<Callback>(
     ({ status, data: playBackData }) => {
+      if (status === AudioStatus.STOPPED) {
+        pendingSeek.current = null;
+        holdProgress.current = false;
+      }
       if (status === AudioStatus.PAUSED && playBackData) setAudioPlaying(false);
-      if (playBackData) {
-        currentPosition.value = playBackData.currentPosition;
+      if (!playBackData) return;
+      const target = pendingSeek.current;
+      const waitingForSeek =
+        holdProgress.current &&
+        (target === null ||
+          Math.abs(playBackData.currentPosition - target) > SEEK_APPLY_TOLERANCE_MS);
+      if (waitingForSeek) {
         totalDuration.value = playBackData.duration;
-        if (playBackData.currentPosition === playBackData.duration) {
-          currentPosition.value = 0;
-          totalDuration.value = 0;
-          setAudioPlaying(false);
-          dispatch(setCurrentPlayingAudioSrc(''));
-        }
+        return;
+      }
+      pendingSeek.current = null;
+      holdProgress.current = false;
+      currentPosition.value = playBackData.currentPosition;
+      totalDuration.value = playBackData.duration;
+      if (playBackData.duration > 0 && playBackData.currentPosition === playBackData.duration) {
+        currentPosition.value = 0;
+        setAudioPlaying(false);
+        dispatch(setCurrentPlayingAudioSrc(''));
       }
     },
     [currentPosition, totalDuration, dispatch],
@@ -149,15 +189,55 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     }
   }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying, dispatch, audioPlayBackStatus]);
 
-  const manualSeekTo = useCallback(async (manualSeekPosition: number) => {
-    seekTo(manualSeekPosition).then(() => {
-      resumePlayer();
-    });
+  const beginScrub = useCallback(() => {
+    holdProgress.current = true;
+    resumeAfterScrub.current = currentPlayingAudioSrc === convertedAudioSrc && isAudioPlaying;
+    if (resumeAfterScrub.current) {
+      pausePlayer();
+    }
+  }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying]);
+
+  const cancelScrub = useCallback(() => {
+    if (pendingSeek.current !== null) return;
+    holdProgress.current = false;
   }, []);
 
-  const pauseAudio = useCallback(async () => {
-    await pausePlayer();
-  }, []);
+  const manualSeekTo = useCallback(
+    async (manualSeekPosition: number) => {
+      if (!Number.isFinite(manualSeekPosition) || manualSeekPosition < 0) return;
+      const resume = resumeAfterScrub.current;
+      resumeAfterScrub.current = false;
+      armSeekGuard(manualSeekPosition);
+      currentPosition.value = manualSeekPosition;
+      const isThisClip = currentPlayingAudioSrc === convertedAudioSrc;
+      if (isThisClip) {
+        const moved = await seekTo(manualSeekPosition);
+        if (moved) {
+          if (resume) {
+            await resumePlayer();
+            setAudioPlaying(true);
+          }
+          return;
+        }
+      }
+      setIsSoundLoading(true);
+      try {
+        await startPlayer(convertedAudioSrc, audioPlayBackStatus, manualSeekPosition);
+        setAudioPlaying(true);
+        dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
+      } finally {
+        setIsSoundLoading(false);
+      }
+    },
+    [
+      armSeekGuard,
+      audioPlayBackStatus,
+      convertedAudioSrc,
+      currentPlayingAudioSrc,
+      currentPosition,
+      dispatch,
+    ],
+  );
 
   const isCurrentAudioSrcPlaying = useMemo(
     () => currentPlayingAudioSrc === convertedAudioSrc && isAudioPlaying,
@@ -165,14 +245,15 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   );
 
   useEffect(() => {
-    if (currentPlayingAudioSrc !== audioSrc) {
+    if (currentPlayingAudioSrc && currentPlayingAudioSrc !== convertedAudioSrc) {
       currentPosition.value = 0;
       totalDuration.value = 0;
     }
-  }, [currentPlayingAudioSrc, audioSrc, currentPosition, totalDuration]);
+  }, [currentPlayingAudioSrc, convertedAudioSrc, currentPosition, totalDuration]);
 
   useEffect(() => {
     return () => {
+      clearSeekGuard();
       stopPlayer()
         .then()
         .finally(() => {
@@ -180,7 +261,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
           dispatch(setCurrentPlayingAudioSrc(''));
         });
     };
-  }, [dispatch]);
+  }, [clearSeekGuard, dispatch]);
 
   const sliderProps = useMemo(
     () => ({
@@ -188,11 +269,13 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
       filledTrackColor: controls.filledTrackColor,
       knobStyle: controls.knobStyle,
       manualSeekTo,
+      onScrubStart: beginScrub,
+      onScrubCancel: cancelScrub,
       currentPosition,
       totalDuration,
-      pauseAudio,
+      accessibilityLabel: i18n.t('CONVERSATION.ATTACHMENTS.audio.SEEK'),
     }),
-    [controls, manualSeekTo, currentPosition, totalDuration, pauseAudio],
+    [controls, manualSeekTo, beginScrub, cancelScrub, currentPosition, totalDuration],
   );
 
   if (hasConversionFailed) {
