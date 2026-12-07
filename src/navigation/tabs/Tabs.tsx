@@ -2,6 +2,7 @@ import { useTailwind } from '@/theme/useTailwind';
 import { useCallback, useEffect, useRef } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import i18n from '@/i18n';
 import { authActions } from '@/store/auth/authActions';
 import { logout } from '@/store/auth/authSlice';
 import { setSentryUser } from '@/utils/sentryUtils';
@@ -223,11 +224,23 @@ export const Tabs = () => {
         {hasConversationPermission && (
           <Tab.Screen
             name="Conversations"
-            options={{ headerShown: false }}
+            options={{
+              headerShown: false,
+              tabBarAccessibilityLabel: i18n.t('FOOTER.CONVERSATION'),
+              tabBarTestID: 'tab-conversations',
+            }}
             component={ConversationStack}
           />
         )}
-        <Tab.Screen name="Settings" options={{ headerShown: false }} component={SettingsStack} />
+        <Tab.Screen
+          name="Settings"
+          options={{
+            headerShown: false,
+            tabBarAccessibilityLabel: i18n.t('FOOTER.SETTINGS'),
+            tabBarTestID: 'tab-settings',
+          }}
+          component={SettingsStack}
+        />
       </Tab.Navigator>
     </SideToolbarProvider>
   );

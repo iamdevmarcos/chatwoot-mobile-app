@@ -1,0 +1,14 @@
+appId: com.criachat.app
+---
+- runFlow: subflows/launch-login.yaml
+- assertVisible: Entre para acompanhar suas conversas e assumir quando precisar.
+- assertVisible: Digite seu e-mail
+- assertVisible: Sua senha
+- assertVisible:
+    id: login-submit
+- assertVisible: Entrar
+- assertVisible:
+    id: login-forgot-password
+- assertVisible: Esqueci minha senha
+- assertVisible: Termos de uso
+- assertVisible: Política de privacidade

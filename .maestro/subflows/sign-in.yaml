@@ -1,0 +1,16 @@
+appId: com.criachat.app
+---
+- runFlow: launch-login.yaml
+- tapOn:
+    id: login-email
+- inputText: ${MAESTRO_EMAIL}
+- tapOn:
+    id: login-password
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- runFlow: dismiss-system-prompts.yaml
+- extendedWaitUntil:
+    visible: Conversas
+    timeout: 45000

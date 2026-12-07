@@ -1,0 +1,27 @@
+appId: com.criachat.app
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: tab-settings
+- extendedWaitUntil:
+    visible: Editar perfil
+    timeout: 15000
+- assertVisible: Alterar senha
+- assertVisible: Sair
+- tapOn: Sair
+- extendedWaitUntil:
+    visible: 'Sair da conta\?'
+    timeout: 10000
+- tapOn: Cancelar
+- assertVisible: Editar perfil
+- assertNotVisible: 'Sair da conta\?'
+- tapOn: Sair
+- extendedWaitUntil:
+    visible: 'Sair da conta\?'
+    timeout: 10000
+- tapOn: Sair
+- extendedWaitUntil:
+    visible:
+      id: login-email
+    timeout: 30000
+- assertVisible: Acesse sua conta

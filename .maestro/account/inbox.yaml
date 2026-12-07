@@ -1,0 +1,101 @@
+appId: com.criachat.app
+---
+- runFlow: ../subflows/sign-in.yaml
+- assertVisible:
+    id: conversation-search
+- assertVisible: Filtros
+- tapOn:
+    text: 'Minhas.*'
+    optional: true
+- assertVisible: Conversas
+- tapOn:
+    text: 'Não atribuídas.*'
+    optional: true
+- tapOn:
+    text: 'Todas.*'
+    optional: true
+- tapOn:
+    id: conversation-search
+- inputText: z
+- hideKeyboard
+- assertNotVisible: Nenhum resultado para
+- tapOn:
+    id: conversation-search
+- eraseText
+- inputText: zzzzmaestroxyz
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Nenhum resultado para
+    timeout: 20000
+- tapOn: Limpar busca
+- assertNotVisible: Nenhum resultado para
+- extendedWaitUntil:
+    visible:
+      id: conversation-row
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: conversation-row
+    commands:
+      - tapOn:
+          id: conversation-row
+      - extendedWaitUntil:
+          visible: Voltar
+          timeout: 20000
+      - tapOn:
+          text: "^Mais$"
+      - assertVisible: Buscar na conversa
+      - tapOn: Buscar na conversa
+      - assertVisible: Buscar mensagens e arquivos
+      - tapOn: Buscar mensagens e arquivos
+      - inputText: zzzzmaestroxyz
+      - hideKeyboard
+      - extendedWaitUntil:
+          visible: Nenhum resultado
+          timeout: 15000
+      - swipe:
+          direction: DOWN
+      - tapOn:
+          text: "^Mais$"
+      - tapOn:
+          text: "^Adiar$"
+      - assertVisible: Adiar conversa
+      - assertVisible: Até amanhã
+      - swipe:
+          direction: DOWN
+      - assertNotVisible: Até a próxima semana
+      - tapOn: Voltar
+      - assertVisible: Conversas
+      - longPressOn:
+          id: conversation-row
+      - extendedWaitUntil:
+          visible: 'Marcar como.*'
+          timeout: 8000
+      - tapOn:
+          point: "50%,15%"
+- runFlow:
+    when:
+      notVisible:
+        id: conversation-row
+    commands:
+      - assertVisible:
+          id: conversation-empty
+      - assertVisible: 'Fila zerada!'
+- tapOn: Filtros
+- assertVisible: Abertas
+- assertVisible: Resolvidas
+- assertVisible: 'Recentes primeiro'
+- assertVisible: 'Antigas primeiro'
+- tapOn: Canais
+- assertVisible: Voltar
+- tapOn: Voltar
+- tapOn: 'Mais filtros'
+- assertVisible: 'Não atendidas'
+- tapOn: Voltar
+- tapOn: 'Antigas primeiro'
+- tapOn: Limpar
+- tapOn: 'Aplicar filtros'
+- assertVisible: Conversas
+- assertNotVisible: 'Aplicar filtros'

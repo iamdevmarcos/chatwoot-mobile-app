@@ -40,6 +40,7 @@ export function ConversationSearchField({
       }}>
       <SearchGlyph color={palette.muted} size={16} />
       <TextInput
+        testID="conversation-search"
         value={value}
         onChangeText={onChangeText}
         onFocus={onFocus}

@@ -1,0 +1,30 @@
+appId: com.criachat.app
+---
+- runFlow: subflows/launch-login.yaml
+- tapOn:
+    id: login-email
+- inputText: sem-arroba
+- tapOn:
+    id: login-password
+- inputText: "12345"
+- hideKeyboard
+- assertVisible:
+    id: login-submit
+    enabled: false
+- assertVisible: Acesse sua conta
+- tapOn:
+    id: login-email
+- eraseText: 20
+- inputText: pessoa@exemplo.com
+- tapOn:
+    id: login-password
+- eraseText: 20
+- inputText: "123456"
+- hideKeyboard
+- assertVisible:
+    id: login-submit
+    enabled: true
+- tapOn: Mostrar senha
+- assertVisible: Ocultar senha
+- tapOn: Ocultar senha
+- assertVisible: Mostrar senha

@@ -16,6 +16,7 @@ export const AppearancePicker = () => {
       {(['system', 'light', 'dark'] as Theme[]).map((theme, index) => (
         <Pressable
           key={theme}
+          testID={`theme-${theme}`}
           accessibilityRole="radio"
           accessibilityState={{ checked: selected === theme }}
           onPress={() => dispatch(setTheme(theme))}

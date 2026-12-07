@@ -81,6 +81,7 @@ const EditProfileScreen = () => {
       </View>
       <Animated.View style={tailwind.style('mx-4 rounded-[13px] bg-white overflow-hidden')}>
         <ProfileField
+          testID="profile-name"
           label={i18n.t('SETTINGS.NAME')}
           value={name}
           onChangeText={setName}
@@ -95,6 +96,7 @@ const EditProfileScreen = () => {
           placeholder={i18n.t('SETTINGS.DISPLAY_NAME_HINT')}
         />
         <ProfileField
+          testID="profile-email"
           label={i18n.t('SETTINGS.EMAIL')}
           value={email}
           onChangeText={setEmail}

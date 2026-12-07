@@ -1,0 +1,107 @@
+appId: com.criachat.app
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: tab-settings
+- extendedWaitUntil:
+    visible: Editar perfil
+    timeout: 15000
+- tapOn: Editar perfil
+- assertVisible: Nome
+- assertVisible: 'Nome de exibição'
+- assertVisible: E-mail
+- tapOn:
+    id: profile-email
+- eraseText: 80
+- inputText: invalido
+- hideKeyboard
+- tapOn: Salvar
+- assertVisible: 'Informe um e-mail válido.'
+- tapOn:
+    id: profile-name
+- eraseText: 80
+- hideKeyboard
+- tapOn: Salvar
+- assertVisible: 'Informe seu nome.'
+- tapOn: Voltar
+- assertVisible: Editar perfil
+- tapOn: 'Alterar senha'
+- assertVisible: 'Pelo menos 6 caracteres, com maiúscula, minúscula, número e símbolo.'
+- tapOn: Salvar
+- assertVisible: 'Informe a senha atual.'
+- tapOn:
+    id: password-current
+- inputText: senha-atual
+- tapOn:
+    id: password-new
+- inputText: curta
+- tapOn:
+    id: password-confirm
+- inputText: curta
+- hideKeyboard
+- tapOn: Salvar
+- assertVisible: 'A nova senha não atende aos requisitos.'
+- tapOn:
+    id: password-new
+- eraseText: 20
+- inputText: 'Aa1!aaaa'
+- tapOn:
+    id: password-confirm
+- eraseText: 20
+- inputText: 'Bb1!bbbb'
+- hideKeyboard
+- tapOn: Salvar
+- assertVisible: 'A confirmação não confere com a nova senha.'
+- tapOn: 'Não lembra a senha atual?'
+- extendedWaitUntil:
+    visible: 'Enviar link de redefinição\?'
+    timeout: 10000
+- tapOn: Cancelar
+- assertNotVisible: 'Enviar link de redefinição\?'
+- tapOn: Voltar
+- scrollUntilVisible:
+    element: Status
+    direction: DOWN
+- tapOn: Status
+- assertVisible: 'Defina como'
+- assertVisible: Online
+- assertVisible: Ocupado
+- assertVisible: Offline
+- swipe:
+    direction: DOWN
+- scrollUntilVisible:
+    element: 'Assinatura de mensagem'
+    direction: DOWN
+- tapOn: 'Assinatura de mensagem'
+- assertVisible: 'Entra no fim das mensagens que você envia.'
+- assertVisible: 'Escreva sua assinatura'
+- tapOn: Voltar
+- scrollUntilVisible:
+    element: 'Nova conversa'
+    direction: DOWN
+- assertVisible: 'Conversa atribuída a mim'
+- assertVisible: 'Nova mensagem na conversa atribuída'
+- assertVisible: 'Nova mensagem em conversa que participo'
+- scrollUntilVisible:
+    element: Menções
+    direction: DOWN
+- scrollUntilVisible:
+    element: Tema
+    direction: DOWN
+- tapOn: Tema
+- assertVisible: Claro
+- assertVisible: Escuro
+- assertVisible: 'Automático segue a aparência do aparelho.'
+- tapOn:
+    id: theme-dark
+- tapOn:
+    id: theme-system
+- tapOn: Voltar
+- scrollUntilVisible:
+    element: 'Política de privacidade e termos'
+    direction: DOWN
+- assertVisible: 'Permissões do app'
+- scrollUntilVisible:
+    element: 'Enviar feedback ou reportar bug'
+    direction: DOWN
+- assertVisible: Sair

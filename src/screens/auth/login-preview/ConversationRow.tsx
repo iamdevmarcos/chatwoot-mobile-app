@@ -129,6 +129,7 @@ export function ConversationRow({
 
   return (
     <Pressable
+      testID="conversation-row"
       accessibilityRole="button"
       accessibilityLabel={conversation.title}
       onPress={openConversation}

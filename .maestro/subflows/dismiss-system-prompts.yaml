@@ -1,0 +1,8 @@
+appId: com.criachat.app
+---
+- repeat:
+    times: 5
+    commands:
+      - tapOn:
+          text: 'Não Permitir|Don''t Allow|Não permitir|Don''t allow'
+          optional: true

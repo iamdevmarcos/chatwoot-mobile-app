@@ -1,0 +1,5 @@
+flows:
+  - login-screen.yaml
+  - login-validation.yaml
+  - login-forgot-password.yaml
+  - login-invalid-credentials.yaml

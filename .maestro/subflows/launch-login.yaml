@@ -1,0 +1,13 @@
+appId: com.criachat.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      all: deny
+- runFlow: dismiss-system-prompts.yaml
+- extendedWaitUntil:
+    visible:
+      id: login-email
+    timeout: 30000
+- assertVisible: Acesse sua conta

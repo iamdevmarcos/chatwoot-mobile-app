@@ -9,6 +9,8 @@
     "ios": "expo run:ios",
     "clean": "watchman watch-del-all && yarn cache clean",
     "test": "jest",
+    "test:e2e": "maestro test .maestro",
+    "test:e2e:account": "maestro test .maestro/account",
     "lint": "eslint .",
     "generate": "npx expo prebuild --clean",
     "generate:soft": "npx expo prebuild",

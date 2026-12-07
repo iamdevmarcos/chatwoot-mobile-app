@@ -47,6 +47,7 @@ const MessageSignatureScreen = () => {
           underlineColorAndroid="transparent"
           value={signature}
           onChangeText={setSignature}
+          testID="signature-input"
           placeholder={i18n.t('SETTINGS.SIGNATURE_PLACEHOLDER')}
           placeholderTextColor={tailwind.color('text-gray-700')}
           textAlignVertical="top"

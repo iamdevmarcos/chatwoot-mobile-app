@@ -1,0 +1,4 @@
+flows:
+  - login-session.yaml
+  - inbox.yaml
+  - settings.yaml

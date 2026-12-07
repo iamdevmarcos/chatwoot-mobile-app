@@ -399,6 +399,7 @@ const LoginScreen = () => {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AuthInput
                     ref={emailRef}
+                    testID="login-email"
                     value={value}
                     onBlur={onBlur}
                     onChangeText={text => {
@@ -438,6 +439,7 @@ const LoginScreen = () => {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AuthInput
                     ref={passwordRef}
+                    testID="login-password"
                     value={value}
                     onBlur={onBlur}
                     onChangeText={text => {
@@ -497,6 +499,7 @@ const LoginScreen = () => {
             </View>
             <AnimatedReanimated.View style={formStyle}>
               <Pressable
+                testID="login-forgot-password"
                 accessibilityRole="button"
                 accessibilityLabel={i18n.t('LOGIN.FORGOT_PASSWORD_SHORT')}
                 disabled={isSendingReset || phase !== 'idle'}

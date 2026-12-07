@@ -58,6 +58,7 @@ export function EmptyConversations() {
 
   return (
     <View
+      testID="conversation-empty"
       style={[
         tailwind.style('flex-1 items-center justify-center'),
         { minHeight: 360, paddingHorizontal: 24, paddingBottom: 72 },

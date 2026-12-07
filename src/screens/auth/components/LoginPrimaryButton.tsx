@@ -15,6 +15,7 @@ interface LoginPrimaryButtonProps {
   isLoading: boolean;
   reduceMotion: boolean;
   onPress: () => void;
+  testID?: string;
 }
 
 export function LoginPrimaryButton({
@@ -23,6 +24,7 @@ export function LoginPrimaryButton({
   isLoading,
   reduceMotion,
   onPress,
+  testID = 'login-submit',
 }: LoginPrimaryButtonProps) {
   const { handlers, animatedStyle } = useScaleAnimation({
     type: 'timing',
@@ -44,6 +46,7 @@ export function LoginPrimaryButton({
       <Pressable
         onPress={handlePress}
         disabled={disabled || isLoading}
+        testID={testID}
         accessibilityRole="button"
         accessibilityState={{ disabled: disabled || isLoading, busy: isLoading }}
         accessibilityLabel={label}

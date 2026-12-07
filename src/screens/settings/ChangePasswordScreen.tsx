@@ -92,6 +92,7 @@ const ChangePasswordScreen = () => {
       </Animated.Text>
       <Animated.View style={tailwind.style('mx-4 rounded-[13px] bg-white overflow-hidden')}>
         <ProfileField
+          testID="password-current"
           label={i18n.t('SETTINGS.CURRENT_PASSWORD')}
           value={currentPassword}
           onChangeText={setCurrentPassword}
@@ -100,6 +101,7 @@ const ChangePasswordScreen = () => {
           error={fieldMessage(error, 'current')}
         />
         <ProfileField
+          testID="password-new"
           label={i18n.t('SETTINGS.NEW_PASSWORD')}
           value={password}
           onChangeText={setPassword}
@@ -108,6 +110,7 @@ const ChangePasswordScreen = () => {
           error={fieldMessage(error, 'password')}
         />
         <ProfileField
+          testID="password-confirm"
           label={i18n.t('SETTINGS.CONFIRM_PASSWORD')}
           value={passwordConfirmation}
           onChangeText={setPasswordConfirmation}
