@@ -41,15 +41,21 @@ export function channelMarkFor(channelType: Inbox['channelType'], medium: string
   return 'chat';
 }
 
+export function compareFilterNames(left: string, right: string): number {
+  return left.localeCompare(right, 'pt-BR', { sensitivity: 'base', numeric: true });
+}
+
 export function channelsFromInboxes(inboxes: Inbox[]): FilterChannel[] {
-  return inboxes.map(inbox => ({
-    id: String(inbox.id),
-    name: inbox.name,
-    mark: channelMarkFor(inbox.channelType, inbox.medium),
-    channelType: inbox.channelType,
-    medium: inbox.medium,
-    officialWhatsAppApi: isAWhatsAppCloudChannel(inbox),
-  }));
+  return inboxes
+    .map(inbox => ({
+      id: String(inbox.id),
+      name: inbox.name,
+      mark: channelMarkFor(inbox.channelType, inbox.medium),
+      channelType: inbox.channelType,
+      medium: inbox.medium,
+      officialWhatsAppApi: isAWhatsAppCloudChannel(inbox),
+    }))
+    .sort((left, right) => compareFilterNames(left.name, right.name));
 }
 
 export function labelsOnSidebar(labels: Label[]): FilterLabel[] {
@@ -59,7 +65,8 @@ export function labelsOnSidebar(labels: Label[]): FilterLabel[] {
       id: label.title,
       name: label.title,
       color: label.color,
-    }));
+    }))
+    .sort((left, right) => compareFilterNames(left.name, right.name));
 }
 
 export function queryFromInboxView(view: InboxView): ConversationListQuery {
@@ -74,6 +81,16 @@ export function queryFromInboxView(view: InboxView): ConversationListQuery {
     return { inboxId: 0, conversationType: 'unattended' };
   }
   return { inboxId: 0 };
+}
+
+export function conversationIsNew(input: {
+  assigneeId: number | null | undefined;
+  currentUserId: number | null | undefined;
+  assignmentUnseen: boolean | null | undefined;
+}): boolean {
+  if (input.assignmentUnseen !== true) return false;
+  if (input.currentUserId == null || input.assigneeId == null) return false;
+  return Number(input.assigneeId) === Number(input.currentUserId);
 }
 
 export function conversationMatchesView(

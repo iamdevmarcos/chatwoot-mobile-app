@@ -26,8 +26,7 @@ import { mockToChatsRow } from './login-preview/mockToChatsRow';
 import type { ChatsListRowData } from '@/screens/chats/chatsRowTypes';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 
-const NEON = '#70F250';
-const NEON_INK = '#0C0C0C';
+import { COLOR_BRAND, COLOR_ON_BRAND } from '@/theme/brandColors';
 const ICON_MUTED = '#8E8E93';
 const ACTION_SIZE = 36;
 const FILTER_DOT = 8;
@@ -72,11 +71,11 @@ function CircleAction({
         borderRadius: ACTION_SIZE / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: liquidGlassEnabled ? 'transparent' : filled ? NEON : palette.canvas,
+        backgroundColor: liquidGlassEnabled ? 'transparent' : filled ? COLOR_BRAND : palette.canvas,
         borderWidth: liquidGlassEnabled || filled ? 0 : 1,
         borderColor: palette.line,
       }}>
-      <LiquidGlass radius={ACTION_SIZE / 2} tintColor={filled ? NEON : undefined} />
+      <LiquidGlass radius={ACTION_SIZE / 2} tintColor={filled ? COLOR_BRAND : undefined} />
       {children}
     </Pressable>
   );
@@ -229,7 +228,7 @@ const LoginPreviewScreen = () => {
             </CircleAction>
             <View style={tailwind.style('w-2.5')} />
             <CircleAction label="Nova conversa" filled>
-              <PlusGlyph color={NEON_INK} />
+              <PlusGlyph color={COLOR_ON_BRAND} />
             </CircleAction>
           </View>
         </View>

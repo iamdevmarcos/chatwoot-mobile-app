@@ -224,17 +224,32 @@ module.exports = {
   },
 
   blue: {
-    50: '#F4FDF1',
-    100: '#E7F9E1',
-    200: '#D4F5C8',
-    300: '#B6EDAA',
-    400: '#8FE07A',
-    500: '#70F250',
-    600: '#3FAE4A',
-    700: '#0E5A52',
-    800: '#083F3A',
-    900: '#062E2A',
-    950: '#041C1A',
+    50: '#FBFDFF',
+    100: '#F5F9FF',
+    200: '#E9F3FF',
+    300: '#DAECFF',
+    400: '#C9E2FF',
+    500: '#B5D5FF',
+    600: '#9BC3FC',
+    700: '#75ABF7',
+    800: '#086DE0',
+    900: '#1073E9',
+    950: '#0B3265',
+  },
+
+  brand: {
+    DEFAULT: '#34A085',
+    pressed: '#39B092',
+    foreground: '#FFFFFF',
+  },
+
+  unread: {
+    DEFAULT: '#25D366',
+  },
+
+  sidebar: {
+    DEFAULT: '#083F3A',
+    accent: '#70F250',
   },
 
   cyan: {

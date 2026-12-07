@@ -17,16 +17,18 @@ import { UserIcon } from '@/svg-icons/list-icons/User';
 import { Icon } from '@/components-next/common';
 import { PinIcon } from '@/svg-icons';
 
+import { COLOR_BRAND, COLOR_ON_BRAND, COLOR_UNREAD } from '@/theme/brandColors';
+
 import { CHANNELS } from './inboxCatalog';
 
 const AVATAR_SIZE = 52;
 const RING_WIDTH = 2;
 const BADGE_SIZE = 20;
 const COLOR_TIME = '#8E8E93';
-const COLOR_NEON = '#70F250';
-const COLOR_ONLINE = '#2FB344';
-const COLOR_VERIFIED = '#228BE6';
-const BADGE_INK = '#0C0C0C';
+const COLOR_ONLINE = '#12A594';
+const COLOR_VERIFIED = '#2781F6';
+const COLOR_NEW = '#E9F3FF';
+const COLOR_NEW_INK = '#086DE0';
 const META_LINE = 16;
 const TITLE_LINE = 22;
 const PREVIEW_LINE = 20;
@@ -37,31 +39,47 @@ interface ConversationRowProps {
   onLongPress?: () => void;
 }
 
+function labelInk(color: string): string {
+  const hex = color.replace('#', '');
+  if (hex.length !== 6) return COLOR_NEW_INK;
+  const red = parseInt(hex.slice(0, 2), 16);
+  const green = parseInt(hex.slice(2, 4), 16);
+  const blue = parseInt(hex.slice(4, 6), 16);
+  if (Number.isNaN(red) || Number.isNaN(green) || Number.isNaN(blue)) return COLOR_NEW_INK;
+  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+  return luminance > 0.62 ? '#1C2024' : COLOR_NEW_INK;
+}
+
 function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[] }) {
-  const palette = useChatsPalette();
   const visible = labels
     .map(title => allLabels.find(label => label.title === title))
     .filter((label): label is Label => Boolean(label))
-    .slice(0, 3);
+    .slice(0, 2);
 
   if (visible.length === 0) {
     return null;
   }
 
   return (
-    <View style={tailwind.style('flex-row gap-2 mt-0.5 overflow-hidden')}>
+    <View style={tailwind.style('flex-row gap-1')}>
       {visible.map(label => (
-        <View key={label.id} style={tailwind.style('flex-row items-center')}>
-          <View
-            style={{
-              width: 5,
-              height: 5,
-              borderRadius: 2.5,
-              backgroundColor: label.color,
-              marginRight: 4,
-            }}
-          />
-          <Text numberOfLines={1} style={[tailwind.style('text-[12px]'), { color: palette.muted }]}>
+        <View
+          key={label.id}
+          style={{
+            height: 18,
+            maxWidth: 88,
+            paddingHorizontal: 6,
+            borderRadius: 9,
+            backgroundColor: label.color,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Text
+            numberOfLines={1}
+            style={[
+              tailwind.style('text-[11px] font-inter-semibold-20'),
+              { color: labelInk(label.color) },
+            ]}>
             {label.title}
           </Text>
         </View>
@@ -70,7 +88,11 @@ function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[
   );
 }
 
-export function ConversationRow({ conversation, allLabels = [], onLongPress }: ConversationRowProps) {
+export function ConversationRow({
+  conversation,
+  allLabels = [],
+  onLongPress,
+}: ConversationRowProps) {
   const palette = useChatsPalette();
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const hasUnread = conversation.unreadCount > 0;
@@ -120,7 +142,7 @@ export function ConversationRow({ conversation, allLabels = [], onLongPress }: C
             height: AVATAR_SIZE,
             borderRadius: AVATAR_SIZE / 2,
             borderWidth: conversation.hasStatusRing ? RING_WIDTH : 0,
-            borderColor: COLOR_NEON,
+            borderColor: COLOR_BRAND,
             padding: conversation.hasStatusRing ? 2 : 0,
             alignItems: 'center',
             justifyContent: 'center',
@@ -268,6 +290,31 @@ export function ConversationRow({ conversation, allLabels = [], onLongPress }: C
                 fallback={conversation.preview}
               />
             </View>
+            {conversation.labels.length > 0 ? (
+              <View style={tailwind.style('mr-1')}>
+                <LabelChips labels={conversation.labels} allLabels={allLabels} />
+              </View>
+            ) : null}
+            {conversation.isNew ? (
+              <View
+                style={{
+                  height: 16,
+                  marginRight: hasUnread ? 4 : 0,
+                  paddingHorizontal: 6,
+                  borderRadius: 4,
+                  backgroundColor: COLOR_NEW,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text
+                  style={[
+                    tailwind.style('text-[11px] leading-[14px] font-inter-semibold-20'),
+                    { color: COLOR_NEW_INK },
+                  ]}>
+                  Nova
+                </Text>
+              </View>
+            ) : null}
             {hasUnread ? (
               <View
                 style={{
@@ -275,24 +322,20 @@ export function ConversationRow({ conversation, allLabels = [], onLongPress }: C
                   height: BADGE_SIZE,
                   paddingHorizontal: 6,
                   borderRadius: BADGE_SIZE / 2,
-                  backgroundColor: COLOR_NEON,
+                  backgroundColor: COLOR_UNREAD,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
                 <Text
                   style={[
                     tailwind.style('text-[12px] font-inter-semibold-20'),
-                    { color: BADGE_INK },
+                    { color: COLOR_ON_BRAND },
                   ]}>
                   {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
                 </Text>
               </View>
             ) : null}
           </View>
-
-          {conversation.labels.length > 0 ? (
-            <LabelChips labels={conversation.labels} allLabels={allLabels} />
-          ) : null}
         </View>
       </View>
     </Pressable>

@@ -5,6 +5,7 @@ import {
   buildChatsFilterCaption,
   channelMarkFor,
   channelsFromInboxes,
+  conversationIsNew,
   conversationMatchesView,
   inboxViewCaption,
   labelsOnSidebar,
@@ -39,19 +40,42 @@ const conversation = {
 };
 
 describe('conversation list filters', () => {
-  it('maps inboxes and sidebar labels into the sheet', () => {
+  it('maps inboxes and sidebar labels into the sheet in alphabetical order', () => {
     expect(
       channelsFromInboxes([
+        inbox({ id: 5, name: 'Instagram', channelType: 'Channel::Instagram' }),
         inbox({
           id: 4,
           name: 'Auth cria.chat',
           channelType: 'Channel::Whatsapp',
           provider: 'whatsapp_cloud',
         }),
-        inbox({ id: 5, name: 'Instagram', channelType: 'Channel::Instagram' }),
-        inbox({ id: 6, name: 'Hermano Avisa', channelType: 'Channel::Whatsapp', provider: 'avisa' }),
+        inbox({
+          id: 6,
+          name: 'Hermano Avisa',
+          channelType: 'Channel::Whatsapp',
+          provider: 'avisa',
+        }),
+        inbox({ id: 10, name: '10. Z', channelType: 'Channel::Api' }),
+        inbox({ id: 2, name: '2. Com. CriaChat', channelType: 'Channel::Api' }),
       ]),
     ).toEqual([
+      {
+        id: '2',
+        name: '2. Com. CriaChat',
+        mark: 'chat',
+        channelType: 'Channel::Api',
+        medium: 'web',
+        officialWhatsAppApi: false,
+      },
+      {
+        id: '10',
+        name: '10. Z',
+        mark: 'chat',
+        channelType: 'Channel::Api',
+        medium: 'web',
+        officialWhatsAppApi: false,
+      },
       {
         id: '4',
         name: 'Auth cria.chat',
@@ -61,14 +85,6 @@ describe('conversation list filters', () => {
         officialWhatsAppApi: true,
       },
       {
-        id: '5',
-        name: 'Instagram',
-        mark: 'camera',
-        channelType: 'Channel::Instagram',
-        medium: 'web',
-        officialWhatsAppApi: false,
-      },
-      {
         id: '6',
         name: 'Hermano Avisa',
         mark: 'phone',
@@ -76,14 +92,28 @@ describe('conversation list filters', () => {
         medium: 'web',
         officialWhatsAppApi: false,
       },
+      {
+        id: '5',
+        name: 'Instagram',
+        mark: 'camera',
+        channelType: 'Channel::Instagram',
+        medium: 'web',
+        officialWhatsAppApi: false,
+      },
     ]);
 
     expect(
       labelsOnSidebar([
+        label({ id: 3, title: 'Lead', color: '#8FBF4A' }),
         label({ title: 'cliente' }),
         label({ id: 2, title: 'interno', showOnSidebar: false }),
+        label({ id: 4, title: 'acompanhar', color: '#22C7D6' }),
       ]),
-    ).toEqual([{ id: 'cliente', name: 'cliente', color: '#3DDC4A' }]);
+    ).toEqual([
+      { id: 'acompanhar', name: 'acompanhar', color: '#22C7D6' },
+      { id: 'cliente', name: 'cliente', color: '#3DDC4A' },
+      { id: 'Lead', name: 'Lead', color: '#8FBF4A' },
+    ]);
   });
 
   it('builds the conversation query for channel, label and unattended', () => {
@@ -200,6 +230,21 @@ describe('conversation list filters', () => {
       title: '',
       dot: null,
     });
+  });
+
+  it('shows Nova only for an unseen assignment that belongs to the current agent', () => {
+    expect(conversationIsNew({ assigneeId: 7, currentUserId: 7, assignmentUnseen: true })).toBe(
+      true,
+    );
+    expect(conversationIsNew({ assigneeId: 7, currentUserId: 8, assignmentUnseen: true })).toBe(
+      false,
+    );
+    expect(conversationIsNew({ assigneeId: 7, currentUserId: 7, assignmentUnseen: false })).toBe(
+      false,
+    );
+    expect(conversationIsNew({ assigneeId: null, currentUserId: 7, assignmentUnseen: true })).toBe(
+      false,
+    );
   });
 
   it('picks the channel mark from the inbox type', () => {

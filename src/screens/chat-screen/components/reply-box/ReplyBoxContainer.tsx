@@ -41,6 +41,7 @@ import {
   togglePrivateMessage,
   setMessageContent,
   setQuoteMessage,
+  updateAttachments,
   selectEmailDraft,
   setEmailDraft,
   updateEmailDraft,
@@ -73,6 +74,8 @@ import { isVoiceCallMessage } from '@/utils/voiceCallRouting';
 import { selectTypingUsersByConversationId } from '@/store/conversation/conversationTypingSlice';
 import { Agent, CannedResponse, Conversation } from '@/types';
 import AnalyticsHelper from '@/utils/analyticsUtils';
+import { importPastedItems } from '@/utils/composerPaste';
+import { subscribeComposerPaste } from '@/utils/composerPasteNative';
 import { showToast } from '@/utils/toastUtils';
 import i18n from '@/i18n';
 import { CONVERSATION_EVENTS } from '@/constants/analyticsEvents';
@@ -107,7 +110,7 @@ import {
 import { executeCopilotAction, sendCopilotFollowUp } from '@/store/copilot/copilotActions';
 import type { CopilotActionKey } from '@/types/Copilot';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 
@@ -128,6 +131,7 @@ const BottomSheetContent = () => {
   const iosStyle = IOS_DESIGN;
   const navigation = useNavigation<NativeStackNavigationProp<TabBarExcludedScreenParamList>>();
   const isComposer = useIsInComposePane();
+  const screenFocused = useIsFocused();
   const splitView = useSplitView();
   const isComposeColumnOpen = splitView?.secondary?.kind === 'compose';
   const openComposer = () =>
@@ -182,6 +186,24 @@ const BottomSheetContent = () => {
       dispatch(resetCopilot());
     };
   }, [conversationId, dispatch, setIsCopilotMenuOpen, toneSelectionSheetRef]);
+
+  const ownsPaste = screenFocused && (isComposer || !isComposeColumnOpen);
+
+  useEffect(() => {
+    if (!ownsPaste) {
+      return undefined;
+    }
+    return subscribeComposerPaste(items => {
+      const result = importPastedItems(items);
+      if (result.status === 'too-large') {
+        showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+        return;
+      }
+      if (result.status === 'accepted') {
+        dispatch(updateAttachments(result.assets));
+      }
+    });
+  }, [ownsPaste, dispatch]);
 
   const conversation = useAppSelector(state => selectConversationById(state, conversationId));
   const { inboxId, canReply } = conversation || {};

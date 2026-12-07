@@ -224,17 +224,32 @@ const darkColors: Record<string, Record<string, string>> = {
   },
 
   blueDark: {
-    50: '#041C1A',
-    100: '#062E2A',
-    200: '#083F3A',
-    300: '#0E5A52',
-    400: '#14685E',
-    500: '#1F7A4A',
-    600: '#3FAE4A',
-    700: '#8FE07A',
-    800: '#70F250',
-    900: '#B6F5A4',
-    950: '#E7F9E1',
+    50: '#0A111C',
+    100: '#0F1826',
+    200: '#0F2748',
+    300: '#0A3163',
+    400: '#123D75',
+    500: '#1D5486',
+    600: '#28599C',
+    700: '#306ABA',
+    800: '#7EB6FF',
+    900: '#1574E7',
+    950: '#CDE3FF',
+  },
+
+  brandDark: {
+    DEFAULT: '#34A085',
+    pressed: '#39B092',
+    foreground: '#FFFFFF',
+  },
+
+  unreadDark: {
+    DEFAULT: '#25D366',
+  },
+
+  sidebarDark: {
+    DEFAULT: '#083F3A',
+    accent: '#70F250',
   },
 
   cyanDark: {

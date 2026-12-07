@@ -201,12 +201,12 @@ export const ReplyWindowClosed = ({ onSendTemplate }: ReplyWindowClosedProps) =>
           style={{
             height: 48,
             borderRadius: 24,
-            backgroundColor: '#70F250',
+            backgroundColor: tailwind.color('bg-brand'),
             alignItems: 'center',
             justifyContent: 'center',
           }}>
           <Text
-            style={[tailwind.style('text-[15px] font-inter-semibold-20'), { color: '#083F3A' }]}>
+            style={[tailwind.style('text-[15px] font-inter-semibold-20 text-brand-foreground')]}>
             {i18n.t('CONVERSATION.REPLY_WINDOW.SEND_TEMPLATE')}
           </Text>
         </Pressable>

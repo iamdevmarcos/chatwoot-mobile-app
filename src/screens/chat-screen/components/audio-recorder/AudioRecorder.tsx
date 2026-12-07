@@ -216,7 +216,7 @@ export const AudioRecorder = ({
   };
 
   const canSend = isAudioRecording && !isSending;
-  const sendColor = isPrivate ? 'bg-amber-700' : 'bg-[#70F250]';
+  const sendColor = isPrivate ? 'bg-amber-700' : 'bg-brand';
   const sendStroke = isPrivate ? 'white' : '#0C0C0C';
 
   return (

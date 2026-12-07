@@ -49,7 +49,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       adaptiveIcon: {
         foregroundImage: './assets/android/adaptive-icon.png',
         monochromeImage: './assets/android/adaptive-icon-monochrome.png',
-        backgroundColor: '#70F250',
+        backgroundColor: '#34A085',
       },
       package: 'com.criachat.app',
       permissions: [
@@ -107,7 +107,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           image: './assets/splash-icon.png',
           resizeMode: 'contain',
-          backgroundColor: '#70F250',
+          backgroundColor: '#34A085',
           imageWidth: 176,
         },
       ],

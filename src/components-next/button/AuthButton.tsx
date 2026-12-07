@@ -25,7 +25,7 @@ export const AuthButton = ({
   const tailwind = useTailwind();
   const getButtonStyles = () => {
     const baseStyles = 'py-[11px] flex-row items-center justify-center rounded-full';
-    const variantStyles = variant === 'filled' ? 'bg-[#70F250]' : 'bg-gray-50';
+    const variantStyles = variant === 'filled' ? 'bg-brand' : 'bg-gray-50';
     const disabledStyles = disabled ? 'opacity-50' : '';
 
     return tailwind.style(baseStyles, variantStyles, disabledStyles);

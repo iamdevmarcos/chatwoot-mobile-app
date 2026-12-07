@@ -4,6 +4,8 @@ import Animated from 'react-native-reanimated';
 
 import { useScaleAnimation } from '@/utils';
 
+import { COLOR_ON_BRAND } from '@/theme/brandColors';
+
 import { LOGIN_GREEN } from '../login-transition/loginMotion';
 import { LoadingSymbol } from './LoadingSymbol';
 
@@ -35,7 +37,7 @@ export function LoginPrimaryButton({
   }, [disabled, isLoading, onPress]);
 
   const backgroundColor = disabled ? '#EDEDED' : LOGIN_GREEN;
-  const textColor = disabled ? '#9A9A9A' : '#0C0C0C';
+  const textColor = disabled ? '#9A9A9A' : COLOR_ON_BRAND;
 
   return (
     <Animated.View style={[animatedStyle, { width: '100%' }]}>

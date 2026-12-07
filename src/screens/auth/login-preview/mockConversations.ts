@@ -1,3 +1,5 @@
+import { COLOR_SIDEBAR } from '@/theme/brandColors';
+
 import { Assignee, ChannelId, LabelId } from './inboxCatalog';
 
 export type PreviewKind = 'text' | 'photo';
@@ -19,7 +21,7 @@ export interface MockConversation {
 }
 
 const RED = '#E5484D';
-const FOREST = '#083F3A';
+const FOREST = COLOR_SIDEBAR;
 const VIOLET = '#6D37FF';
 const BLUE = '#228BE6';
 const INK = '#0C0C0C';

@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import NetInfo from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tailwind } from '@/theme';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { useHaptic, useTabBarHeight } from '@/utils';
-import { selectCurrentUserAccountId, selectUserId } from '@/store/auth/authSelectors';
+import {
+  selectCurrentUserAccount,
+  selectCurrentUserAccountId,
+  selectUserId,
+} from '@/store/auth/authSelectors';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import {
   getFilteredConversations,
@@ -35,12 +39,16 @@ import { clearAllContacts } from '@/store/contact/contactSlice';
 import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentSlice';
 
 import { AssigneeChips } from '@/screens/auth/login-preview/AssigneeChips';
-import { SearchGlyph } from '@/screens/auth/login-preview/glyphs';
 import { ConversationRowContainer } from '@/screens/chats/ConversationRowContainer';
 import { ActiveFilterChips } from '@/screens/chats/ActiveFilterChips';
 import { ConversationFiltersSheet } from '@/screens/chats/ConversationFiltersSheet';
 import type { ListFilterDraft } from '@/screens/chats/ConversationFiltersSheet';
-import { ConversationListSearchPanel } from '@/screens/chats/ConversationListSearchPanel';
+import {
+  ConversationSearchField,
+  ConversationSearchResults,
+} from '@/screens/chats/ConversationListSearchPanel';
+import { CONVERSATION_SEARCH_MIN_LENGTH } from '@/screens/chats/conversationListSearch';
+import { useConversationListSearch } from '@/screens/chats/useConversationListSearch';
 import { activeFilterChips, presentedFilterChips } from '@/screens/chats/conversationFilterModel';
 import type { ActiveFilterChip } from '@/screens/chats/conversationFilterModel';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
@@ -50,6 +58,11 @@ import {
   DEFAULT_INBOX_VIEW,
   InboxView,
 } from '@/screens/auth/login-preview/inboxCatalog';
+import {
+  assigneeTabOrFallback,
+  listRole,
+  visibleAssigneeTabs,
+} from '@/screens/chats/assigneeInboxTabs';
 import {
   channelsFromInboxes,
   conversationMatchesView,
@@ -66,7 +79,7 @@ import { ConversationContextMenuSheet } from '@/screens/conversations/components
 import { selectSingleConversation } from '@/store/conversation/conversationSelectedSlice';
 
 const ACTION_SIZE = 36;
-const TITLE_GAP_TOP = 8;
+const TITLE_GAP_TOP = 12;
 
 function assigneeFilterToRedux(filter: AssigneeFilter): FilterState['assignee_type'] {
   if (filter === 'mine') return 'me';
@@ -112,6 +125,103 @@ function CircleAction({
   );
 }
 
+function ConversationHomeHeader({
+  searchText,
+  onSearchText,
+  assignee,
+  assigneeTabs,
+  counts,
+  onAssignee,
+  filterChips,
+  filtersRevealed,
+  onOpenFilters,
+  onRemoveChip,
+  onToggleSort,
+  onClearChips,
+}: {
+  searchText: string;
+  onSearchText: (value: string) => void;
+  assignee: AssigneeFilter;
+  assigneeTabs: readonly AssigneeFilter[];
+  counts: Record<AssigneeFilter, number>;
+  onAssignee: (next: AssigneeFilter) => void;
+  filterChips: ActiveFilterChip[];
+  filtersRevealed: boolean;
+  onOpenFilters: () => void;
+  onRemoveChip: (id: ActiveFilterChip['id']) => void;
+  onToggleSort: () => void;
+  onClearChips: () => void;
+}) {
+  const palette = useChatsPalette();
+
+  return (
+    <View>
+      <View
+        style={{
+          marginTop: TITLE_GAP_TOP,
+          marginHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+        }}>
+        <Text
+          style={{
+            flex: 1,
+            color: palette.ink,
+            fontSize: 34,
+            lineHeight: 40,
+            letterSpacing: -0.6,
+            fontFamily: 'Inter-600-20',
+          }}>
+          Conversas
+        </Text>
+        <View>
+          <CircleAction label="Filtros" onPress={onOpenFilters}>
+            <View style={{ width: 18, height: 18 }}>
+              <FilterIcon stroke={palette.ink} />
+            </View>
+          </CircleAction>
+          {filtersRevealed && filterChips.length > 0 ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: -4,
+                right: -4,
+                minWidth: 18,
+                height: 18,
+                paddingHorizontal: 4,
+                borderRadius: 9,
+                backgroundColor: palette.check,
+                borderWidth: 1.5,
+                borderColor: palette.canvas,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 10,
+                  lineHeight: 12,
+                  fontFamily: 'Inter-600-20',
+                }}>
+                {filterChips.length}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <ConversationSearchField value={searchText} onChangeText={onSearchText} />
+      <AssigneeChips value={assignee} tabs={assigneeTabs} counts={counts} onChange={onAssignee} />
+      <ActiveFilterChips
+        chips={filterChips}
+        onRemove={onRemoveChip}
+        onToggleSort={onToggleSort}
+        onClear={onClearChips}
+      />
+    </View>
+  );
+}
+
 const ChatsHomeScreen = () => {
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
@@ -121,7 +231,6 @@ const ChatsHomeScreen = () => {
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filtersRevealed, setFiltersRevealed] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [view, setView] = useState<InboxView>(DEFAULT_INBOX_VIEW);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
@@ -159,16 +268,29 @@ const ChatsHomeScreen = () => {
 
   const userId = useAppSelector(selectUserId);
   const accountId = useAppSelector(selectCurrentUserAccountId);
+  const account = useAppSelector(selectCurrentUserAccount);
+  const accountFeatures = useAppSelector(state => state.account.features);
   const filters = useAppSelector(selectFilters);
   const inboxes = useAppSelector(selectAllInboxes);
   const accountLabels = useAppSelector(selectAllLabels);
   const channels = useMemo(() => channelsFromInboxes(inboxes), [inboxes]);
   const filterLabels = useMemo(() => labelsOnSidebar(accountLabels), [accountLabels]);
+  const assigneeTabs = useMemo(
+    () =>
+      visibleAssigneeTabs({
+        role: listRole(account),
+        permissions: account?.permissions ?? [],
+        features: accountFeatures,
+      }),
+    [account, accountFeatures],
+  );
   const assignee = reduxToAssigneeFilter(filters.assignee_type);
   const isLoading = useAppSelector(selectConversationsLoading);
   const isAllConversationsFetched = useAppSelector(selectIsAllConversationsFetched);
   const listMeta = useAppSelector(selectConversationsState).meta;
   const listQuery = useMemo(() => queryFromInboxView(view), [view]);
+  const listSearch = useConversationListSearch(listQuery.inboxId > 0 ? listQuery.inboxId : null);
+  const searching = listSearch.text.trim().length >= CONVERSATION_SEARCH_MIN_LENGTH;
 
   const allConversations = useAppSelector(state =>
     getFilteredConversations(state, filters, userId),
@@ -220,6 +342,12 @@ const ChatsHomeScreen = () => {
       setFlashListReady(true);
     }
   }, [isFlashListReady]);
+
+  useEffect(() => {
+    const next = assigneeTabOrFallback(assignee, assigneeTabs);
+    if (next === assignee) return;
+    dispatch(setFilters({ key: 'assignee_type', value: assigneeFilterToRedux(next) }));
+  }, [assignee, assigneeTabs, dispatch]);
 
   useEffect(() => {
     if (accountId) {
@@ -285,10 +413,13 @@ const ChatsHomeScreen = () => {
   );
   const showLoading = isLoading && rows.length === 0;
 
-  const onAssignee = (next: AssigneeFilter) => {
-    tap?.();
-    dispatch(setFilters({ key: 'assignee_type', value: assigneeFilterToRedux(next) }));
-  };
+  const onAssignee = useCallback(
+    (next: AssigneeFilter) => {
+      tap?.();
+      dispatch(setFilters({ key: 'assignee_type', value: assigneeFilterToRedux(next) }));
+    },
+    [dispatch, tap],
+  );
 
   const onRefresh = () => {
     setFlashListReady(false);
@@ -346,6 +477,42 @@ const ChatsHomeScreen = () => {
     setFiltersRevealed(false);
   }, [dispatch, tap]);
 
+  const listHeader = useMemo(
+    () => (
+      <ConversationHomeHeader
+        searchText={listSearch.text}
+        onSearchText={listSearch.setText}
+        assignee={assignee}
+        assigneeTabs={assigneeTabs}
+        counts={counts}
+        onAssignee={onAssignee}
+        filterChips={filterChips}
+        filtersRevealed={filtersRevealed}
+        onOpenFilters={() => {
+          tap?.();
+          setFiltersOpen(true);
+        }}
+        onRemoveChip={onRemoveChip}
+        onToggleSort={onToggleSort}
+        onClearChips={onClearChips}
+      />
+    ),
+    [
+      assignee,
+      assigneeTabs,
+      counts,
+      filterChips,
+      filtersRevealed,
+      listSearch.setText,
+      listSearch.text,
+      onAssignee,
+      onClearChips,
+      onRemoveChip,
+      onToggleSort,
+      tap,
+    ],
+  );
+
   if (showLoading) {
     return (
       <View
@@ -364,110 +531,48 @@ const ChatsHomeScreen = () => {
         tailwind.style('flex-1'),
         { backgroundColor: palette.canvas, paddingTop: insets.top },
       ]}>
-      <View style={[tailwind.style('flex-row items-center px-4'), { marginTop: TITLE_GAP_TOP }]}>
-        <View>
-          <CircleAction
-            label="Filtros"
-            onPress={() => {
-              tap?.();
-              setFiltersOpen(true);
-            }}>
-            <View style={{ width: 18, height: 18 }}>
-              <FilterIcon stroke={palette.ink} />
-            </View>
-          </CircleAction>
-          {filtersRevealed && filterChips.length > 0 ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: -4,
-                right: -4,
-                minWidth: 18,
-                height: 18,
-                paddingHorizontal: 4,
-                borderRadius: 9,
-                backgroundColor: palette.check,
-                borderWidth: 1.5,
-                borderColor: palette.canvas,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
-                style={{
-                  color: palette.isDark ? '#0C0C0C' : '#FFFFFF',
-                  fontSize: 10,
-                  lineHeight: 12,
-                  fontFamily: 'Inter-600-20',
-                }}>
-                {filterChips.length}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={tailwind.style('w-2.5')} />
-        <CircleAction
-          label={searchOpen ? 'Voltar para conversas' : 'Buscar'}
-          onPress={() => {
-            tap?.();
-            setSearchOpen(current => !current);
-          }}>
-          <SearchGlyph color={searchOpen ? palette.check : palette.ink} size={18} />
-        </CircleAction>
-      </View>
-
-      <Text
-        style={{
-          color: palette.ink,
-          fontSize: 34,
-          lineHeight: 40,
-          letterSpacing: -0.6,
-          fontFamily: 'Inter-600-20',
-          marginTop: 12,
-          marginHorizontal: 16,
-        }}>
-        Conversas
-      </Text>
-
-      {searchOpen ? (
-        <ConversationListSearchPanel
-          inboxId={listQuery.inboxId > 0 ? listQuery.inboxId : null}
-          onClose={() => setSearchOpen(false)}
-        />
-      ) : (
-        <>
-          <AssigneeChips value={assignee} counts={counts} onChange={onAssignee} />
-          <ActiveFilterChips
-            chips={filterChips}
-            onRemove={onRemoveChip}
-            onToggleSort={onToggleSort}
-            onClear={onClearChips}
-          />
-          <View style={tailwind.style('flex-1 min-h-0')}>
-            <FlashList
-              data={rows}
-              renderItem={renderConversation}
-              keyExtractor={item => String(item.id)}
-              onScrollBeginDrag={onScrollBeginDrag}
-              onEndReached={loadNextPage}
-              onEndReachedThreshold={0.5}
-              refreshControl={
-                <RefreshControl
-                  refreshing={isRefreshing}
-                  onRefresh={onRefresh}
-                  tintColor={palette.ink}
-                />
-              }
-              ListEmptyComponent={<EmptyConversations />}
-              ListFooterComponent={listFooter}
-              contentContainerStyle={{
-                flexGrow: 1,
-                paddingBottom: tabBarHeight + 24,
-              }}
+      <View style={tailwind.style('flex-1')}>
+        {searching ? (
+          <ScrollView
+            style={tailwind.style('flex-1')}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarHeight + 24 }}>
+            {listHeader}
+            <ConversationSearchResults
+              text={listSearch.text}
+              sections={listSearch.sections}
+              isLoading={listSearch.isLoading}
+              isCompleted={listSearch.isCompleted}
+              globalFallback={listSearch.globalFallback}
             />
-          </View>
-        </>
-      )}
+          </ScrollView>
+        ) : (
+          <FlashList
+            data={rows}
+            renderItem={renderConversation}
+            keyExtractor={item => String(item.id)}
+            ListHeaderComponent={listHeader}
+            onScrollBeginDrag={onScrollBeginDrag}
+            onEndReached={loadNextPage}
+            onEndReachedThreshold={0.5}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={onRefresh}
+                tintColor={palette.ink}
+              />
+            }
+            ListEmptyComponent={<EmptyConversations />}
+            ListFooterComponent={listFooter}
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingBottom: tabBarHeight + 24,
+            }}
+          />
+        )}
+      </View>
 
       <ConversationFiltersSheet
         visible={filtersOpen}

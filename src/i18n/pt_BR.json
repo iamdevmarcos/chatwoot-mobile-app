@@ -60,6 +60,8 @@
   "CONVERSATION": {
     "MESSAGE_SCHEDULED": "Mensagem agendada. Enviaremos quando a internet voltar.",
     "ACTION_SCHEDULED": "Alteração guardada. Enviaremos quando a internet voltar.",
+    "SHOW_MORE": "Ver mais",
+    "SHOW_LESS": "Ver menos",
     "HEADER": {
       "TITLE": "Conversas",
       "CLEAR_FILTER": "Limpar",

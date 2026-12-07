@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { Icon } from '@/components-next';
+import { COLOR_BRAND } from '@/theme/brandColors';
 import { tailwind } from '@/theme';
 
 const FIELD_HEIGHT = 54;
@@ -49,7 +50,7 @@ export const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInpu
   };
 
   const borderWidth = hasError || isFocused ? 1.5 : 0;
-  const borderColor = hasError ? '#C9251B' : isFocused ? '#083F3A' : 'transparent';
+  const borderColor = hasError ? '#C9251B' : isFocused ? COLOR_BRAND : 'transparent';
   const backgroundColor = hasError || isFocused ? '#FFFFFF' : '#F3F3F3';
 
   return (

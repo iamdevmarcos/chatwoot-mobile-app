@@ -1,13 +1,15 @@
 import { useTailwind, ThemeTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, Pressable, View } from 'react-native';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 import { openURL } from '@/utils/urlUtils';
 import { expandTabs } from '@/utils/expandTabs';
+import i18n from '@/i18n';
 
 import { MESSAGE_VARIANTS } from '@/constants';
 import { appFont } from '@/theme/appFont';
 import { lastTextGroupKey, MarkdownTreeNode } from '../message-item/messageBubbleLayout';
+import { COLLAPSED_MESSAGE_MAX_HEIGHT, messageShouldCollapse } from './messageCollapse';
 
 // Shared parser instance; the options are static.
 const markdownItInstance = MarkdownIt({ linkify: true, typographer: true, breaks: true });
@@ -120,6 +122,7 @@ export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
   const tailwind = useTailwind();
   const { variant, metaSpacer, metaSpacerSingleLine } = props;
   const text = expandTabs(props.messageContent);
+  const [expandedKey, setExpandedKey] = React.useState<string | null>(null);
   const spacerKey = `${text}\0${metaSpacer ?? ''}\0${metaSpacerSingleLine ?? ''}`;
   const [trackedSpacerKey, setTrackedSpacerKey] = React.useState(spacerKey);
   const [compact, setCompact] = React.useState(false);
@@ -165,7 +168,7 @@ export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
     };
   }, [activeSpacer, metaSpacerSingleLine]);
 
-  return (
+  const markdown = (
     <Markdown
       mergeStyle
       markdownit={markdownItInstance}
@@ -174,6 +177,38 @@ export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
       style={getStyles(variant, tailwind)}>
       {text}
     </Markdown>
+  );
+
+  const collapsible = messageShouldCollapse(text);
+  const expanded = expandedKey === text;
+  if (!collapsible) {
+    return markdown;
+  }
+
+  const linkColor = variant === MESSAGE_VARIANTS.ERROR ? 'text-white' : 'text-blue-700';
+
+  return (
+    <View>
+      <View
+        style={
+          expanded ? undefined : { maxHeight: COLLAPSED_MESSAGE_MAX_HEIGHT, overflow: 'hidden' }
+        }>
+        {markdown}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setExpandedKey(expanded ? null : text)}
+        hitSlop={6}
+        style={tailwind.style('self-start py-0.5')}>
+        <Text
+          style={tailwind.style(
+            'text-cxs font-inter-580-24 leading-4 tracking-[0.16px]',
+            linkColor,
+          )}>
+          {i18n.t(expanded ? 'CONVERSATION.SHOW_LESS' : 'CONVERSATION.SHOW_MORE')}
+        </Text>
+      </Pressable>
+    </View>
   );
 });
 

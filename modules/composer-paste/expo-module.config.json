@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ComposerPasteModule"],
+    "podspecPath": "ComposerPaste.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.composerpaste.ComposerPasteModule"]
+  }
+}

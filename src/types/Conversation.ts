@@ -72,6 +72,7 @@ export interface ConversationAdditionalAttributes {
   };
   browserLanguage?: string;
   type?: string;
+  assignmentUnseen?: boolean;
 }
 export interface ConversationMeta {
   sender: Contact;

@@ -11,6 +11,9 @@ export type AudioControlTheme = {
   filledTrackColor: string;
   knobStyle: string;
   failureColor: string;
+  waveIdle: string;
+  wavePlayed: string;
+  timeClass: string;
 };
 
 export const audioControlsAreLight = (variant: string, isDark: boolean) => {
@@ -32,6 +35,9 @@ export const audioControlTheme = (variant: string, isDark: boolean): AudioContro
       filledTrackColor: 'bg-whiteA-A12',
       knobStyle: 'border-white',
       failureColor: 'text-white',
+      waveIdle: 'rgba(255,255,255,0.45)',
+      wavePlayed: '#FFFFFF',
+      timeClass: 'text-white',
     };
   }
 
@@ -42,5 +48,8 @@ export const audioControlTheme = (variant: string, isDark: boolean): AudioContro
     filledTrackColor: 'bg-blue-700',
     knobStyle: 'border-blue-800',
     failureColor: 'text-gray-900',
+    waveIdle: '#C8C8CC',
+    wavePlayed: INK,
+    timeClass: 'text-gray-950',
   };
 };

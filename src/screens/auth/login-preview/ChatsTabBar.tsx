@@ -22,7 +22,7 @@ const ACTIVE = '#0C0C0C';
 const INACTIVE = '#8E8E93';
 const HIGHLIGHT = 'rgba(120, 120, 128, 0.16)';
 const SOLID = 'rgba(247, 247, 247, 0.96)';
-const NEON = '#70F250';
+import { COLOR_SIDEBAR, COLOR_SIDEBAR_ACCENT } from '@/theme/brandColors';
 
 export type HomeTab = 'updates' | 'calls' | 'communities' | 'chats' | 'you';
 
@@ -51,7 +51,7 @@ function TabIcon({ id, color }: { id: HomeTab; color: string }) {
         width: ICON_SIZE,
         height: ICON_SIZE,
         borderRadius: ICON_SIZE / 2,
-        backgroundColor: '#083F3A',
+        backgroundColor: COLOR_SIDEBAR,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
@@ -134,7 +134,7 @@ export function ChatsTabBar({ activeTab, onChange, bottomInset }: ChatsTabBarPro
                         height: 16,
                         paddingHorizontal: 4,
                         borderRadius: 8,
-                        backgroundColor: NEON,
+                        backgroundColor: COLOR_SIDEBAR_ACCENT,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>

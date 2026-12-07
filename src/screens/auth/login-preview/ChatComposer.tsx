@@ -24,7 +24,7 @@ import {
 } from './composerMotion';
 import { CameraGlyph, MicGlyph, NoteGlyph, PlusGlyph, SendGlyph } from './glyphs';
 
-const NEON = '#70F250';
+import { COLOR_BRAND } from '@/theme/brandColors';
 const INK = '#0C0C0C';
 const FIELD = '#FFFFFF';
 const ICON = '#5C5C5C';
@@ -303,7 +303,7 @@ export function ChatComposer({
               { position: 'absolute', top: 0, left: 0, width: ACTION_SIZE, height: ACTION_SIZE },
               micStyle,
             ]}>
-            <ComposerIconButton label="Gravar áudio" onPress={onMic} size={ACTION_SIZE} fill={NEON}>
+            <ComposerIconButton label="Gravar áudio" onPress={onMic} size={ACTION_SIZE} fill={COLOR_BRAND}>
               <MicGlyph color={INK} />
             </ComposerIconButton>
           </Animated.View>
@@ -313,7 +313,7 @@ export function ChatComposer({
               { position: 'absolute', top: 0, left: 0, width: ACTION_SIZE, height: ACTION_SIZE },
               sendStyle,
             ]}>
-            <ComposerIconButton label="Enviar" onPress={onSend} size={ACTION_SIZE} fill={NEON}>
+            <ComposerIconButton label="Enviar" onPress={onSend} size={ACTION_SIZE} fill={COLOR_BRAND}>
               <SendGlyph color={INK} />
             </ComposerIconButton>
           </Animated.View>

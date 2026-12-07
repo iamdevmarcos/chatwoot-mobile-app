@@ -21,6 +21,8 @@ import AnimatedReanimated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { textLinkColor } from '@/theme/brandColors';
+import { useTailwind } from '@/theme/useTailwind';
 import { BRAND_LINKS, storeListingUrl } from '../settings/brandLinks';
 
 import { EMAIL_REGEX } from '@/constants';
@@ -107,6 +109,8 @@ const PRIVACY_URL =
 const LoginScreen = () => {
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
+  const { isDark } = useTailwind();
+  const linkColor = textLinkColor(isDark);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
 
@@ -504,7 +508,7 @@ const LoginScreen = () => {
                   paddingHorizontal: 8,
                   opacity: isSendingReset ? 0.5 : 1,
                 }}>
-                <Text style={{ fontSize: 15, lineHeight: 20, color: '#083F3A' }}>
+                <Text style={{ fontSize: 15, lineHeight: 20, color: linkColor }}>
                   {i18n.t('LOGIN.FORGOT_PASSWORD_SHORT')}
                 </Text>
               </Pressable>
@@ -541,7 +545,7 @@ const LoginScreen = () => {
               accessibilityLabel={i18n.t('LOGIN.FOOTER_TERMS')}
               hitSlop={8}
               style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: linkColor }}>
                 {i18n.t('LOGIN.FOOTER_TERMS')}
               </Text>
             </Pressable>
@@ -552,7 +556,7 @@ const LoginScreen = () => {
               accessibilityLabel={i18n.t('LOGIN.FOOTER_PRIVACY')}
               hitSlop={8}
               style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: linkColor }}>
                 {i18n.t('LOGIN.FOOTER_PRIVACY')}
               </Text>
             </Pressable>

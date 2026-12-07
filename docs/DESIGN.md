@@ -3,8 +3,8 @@ name: cria.chat Mobile
 description: Design system for the cria.chat mobile app (React Native + Expo). Based on the 037 Brand Application Manual. Tokens marked "derived" in the body are NOT in the manual and were proposed for the mobile context. Typography deliberately uses Inter (already configured in the repo) instead of the manual's Satoshi.
 colors:
   # Brand (manual)
-  primary: "#70F250"
-  on-primary: "#0C0C0C"
+  primary: "#34A085"
+  on-primary: "#FFFFFF"
   primary-deep: "#083F3A"
   on-primary-deep: "#FFFFFF"
   accent-ai: "#6D37FF"
@@ -637,7 +637,7 @@ The manual defines no motion; this section is **derived**.
 ```ts
 // src/theme/tokens.ts (suggested path; adjust to your fork)
 export const colors = {
-  primary: '#70F250',
+  primary: '#34A085',
   onPrimary: '#0C0C0C',
   primaryDeep: '#083F3A',
   accentAi: '#6D37FF',

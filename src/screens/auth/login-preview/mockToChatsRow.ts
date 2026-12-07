@@ -16,6 +16,7 @@ export function mockToChatsRow(mock: MockConversation): ChatsListRowData {
     preview: mock.preview,
     timeLabel: mock.timeLabel,
     unreadCount: mock.unreadCount,
+    isNew: false,
     initials: mock.initials,
     avatarColor: mock.avatarColor,
     hasStatusRing: mock.hasStatusRing,

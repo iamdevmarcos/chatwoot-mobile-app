@@ -10,7 +10,8 @@ import {
 } from '@/store/conversation/audioPlayerSlice';
 
 import { IconProps } from '@/types';
-import { Icon, Slider } from '@/components-next/common';
+import { Icon } from '@/components-next/common';
+import { VoiceWaveform } from './VoiceWaveform';
 import { FileErrorIcon } from '@/svg-icons';
 import i18n from '@/i18n';
 import { Spinner } from '@/components-next/spinner';
@@ -263,11 +264,12 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     };
   }, [clearSeekGuard, dispatch]);
 
-  const sliderProps = useMemo(
+  const waveformProps = useMemo(
     () => ({
-      trackColor: controls.trackColor,
-      filledTrackColor: controls.filledTrackColor,
-      knobStyle: controls.knobStyle,
+      seed: audioSrc,
+      idleColor: controls.waveIdle,
+      playedColor: controls.wavePlayed,
+      timeClass: controls.timeClass,
       manualSeekTo,
       onScrubStart: beginScrub,
       onScrubCancel: cancelScrub,
@@ -275,7 +277,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
       totalDuration,
       accessibilityLabel: i18n.t('CONVERSATION.ATTACHMENTS.audio.SEEK'),
     }),
-    [controls, manualSeekTo, beginScrub, cancelScrub, currentPosition, totalDuration],
+    [audioSrc, controls, manualSeekTo, beginScrub, cancelScrub, currentPosition, totalDuration],
   );
 
   if (hasConversionFailed) {
@@ -301,7 +303,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
         hitSlop={10}
         onPress={togglePlayback}
         style={tailwind.style(
-          'h-8 w-8 rounded-full items-center justify-center',
+          'h-9 w-9 rounded-full items-center justify-center',
           controls.buttonClass,
         )}>
         {isSoundLoading ? (
@@ -318,7 +320,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
           </Animated.View>
         )}
       </Pressable>
-      <Slider {...sliderProps} />
+      <VoiceWaveform {...waveformProps} />
     </View>
   );
 });

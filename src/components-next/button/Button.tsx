@@ -18,7 +18,7 @@ type ButtonProps = {
 
 const getButtonStyles = (tailwind: ThemeTailwind, isPrimary: boolean, pressed: boolean) => {
   const baseStyles = 'py-[11px] flex items-center justify-center rounded-full';
-  const variantStyles = isPrimary ? 'bg-[#70F250]' : tailwind.isDark ? 'bg-gray-200' : 'bg-gray-50';
+  const variantStyles = isPrimary ? 'bg-brand' : tailwind.isDark ? 'bg-gray-200' : 'bg-gray-50';
   const pressedStyles = isPrimary ? 'opacity-95' : pressed ? 'bg-gray-100' : '';
 
   return tailwind.style(baseStyles, variantStyles, pressedStyles);

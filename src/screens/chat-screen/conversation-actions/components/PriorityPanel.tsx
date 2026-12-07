@@ -1,12 +1,12 @@
-import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { Pressable } from 'react-native';
-import Animated from 'react-native-reanimated';
+
 import { Icon } from '@/components-next';
-import { CaretRight, NoPriorityIcon } from '@/svg-icons';
+import { NoPriorityIcon } from '@/svg-icons';
 import { ConversationPriority } from '@/types';
 import { getPriorityIcon } from '@/utils/priorityIcon';
 import i18n from '@/i18n';
+
+import { ConversationActionRow } from './ConversationActionRow';
 
 type PriorityPanelProps = {
   priority: ConversationPriority;
@@ -22,37 +22,16 @@ const priorityAvatar = (priority: ConversationPriority) => {
 };
 
 const PriorityPanel = ({ priority, onPress }: PriorityPanelProps) => {
-  const tailwind = useTailwind();
-  const caret = tailwind.isDark ? (tailwind.color('text-gray-900') as string) : '#6F6F6F';
   const priorityName = priority ? priority : i18n.t('CONVERSATION.ACTIONS.PRIORITY.EMPTY');
   return (
-    <Pressable
+    <ConversationActionRow
+      leading={priorityAvatar(priority)}
+      title={priorityName}
+      action={i18n.t('CONVERSATION.ACTIONS.PRIORITY.EDIT')}
       onPress={onPress}
-      style={({ pressed }) => [tailwind.style(pressed ? 'bg-gray-100' : '', 'rounded-t-[13px]')]}>
-      <Animated.View style={tailwind.style('flex-row items-center justify-between pl-3')}>
-        {priorityAvatar(priority)}
-        <Animated.View
-          style={tailwind.style(
-            'flex-1 flex-row items-center justify-between py-[11px] ml-[10px]',
-          )}>
-          <Animated.Text
-            style={tailwind.style(
-              'text-base font-inter-420-20 leading-[22.4px] tracking-[0.16px] text-gray-950 capitalize',
-            )}>
-            {priorityName}
-          </Animated.Text>
-          <Animated.View style={tailwind.style('flex-row items-center pr-3')}>
-            <Animated.Text
-              style={tailwind.style(
-                'text-base font-inter-normal-20 leading-[22px] tracking-[0.16px] text-gray-900',
-              )}>
-              {i18n.t('CONVERSATION.ACTIONS.PRIORITY.EDIT')}
-            </Animated.Text>
-            <Icon icon={<CaretRight stroke={caret} />} size={20} />
-          </Animated.View>
-        </Animated.View>
-      </Animated.View>
-    </Pressable>
+      capitalize
+      roundedClassName="rounded-b-[13px]"
+    />
   );
 };
 

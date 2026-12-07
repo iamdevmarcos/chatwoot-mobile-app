@@ -14,13 +14,13 @@ import { RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectCurrentState } from '@/store/conversation/conversationHeaderSlice';
 
+import { Avatar } from '@/components-next';
+import { selectUserName, selectUserThumbnail } from '@/store/auth/authSelectors';
 import {
   ConversationIconFilled,
   ConversationIconOutline,
   InboxIconFilled,
   InboxIconOutline,
-  SettingsIconFilled,
-  SettingsIconOutline,
 } from '@/svg-icons';
 import {
   IOS_DESIGN,
@@ -37,14 +37,30 @@ import { SideToolbarSlot } from './SideToolbarSlot';
 
 const tabExitSpringConfig = { damping: 20, stiffness: 360, mass: 1 };
 const tabEnterSpringConfig = { damping: 30, stiffness: 360, mass: 1 };
+const SETTINGS_AVATAR_SIZE = 32;
 
 type TabBarIconsProps = {
   focused: boolean;
   route: RouteProp<TabParamList, keyof TabParamList>;
   compact?: boolean | number;
+  settingsSize: number;
 };
 
-const TabBarIcons = ({ focused, route, compact }: TabBarIconsProps) => {
+const SettingsTabAvatar = ({ size }: { size: number }) => {
+  const thumbnail = useAppSelector(selectUserThumbnail);
+  const name = useAppSelector(selectUserName) ?? '';
+
+  return (
+    <Avatar
+      size="lg"
+      name={name}
+      src={thumbnail ? { uri: thumbnail } : undefined}
+      style={{ width: size, height: size, overflow: 'hidden' }}
+    />
+  );
+};
+
+const TabBarIcons = ({ focused, route, compact, settingsSize }: TabBarIconsProps) => {
   switch (route.name) {
     case 'Conversations':
       return focused ? (
@@ -59,11 +75,7 @@ const TabBarIcons = ({ focused, route, compact }: TabBarIconsProps) => {
         <InboxIconOutline compact={compact} />
       );
     case 'Settings':
-      return focused ? (
-        <SettingsIconFilled compact={compact} />
-      ) : (
-        <SettingsIconOutline compact={compact} />
-      );
+      return <SettingsTabAvatar size={settingsSize} />;
   }
 };
 
@@ -199,6 +211,7 @@ const TabItem = (props: any) => {
           focused={isFocused}
           route={route}
           compact={vertical ? sideIconSize : floating ? 26 : undefined}
+          settingsSize={vertical ? sideIconSize : SETTINGS_AVATAR_SIZE}
         />
       </Pressable>
     </Animated.View>

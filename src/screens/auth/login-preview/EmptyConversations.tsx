@@ -7,7 +7,7 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import i18n from '@/i18n';
 import { CriaChatWordmark } from './CriaChatWordmark';
 
-const NEON = '#70F250';
+import { COLOR_BRAND } from '@/theme/brandColors';
 const INK = '#0C0C0C';
 const ICON_BOX_WIDTH = 240;
 const ICON_BOX_HEIGHT = 200;
@@ -18,15 +18,15 @@ const COPY_MAX_WIDTH = 290;
 const LIGHT = {
   title: INK,
   body: '#5C5C5C',
-  bubbleFill: NEON,
+  bubbleFill: COLOR_BRAND,
   stroke: INK,
 };
 
 const DARK = {
   title: '#EEEEEE',
   body: '#A8A8A8',
-  bubbleFill: 'rgba(112,242,80,0.14)',
-  stroke: NEON,
+  bubbleFill: `${COLOR_BRAND}24`,
+  stroke: COLOR_BRAND,
 };
 
 function QueueClearIcon({ fill, stroke }: { fill: string; stroke: string }) {

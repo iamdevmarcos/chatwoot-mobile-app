@@ -1,11 +1,11 @@
-import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { Pressable } from 'react-native';
-import Animated from 'react-native-reanimated';
+
 import { Avatar, Icon } from '@/components-next';
-import { CaretRight, UnassignedIcon } from '@/svg-icons';
+import { UnassignedIcon } from '@/svg-icons';
 import { Agent } from '@/types';
 import i18n from '@/i18n';
+
+import { ConversationActionRow } from './ConversationActionRow';
 
 type AssigneePanelProps = {
   assignee: Agent | null;
@@ -26,40 +26,19 @@ const assigneeAvatar = (assignee: Agent | null) => {
 };
 
 const AssigneePanel = ({ assignee, onPress }: AssigneePanelProps) => {
-  const tailwind = useTailwind();
-  const caret = tailwind.isDark ? (tailwind.color('text-gray-900') as string) : '#6F6F6F';
   const assigneeName = assignee ? assignee.name : i18n.t('CONVERSATION.ACTIONS.ASSIGNEE.EMPTY');
   const assigneeActionText = assignee
     ? i18n.t('CONVERSATION.ACTIONS.ASSIGNEE.EDIT')
     : i18n.t('CONVERSATION.ACTIONS.ASSIGNEE.ASSIGN');
   return (
-    <Pressable
+    <ConversationActionRow
+      leading={assigneeAvatar(assignee)}
+      title={assigneeName ?? ''}
+      action={assigneeActionText}
       onPress={onPress}
-      style={({ pressed }) => [tailwind.style(pressed ? 'bg-gray-100' : '', 'rounded-t-[13px]')]}>
-      <Animated.View style={tailwind.style('flex-row items-center justify-between pl-3')}>
-        {assigneeAvatar(assignee)}
-        <Animated.View
-          style={tailwind.style(
-            'flex-1 flex-row items-center justify-between py-[11px] ml-[10px] border-b-[1px] border-b-blackA-A3',
-          )}>
-          <Animated.Text
-            style={tailwind.style(
-              'text-base font-inter-420-20 leading-[22px] tracking-[0.16px] text-gray-950',
-            )}>
-            {assigneeName}
-          </Animated.Text>
-          <Animated.View style={tailwind.style('flex-row items-center pr-3')}>
-            <Animated.Text
-              style={tailwind.style(
-                'text-base font-inter-normal-20 leading-[22px] tracking-[0.16px] text-gray-900',
-              )}>
-              {assigneeActionText}
-            </Animated.Text>
-            <Icon icon={<CaretRight stroke={caret} />} size={20} />
-          </Animated.View>
-        </Animated.View>
-      </Animated.View>
-    </Pressable>
+      divider
+      roundedClassName="rounded-t-[13px]"
+    />
   );
 };
 

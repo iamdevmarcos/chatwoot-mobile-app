@@ -148,6 +148,9 @@
   },
   "private": true,
   "expo": {
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    },
     "install": {
       "exclude": [
         "@kesha-antonov/react-native-action-cable"

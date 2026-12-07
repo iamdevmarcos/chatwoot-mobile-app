@@ -4,9 +4,12 @@ import type { Inbox } from '@/types/Inbox';
 import { getLastMessage } from '@/utils';
 import { formatRelativeTime, formatTimeToShortForm } from '@/utils/dateTimeUtils';
 
+import { conversationIsNew } from './conversationListFilters';
 import type { ChatsListRowData } from './chatsRowTypes';
 
-const ROW_AVATAR_COLORS = ['#E5484D', '#083F3A', '#6D37FF', '#228BE6', '#0E5A52', '#FF7A00'];
+import tokens from '@/theme/tokens.json';
+
+const ROW_AVATAR_COLORS = tokens.avatar.paletteLight.map(([, text]) => text);
 
 function inboxSnapshot(inbox: Inbox | undefined): ChatsListRowData['inbox'] {
   if (!inbox?.name) {
@@ -22,6 +25,7 @@ function inboxSnapshot(inbox: Inbox | undefined): ChatsListRowData['inbox'] {
 export function conversationToChatsRow(
   conversation: Conversation,
   inbox?: Inbox,
+  currentUserId?: number | null,
 ): ChatsListRowData {
   const sender = conversation.meta?.sender;
   const senderName = sender?.name?.trim() || `Conversa ${conversation.id}`;
@@ -43,8 +47,14 @@ export function conversationToChatsRow(
     preview,
     timeLabel: formatTimeToShortForm(formatRelativeTime(conversation.lastActivityAt)),
     unreadCount: conversation.unreadCount ?? 0,
+    isNew: conversationIsNew({
+      assigneeId: conversation.meta?.assignee?.id,
+      currentUserId,
+      assignmentUnseen: conversation.additionalAttributes?.assignmentUnseen,
+    }),
     initials: getInitials(senderName),
-    avatarColor: ROW_AVATAR_COLORS[conversation.id % ROW_AVATAR_COLORS.length],
+    avatarColor:
+      ROW_AVATAR_COLORS[conversation.id % ROW_AVATAR_COLORS.length] ?? ROW_AVATAR_COLORS[0]!,
     hasStatusRing: conversation.unreadCount > 0,
     previewKind: isPhoto ? 'photo' : 'text',
     senderThumbnail: sender?.thumbnail ?? null,

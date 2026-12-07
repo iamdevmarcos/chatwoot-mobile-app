@@ -9,7 +9,9 @@ const DOTS = [
   { x: 170, y: 540, opacity: 0.4 },
 ] as const;
 
-const DOT_FILLS = ['#70F250', '#2FB344', '#083F3A'] as const;
+import { COLOR_BRAND, COLOR_SIDEBAR, COLOR_SIDEBAR_ACCENT } from '@/theme/brandColors';
+
+const DOT_FILLS = [COLOR_SIDEBAR_ACCENT, COLOR_BRAND, COLOR_SIDEBAR] as const;
 
 type Props = {
   size?: number;
