@@ -14,6 +14,7 @@ type ButtonProps = {
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
   isLoading?: boolean;
+  testID?: string;
 };
 
 const getButtonStyles = (tailwind: ThemeTailwind, isPrimary: boolean, pressed: boolean) => {
@@ -44,6 +45,7 @@ export const Button = ({
   variant = 'primary',
   disabled = false,
   isLoading = false,
+  testID,
 }: ButtonProps) => {
   const tailwind = useTailwind();
   const { handlers, animatedStyle } = useScaleAnimation();
@@ -63,6 +65,7 @@ export const Button = ({
       <Pressable
         onPress={handleButtonPress}
         disabled={disabled}
+        testID={testID}
         accessible
         accessibilityRole="button"
         accessibilityState={{ disabled, busy: isLoading }}

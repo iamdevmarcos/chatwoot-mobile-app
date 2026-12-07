@@ -2,3 +2,5 @@ flows:
   - login-session.yaml
   - inbox.yaml
   - settings.yaml
+  - crm-dashboard.yaml
+  - crm-kanban.yaml

@@ -22,7 +22,7 @@ import { useSideTabBarLayout } from '@/utils';
 import { SideToolbarProvider } from '@/context';
 import { CONVERSATION_PERMISSIONS } from 'constants/permissions';
 
-import { ConversationStack, SettingsStack } from '../stack';
+import { ConversationStack, CrmStack, SettingsStack } from '../stack';
 
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import { selectFilters } from '@/store/conversation/conversationFilterSlice';
@@ -232,6 +232,15 @@ export const Tabs = () => {
             component={ConversationStack}
           />
         )}
+        <Tab.Screen
+          name="Crm"
+          options={{
+            headerShown: false,
+            tabBarAccessibilityLabel: i18n.t('FOOTER.CRM'),
+            tabBarTestID: 'tab-crm',
+          }}
+          component={CrmStack}
+        />
         <Tab.Screen
           name="Settings"
           options={{

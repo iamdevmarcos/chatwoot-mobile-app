@@ -1,0 +1,524 @@
+import {
+  isGiaStageLocked,
+  isLostStage,
+  isSaleLocked,
+  isSaleStage,
+  stageCategory,
+} from '@/screens/chat-screen/side-panels/sidePanelLogic';
+import type { KanbanStage, StageSettings } from '@/screens/chat-screen/side-panels/sidePanelTypes';
+
+import type {
+  CreateOpportunityInput,
+  CrmDashboard,
+  CrmOpportunity,
+  DailyOpportunity,
+  DashboardInbox,
+  DashboardStage,
+  KanbanBoard,
+  KanbanColumn,
+  LeadRange,
+  LeadSort,
+  MoveBlock,
+  MoveKind,
+  OpportunityConversation,
+  OpportunityEvent,
+  OpportunityLabel,
+  OpportunityPage,
+  ScheduledActionItem,
+  ScheduledActionsPage,
+  WaitingClock,
+} from './crmTypes';
+
+const CHART_PADDING = 8;
+const WAITING_ALERT_MINUTES = 5;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+const MS_PER_MINUTE = 60_000;
+const PHONE_MIN_DIGITS = 10;
+const PHONE_MAX_DIGITS = 15;
+const SEARCH_LIMIT = 100;
+const LOST_NOTES_LIMIT = 500;
+const CPF_LENGTH = 11;
+const CPF_WEIGHT_FIRST = 10;
+const CPF_WEIGHT_SECOND = 11;
+const PAGE_SIZE = 12;
+const DEFAULT_CURRENCY = 'BRL';
+const DEFAULT_STAGE_COLOR = '#1F93FF';
+const SCHEDULE_LOOKBACK_DAYS = 7;
+const SCHEDULE_LOOKAHEAD_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+const SORT_QUERY: Record<LeadSort, { sortBy?: string; sortDirection?: string }> = {
+  awaiting_reply: { sortBy: 'awaiting_reply_since', sortDirection: 'asc' },
+  newest: { sortBy: 'created_at', sortDirection: 'desc' },
+  oldest: { sortBy: 'created_at', sortDirection: 'asc' },
+  value: { sortBy: 'value', sortDirection: 'desc' },
+};
+
+const record = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+const numberOrNull = (value: unknown): number | null => {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value)))
+    return Number(value);
+  return null;
+};
+
+const integer = (value: unknown, fallback = 0) => {
+  const parsed = numberOrNull(value);
+  return parsed === null ? fallback : parsed;
+};
+
+const stageSettings = (value: unknown): StageSettings => {
+  const settings = record(value);
+  const entry = record(settings.entryAction);
+  const required = record(settings.saleRequiredFields);
+  const saleRequiredFields = Object.fromEntries(
+    Object.entries(required).filter(
+      (entryPair): entryPair is [string, boolean] => typeof entryPair[1] === 'boolean',
+    ),
+  );
+  return {
+    stageCategory: text(settings.stageCategory) || 'default',
+    entryAction: text(entry.type)
+      ? { type: text(entry.type), enabled: entry.enabled === true }
+      : undefined,
+    saleRequiredFields,
+  };
+};
+
+export const stageFromParts = (
+  id: number,
+  name: string,
+  color: string,
+  boardId: number,
+  boardName: string,
+  settings: StageSettings,
+): KanbanStage => ({
+  id,
+  name,
+  color: color || undefined,
+  boardId,
+  boardName,
+  settings,
+});
+
+const stageFromInfo = (info: Record<string, unknown>): KanbanStage =>
+  stageFromParts(
+    integer(info.columnId),
+    text(info.columnName),
+    text(info.columnColor) || DEFAULT_STAGE_COLOR,
+    integer(info.boardId),
+    text(info.boardName),
+    stageSettings(info.settings),
+  );
+
+const labelsOf = (value: unknown): OpportunityLabel[] =>
+  list(value)
+    .map(item => {
+      const label = record(item);
+      const title = text(label.title);
+      if (!title) return null;
+      return {
+        id: typeof label.id === 'number' || typeof label.id === 'string' ? label.id : title,
+        title,
+        color: text(label.color) || null,
+      };
+    })
+    .filter((label): label is OpportunityLabel => label !== null);
+
+const conversationsOf = (value: unknown): OpportunityConversation[] =>
+  list(value).map(item => {
+    const conversation = record(item);
+    const inbox = record(conversation.inbox);
+    return {
+      id: integer(conversation.id),
+      displayId: integer(conversation.displayId),
+      status: text(conversation.status),
+      primary: conversation.primary === true,
+      inboxName: text(inbox.name),
+      awaitingReplySince: text(conversation.awaitingReplySince) || null,
+    };
+  });
+
+const eventsOf = (value: unknown): OpportunityEvent[] =>
+  list(value).map(item => {
+    const event = record(item);
+    const user = record(event.user);
+    return {
+      id: integer(event.id),
+      eventType: text(event.eventType),
+      content: text(event.content),
+      createdAt: text(event.createdAt),
+      userName: text(user.name),
+    };
+  });
+
+export const normalizeOpportunity = (value: unknown): CrmOpportunity => {
+  const opportunity = record(value);
+  const contact = record(opportunity.contactDetails);
+  const productItem = record(opportunity.productItem);
+  const serviceItem = record(opportunity.serviceItem);
+  const info = record(opportunity.kanbanInfo);
+  return {
+    id: integer(opportunity.id),
+    inboxId: integer(opportunity.inboxId),
+    name: text(opportunity.name),
+    title: text(opportunity.title),
+    status: text(opportunity.status) || 'open',
+    value: numberOrNull(opportunity.value),
+    currency: text(opportunity.currency) || DEFAULT_CURRENCY,
+    product: text(productItem.name) || text(opportunity.product),
+    service: text(serviceItem.name) || text(opportunity.service),
+    companyName: text(contact.companyName),
+    createdAt: text(opportunity.createdAt) || null,
+    archivedAt: text(opportunity.archivedAt) || null,
+    nextScheduledActionAt: text(opportunity.nextScheduledActionAt) || null,
+    labels: labelsOf(opportunity.labels),
+    stage: stageFromInfo(info),
+    position: integer(info.kanbanPosition),
+    phone: text(opportunity.phoneNumber),
+    email: text(opportunity.email),
+    conversations: conversationsOf(opportunity.conversations),
+    events: eventsOf(opportunity.events),
+  };
+};
+
+const stagesOf = (value: unknown): DashboardStage[] =>
+  list(value).map(item => {
+    const stage = record(item);
+    return {
+      id: integer(stage.id),
+      name: text(stage.name),
+      color: text(stage.color) || DEFAULT_STAGE_COLOR,
+      count: integer(stage.count),
+    };
+  });
+
+export const normalizeDashboard = (value: unknown): CrmDashboard => {
+  const payload = record(value);
+  const period = record(payload.period);
+  const inboxes: DashboardInbox[] = list(payload.inboxes).map(item => {
+    const inbox = record(item);
+    return {
+      id: integer(inbox.id),
+      name: text(inbox.name),
+      total: integer(inbox.total),
+      stages: stagesOf(inbox.stages),
+    };
+  });
+  const newOpportunities: DailyOpportunity[] = list(payload.newOpportunities).map(item => {
+    const day = record(item);
+    const counts = record(day.stageCounts);
+    const stageCounts: Record<string, number> = {};
+    Object.entries(counts).forEach(([stageId, count]) => {
+      stageCounts[stageId] = integer(count);
+    });
+    return { date: text(day.date), count: integer(day.count), stageCounts };
+  });
+  return {
+    period: { start: text(period.start), end: text(period.end) },
+    inboxes,
+    newOpportunities,
+  };
+};
+
+export const normalizeBoard = (value: unknown): KanbanBoard => {
+  const board = record(value);
+  const columns: KanbanColumn[] = list(board.columns)
+    .map(item => {
+      const column = record(item);
+      return {
+        id: integer(column.id),
+        name: text(column.name),
+        color: text(column.color) || DEFAULT_STAGE_COLOR,
+        position: integer(column.position),
+        settings: stageSettings(column.settings),
+        leadsCount: integer(column.leadsCount),
+      };
+    })
+    .sort((left, right) => left.position - right.position || left.id - right.id);
+  return {
+    id: integer(board.id),
+    name: text(board.name),
+    active: board.active !== false,
+    inboxId: integer(board.inboxId),
+    columns,
+  };
+};
+
+export const normalizeOpportunityPage = (value: unknown): OpportunityPage => {
+  const payload = record(value);
+  const meta = record(payload.meta);
+  return {
+    opportunities: list(payload.data).map(normalizeOpportunity),
+    page: integer(meta.currentPage, 1),
+    totalPages: integer(meta.totalPages),
+    count: integer(meta.count),
+  };
+};
+
+export const normalizeScheduledActions = (value: unknown): ScheduledActionsPage => {
+  const payload = record(value);
+  const meta = record(payload.meta);
+  const summary = record(meta.summary);
+  const actions: ScheduledActionItem[] = list(payload.data).map(item => {
+    const action = record(item);
+    const opportunity = record(action.opportunity);
+    const stage = record(opportunity.stage);
+    const inbox = record(opportunity.inbox);
+    return {
+      id: integer(action.id),
+      opportunityId: integer(action.salesOpportunityId) || integer(opportunity.id),
+      status: text(action.status),
+      scheduledAt: text(action.scheduledAt),
+      privateNote: text(action.privateNote),
+      customerMessage: text(action.customerMessage),
+      failureReason: text(action.failureReason),
+      contactName: text(opportunity.contactName),
+      title: text(opportunity.title),
+      stageName: text(stage.name),
+      inboxName: text(inbox.name),
+    };
+  });
+  return {
+    actions,
+    summary: {
+      total: integer(summary.total),
+      pending: integer(summary.pending),
+      overdue: integer(summary.overdue),
+      failed: integer(summary.failed),
+    },
+  };
+};
+
+export const toggleStageFilter = (selected: string[], stageId: number) => {
+  const id = String(stageId);
+  return selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id];
+};
+
+export const dailyCounts = (days: DailyOpportunity[], selectedStageIds: string[]) =>
+  days.map(day => {
+    if (!selectedStageIds.length) return day.count;
+    return selectedStageIds.reduce((total, stageId) => total + (day.stageCounts[stageId] ?? 0), 0);
+  });
+
+export const cumulativeCounts = (counts: number[]) => {
+  let total = 0;
+  return counts.map(count => {
+    total += count;
+    return total;
+  });
+};
+
+export const chartPolyline = (values: number[], width: number, height: number) => {
+  if (width <= CHART_PADDING * 2 || height <= CHART_PADDING * 2 || values.length === 0) return '';
+  const max = Math.max(...values, 1);
+  const step = values.length > 1 ? (width - CHART_PADDING * 2) / (values.length - 1) : 0;
+  return values
+    .map((value, index) => {
+      const x = CHART_PADDING + index * step;
+      const y = height - CHART_PADDING - (value / max) * (height - CHART_PADDING * 2);
+      return `${x},${y}`;
+    })
+    .join(' ');
+};
+
+export const periodMonth = (start: string, locale: string) => {
+  const date = new Date(start);
+  if (!start || Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+};
+
+export const columnStage = (
+  column: KanbanColumn,
+  board: Pick<KanbanBoard, 'id' | 'name'>,
+): KanbanStage =>
+  stageFromParts(column.id, column.name, column.color, board.id, board.name, column.settings);
+
+export const primaryConversation = (opportunity: CrmOpportunity) =>
+  opportunity.conversations.find(conversation => conversation.primary) ??
+  opportunity.conversations[0];
+
+export const waitingClock = (opportunity: CrmOpportunity, now: Date): WaitingClock | null => {
+  const conversation = primaryConversation(opportunity);
+  if (!conversation?.awaitingReplySince || conversation.status === 'resolved') return null;
+  const since = new Date(conversation.awaitingReplySince);
+  if (Number.isNaN(since.getTime())) return null;
+  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / MS_PER_MINUTE));
+  const alert = minutes > WAITING_ALERT_MINUTES;
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const days = Math.floor(hours / HOURS_PER_DAY);
+  if (days) return { kind: 'days', days, hours: hours % HOURS_PER_DAY, alert };
+  if (hours) return { kind: 'hours', hours, minutes: minutes % MINUTES_PER_HOUR, alert };
+  return { kind: 'minutes', minutes, alert };
+};
+
+export const formatMoney = (value: number | null, currency: string, locale: string) => {
+  if (value === null) return '';
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: currency || DEFAULT_CURRENCY,
+    }).format(value);
+  } catch {
+    return '';
+  }
+};
+
+export const opportunityDetailLine = (opportunity: CrmOpportunity) =>
+  [opportunity.product || opportunity.companyName, opportunity.service].filter(Boolean).join(' · ');
+
+export const resolveMove = (
+  opportunity: Pick<CrmOpportunity, 'status' | 'stage' | 'archivedAt'>,
+  target: KanbanStage,
+  isAdmin: boolean,
+): { kind: MoveKind; reason?: MoveBlock } => {
+  if (opportunity.archivedAt) return { kind: 'blocked', reason: 'archived' };
+  if (isSaleLocked({ status: opportunity.status, stage: opportunity.stage }, isAdmin)) {
+    return { kind: 'blocked', reason: 'sale_locked' };
+  }
+  if (isGiaStageLocked(target, isAdmin)) return { kind: 'blocked', reason: 'gia_locked' };
+  if (target.id === opportunity.stage.id) return { kind: 'same' };
+  if (isSaleStage(target)) return { kind: 'sale' };
+  if (isLostStage(target)) return { kind: 'lost' };
+  return { kind: 'direct' };
+};
+
+const cpfCheckDigit = (digits: number[], weight: number) => {
+  const remainder =
+    digits.reduce((total, digit, index) => total + digit * (weight - index), 0) % CPF_LENGTH;
+  return remainder < 2 ? 0 : CPF_LENGTH - remainder;
+};
+
+export const isValidCpf = (value: string) => {
+  const cpf = value.replace(/\D/g, '');
+  if (cpf.length !== CPF_LENGTH || new Set(cpf).size === 1) return false;
+  const digits = [...cpf].map(digit => Number(digit));
+  return (
+    cpfCheckDigit(digits.slice(0, 9), CPF_WEIGHT_FIRST) === digits[9] &&
+    cpfCheckDigit(digits.slice(0, CPF_WEIGHT_FIRST), CPF_WEIGHT_SECOND) === digits[CPF_LENGTH - 1]
+  );
+};
+
+export const saleDraftIssue = (
+  stage: KanbanStage,
+  draft: Partial<Record<string, string>>,
+  required: string[],
+): 'missing' | 'cpf' | null => {
+  if (required.some(field => !draft[field]?.trim())) return 'missing';
+  if (
+    stageCategory(stage) === 'sales_BR' &&
+    required.includes('document') &&
+    !isValidCpf(draft.document ?? '')
+  ) {
+    return 'cpf';
+  }
+  return null;
+};
+
+export const lostDraftIssue = (reason: string, notes: string): 'notes' | 'length' | null => {
+  if (reason === 'other' && !notes.trim()) return 'notes';
+  if (notes.trim().length > LOST_NOTES_LIMIT) return 'length';
+  return null;
+};
+
+const phoneDigits = (phone: string) => phone.replace(/\D/g, '');
+
+export const parseOpportunityValue = (value: string) => {
+  const raw = value.trim();
+  if (!raw) return undefined;
+  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+export const createOpportunityIssue = (
+  input: CreateOpportunityInput,
+): 'name' | 'phone' | 'email' | 'value' | null => {
+  if (!input.name.trim()) return 'name';
+  const digits = phoneDigits(input.phone);
+  if (digits.length < PHONE_MIN_DIGITS || digits.length > PHONE_MAX_DIGITS) return 'phone';
+  if (input.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) return 'email';
+  if (input.value.trim() && parseOpportunityValue(input.value) === undefined) return 'value';
+  return null;
+};
+
+export const leadQuery = ({
+  boardId,
+  columnId,
+  page,
+  search,
+  sort,
+  range,
+  archived,
+}: {
+  boardId: number;
+  columnId?: number;
+  page: number;
+  search: string;
+  sort: LeadSort;
+  range: LeadRange;
+  archived?: boolean;
+}) => {
+  const query: Record<string, string | number> = {
+    board_id: boardId,
+    page,
+    per_page: PAGE_SIZE,
+  };
+  if (columnId) query.column_id = columnId;
+  const term = search.trim().slice(0, SEARCH_LIMIT);
+  if (term) query.q = term;
+  const sorting = SORT_QUERY[sort];
+  if (sorting.sortBy && sorting.sortDirection) {
+    query.sort_by = sorting.sortBy;
+    query.sort_direction = sorting.sortDirection;
+  }
+  if (range !== 'all') query.date_range = range;
+  if (archived) query.archived = 'true';
+  return query;
+};
+
+export const adjacentColumn = (columns: KanbanColumn[], columnId: number, direction: -1 | 1) => {
+  const index = columns.findIndex(column => column.id === columnId);
+  if (index < 0) return null;
+  return columns[index + direction] ?? null;
+};
+
+export const scheduleWindow = (now: Date) => ({
+  start_at: new Date(now.getTime() - SCHEDULE_LOOKBACK_DAYS * DAY_MS).toISOString(),
+  end_at: new Date(now.getTime() + SCHEDULE_LOOKAHEAD_DAYS * DAY_MS).toISOString(),
+});
+
+export const activeBoard = (boards: KanbanBoard[]) =>
+  boards.find(board => board.active && board.columns.length > 0) ??
+  boards.find(board => board.active) ??
+  boards[0] ??
+  null;
+
+export const moveLeadLocally = (
+  pages: Record<number, CrmOpportunity[]>,
+  lead: CrmOpportunity,
+  target: KanbanStage,
+) => {
+  const next: Record<number, CrmOpportunity[]> = {};
+  Object.entries(pages).forEach(([columnId, leads]) => {
+    next[Number(columnId)] = leads.filter(item => item.id !== lead.id);
+  });
+  const moved = { ...lead, stage: target, position: Number.MAX_SAFE_INTEGER };
+  next[target.id] = [...(next[target.id] ?? []), moved];
+  return next;
+};
+
+export { PAGE_SIZE };

@@ -1,0 +1,137 @@
+import type { KanbanStage, StageSettings } from '@/screens/chat-screen/side-panels/sidePanelTypes';
+
+export type DashboardStage = {
+  id: number;
+  name: string;
+  color: string;
+  count: number;
+};
+
+export type DashboardInbox = {
+  id: number;
+  name: string;
+  total: number;
+  stages: DashboardStage[];
+};
+
+export type DailyOpportunity = {
+  date: string;
+  count: number;
+  stageCounts: Record<string, number>;
+};
+
+export type CrmDashboard = {
+  period: { start: string; end: string };
+  inboxes: DashboardInbox[];
+  newOpportunities: DailyOpportunity[];
+};
+
+export type KanbanColumn = {
+  id: number;
+  name: string;
+  color: string;
+  position: number;
+  settings: StageSettings;
+  leadsCount: number;
+};
+
+export type KanbanBoard = {
+  id: number;
+  name: string;
+  active: boolean;
+  inboxId: number;
+  columns: KanbanColumn[];
+};
+
+export type OpportunityLabel = {
+  id: number | string;
+  title: string;
+  color: string | null;
+};
+
+export type OpportunityConversation = {
+  id: number;
+  displayId: number;
+  status: string;
+  primary: boolean;
+  inboxName: string;
+  awaitingReplySince: string | null;
+};
+
+export type OpportunityEvent = {
+  id: number;
+  eventType: string;
+  content: string;
+  createdAt: string;
+  userName: string;
+};
+
+export type CrmOpportunity = {
+  id: number;
+  inboxId: number;
+  name: string;
+  title: string;
+  status: string;
+  value: number | null;
+  currency: string;
+  product: string;
+  service: string;
+  companyName: string;
+  createdAt: string | null;
+  archivedAt: string | null;
+  nextScheduledActionAt: string | null;
+  labels: OpportunityLabel[];
+  stage: KanbanStage;
+  position: number;
+  phone: string;
+  email: string;
+  conversations: OpportunityConversation[];
+  events: OpportunityEvent[];
+};
+
+export type OpportunityPage = {
+  opportunities: CrmOpportunity[];
+  page: number;
+  totalPages: number;
+  count: number;
+};
+
+export type ScheduledActionItem = {
+  id: number;
+  opportunityId: number;
+  status: string;
+  scheduledAt: string;
+  privateNote: string;
+  customerMessage: string;
+  failureReason: string;
+  contactName: string;
+  title: string;
+  stageName: string;
+  inboxName: string;
+};
+
+export type ScheduledActionsPage = {
+  actions: ScheduledActionItem[];
+  summary: { total: number; pending: number; overdue: number; failed: number };
+};
+
+export type LeadSort = 'awaiting_reply' | 'newest' | 'oldest' | 'value';
+
+export type LeadRange = 'all' | 'today' | 'week' | 'month';
+
+export type CreateOpportunityInput = {
+  name: string;
+  phone: string;
+  email: string;
+  title: string;
+  value: string;
+};
+
+export type MoveKind = 'same' | 'blocked' | 'direct' | 'sale' | 'lost';
+
+export type MoveBlock = 'archived' | 'sale_locked' | 'gia_locked';
+
+export type WaitingClock =
+  | { kind: 'minutes'; minutes: number; alert: boolean }
+  | { kind: 'hours'; hours: number; minutes: number; alert: boolean }
+  | { kind: 'days'; days: number; hours: number; alert: boolean };

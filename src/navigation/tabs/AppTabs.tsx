@@ -28,6 +28,7 @@ import { Tabs } from './Tabs';
 
 export type TabParamList = {
   Conversations: undefined;
+  Crm: undefined;
   Inbox: undefined;
   Settings: undefined;
   Login: undefined;

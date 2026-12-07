@@ -19,6 +19,8 @@ import { selectUserName, selectUserThumbnail } from '@/store/auth/authSelectors'
 import {
   ConversationIconFilled,
   ConversationIconOutline,
+  CrmIconFilled,
+  CrmIconOutline,
   InboxIconFilled,
   InboxIconOutline,
 } from '@/svg-icons';
@@ -68,6 +70,8 @@ const TabBarIcons = ({ focused, route, compact, settingsSize }: TabBarIconsProps
       ) : (
         <ConversationIconOutline compact={compact} />
       );
+    case 'Crm':
+      return focused ? <CrmIconFilled compact={compact} /> : <CrmIconOutline compact={compact} />;
     case 'Inbox':
       return focused ? (
         <InboxIconFilled compact={compact} />
