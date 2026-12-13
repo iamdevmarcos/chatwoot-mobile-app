@@ -15,6 +15,7 @@ import { Icon } from '@/components-next';
 import { Message } from '@/types';
 import { CONTENT_TYPES, MESSAGE_TYPES } from '@/constants';
 import i18n from '@/i18n';
+import { attachmentContentLabel } from '@/utils/attachmentLabel';
 import { getPlainText } from '@/utils/messageFormatterUtils';
 import { IOS_LIST_TEXT, useIOSListText } from '@/utils';
 import { getVoiceCallDisplay } from '@/utils/voiceCallUtils';
@@ -121,7 +122,7 @@ const MessageContent = ({
             iosText && IOS_LIST_TEXT.body,
           )}>
           <MessageType message={message} style={tailwind.style('ml-1', iosText && 'pr-1')} />
-          {i18n.t(`CONVERSATION.ATTACHMENTS.image.CONTENT`)}
+          {attachmentContentLabel('image')}
         </Text>
       </NativeView>
     );
@@ -157,7 +158,7 @@ const MessageContent = ({
             'text-md flex-1 font-inter-420-20 tracking-[0.32px] leading-[21px] text-gray-900',
             iosText && IOS_LIST_TEXT.body,
           )}>
-          {i18n.t(`CONVERSATION.ATTACHMENTS.${lastMessageFileType}.CONTENT`)}
+          {attachmentContentLabel(lastMessageFileType)}
         </Text>
       </NativeView>
     );

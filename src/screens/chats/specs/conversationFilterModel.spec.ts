@@ -2,6 +2,7 @@ import {
   activeFilterChips,
   buildConversationListQuery,
   channelSummary,
+  FILTER_STATUS_OPTIONS,
   presentedFilterChips,
   refineSummary,
 } from '../conversationFilterModel';
@@ -12,6 +13,10 @@ const channels = [{ id: '4', name: 'Auth cria.chat', mark: 'phone' as const }];
 const labels = [{ id: 'cliente', name: 'cliente', color: '#3DDC4A' }];
 
 describe('conversation filter model', () => {
+  it('lists open and all before the other statuses', () => {
+    expect(FILTER_STATUS_OPTIONS.map(option => option.id).slice(0, 2)).toEqual(['open', 'all']);
+  });
+
   it('shows the current status and sort as removable chips', () => {
     expect(
       activeFilterChips({

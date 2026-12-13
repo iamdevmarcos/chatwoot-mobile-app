@@ -53,7 +53,15 @@ const middlewares: Middleware[] = [
 const rootReducer = (state: ReturnType<typeof appReducer>, action: AnyAction) => {
   if (action.type === 'auth/logout') {
     const initialState = appReducer(undefined, { type: 'INIT' });
-    return appReducer({ ...initialState, auth: state.auth, settings: state.settings }, action);
+    return appReducer(
+      {
+        ...initialState,
+        auth: state.auth,
+        settings: state.settings,
+        sessions: state.sessions,
+      },
+      action,
+    );
   }
   return appReducer(state, action);
 };

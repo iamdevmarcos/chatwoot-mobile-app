@@ -6,9 +6,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useScaleAnimation } from '@/utils';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 
-import { COLOR_BRAND, COLOR_ON_BRAND } from '@/theme/brandColors';
-
 import { ASSIGNEE_FILTERS, AssigneeFilter } from './inboxCatalog';
+
 const CHIP_HEIGHT = 36;
 const COUNT_HEIGHT = 18;
 const FADE_WIDTH = 28;
@@ -19,6 +18,8 @@ interface AssigneeChipsProps {
   counts: Record<AssigneeFilter, number>;
   onChange: (value: AssigneeFilter) => void;
   tabs?: readonly AssigneeFilter[];
+  compact?: boolean;
+  endPadding?: number;
 }
 
 function CountPill({ count, selected }: { count: number; selected: boolean }) {
@@ -39,7 +40,7 @@ function CountPill({ count, selected }: { count: number; selected: boolean }) {
       <Text
         maxFontSizeMultiplier={1.2}
         style={{
-          color: selected ? COLOR_ON_BRAND : palette.ink,
+          color: selected ? palette.onChip : palette.ink,
           fontSize: 11,
           lineHeight: 14,
           fontFamily: 'Inter-500-24',
@@ -82,15 +83,15 @@ function AssigneeChip({
           paddingHorizontal: 14,
           borderRadius: CHIP_HEIGHT / 2,
           borderWidth: 1,
-          borderColor: selected ? COLOR_BRAND : palette.line,
-          backgroundColor: selected ? COLOR_BRAND : 'transparent',
+          borderColor: selected ? palette.chip : palette.line,
+          backgroundColor: selected ? palette.chip : 'transparent',
           flexDirection: 'row',
           alignItems: 'center',
         }}>
         <Text
           maxFontSizeMultiplier={1.2}
           style={{
-            color: selected ? COLOR_ON_BRAND : palette.muted,
+            color: selected ? palette.onChip : palette.muted,
             fontSize: 13,
             lineHeight: 18,
             fontFamily: 'Inter-500-24',
@@ -145,7 +146,14 @@ function ScrollEdgeFade({
   );
 }
 
-export function AssigneeChips({ value, counts, onChange, tabs }: AssigneeChipsProps) {
+export function AssigneeChips({
+  value,
+  counts,
+  onChange,
+  tabs,
+  compact = false,
+  endPadding = 16,
+}: AssigneeChipsProps) {
   const visibleTabs = tabs ?? ASSIGNEE_FILTERS.map(filter => filter.id);
   const palette = useChatsPalette();
   const gradientBaseId = useId().replace(/:/g, '');
@@ -164,7 +172,11 @@ export function AssigneeChips({ value, counts, onChange, tabs }: AssigneeChipsPr
 
   return (
     <View
-      style={{ marginTop: 14, marginBottom: 4, alignSelf: 'stretch' }}
+      style={{
+        marginTop: compact ? 0 : 14,
+        marginBottom: compact ? 0 : 4,
+        alignSelf: 'stretch',
+      }}
       onLayout={event => setLayoutWidth(event.nativeEvent.layout.width)}>
       <ScrollView
         horizontal
@@ -177,8 +189,8 @@ export function AssigneeChips({ value, counts, onChange, tabs }: AssigneeChipsPr
         onContentSizeChange={width => setContentWidth(width)}
         style={{ flexGrow: 0 }}
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingRight: hasOverflow ? 20 : 16,
+          paddingLeft: 16,
+          paddingRight: hasOverflow ? endPadding + 4 : endPadding,
           gap: 8,
           alignItems: 'center',
         }}>

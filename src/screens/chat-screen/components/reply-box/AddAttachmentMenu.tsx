@@ -8,6 +8,7 @@ import i18n from '@/i18n';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { isAWhatsAppChannel, useHaptic } from '@/utils';
+import { attachmentUploadLimit } from '@/utils/conversationMediaPicker';
 import { useSplitView } from '@/navigation/split/SplitViewContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -30,25 +31,26 @@ export const AddAttachmentMenu = ({ children }: PropsWithChildren) => {
   const conversation = useAppSelector(state => selectConversationById(state, conversationId));
   const inboxId = conversation?.inboxId;
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
+  const uploadLimit = attachmentUploadLimit(inbox);
 
   const items: MenuItemSpec[] = [
     {
       key: 'photos',
       title: i18n.t('CONVERSATION_ATTACHMENT.OPTIONS.PHOTOS'),
       icon: 'photo.on.rectangle',
-      onSelect: () => handleOpenPhotosLibrary(dispatch),
+      onSelect: () => handleOpenPhotosLibrary(dispatch, uploadLimit),
     },
     {
       key: 'camera',
       title: i18n.t('CONVERSATION_ATTACHMENT.OPTIONS.CAMERA'),
       icon: 'camera',
-      onSelect: () => handleLaunchCamera(dispatch),
+      onSelect: () => handleLaunchCamera(dispatch, uploadLimit),
     },
     {
       key: 'attach_file',
       title: i18n.t('CONVERSATION_ATTACHMENT.OPTIONS.ATTACH_FILE'),
       icon: 'paperclip',
-      onSelect: () => handleAttachFile(dispatch),
+      onSelect: () => handleAttachFile(dispatch, uploadLimit),
     },
   ];
   const tools: MenuItemSpec[] = [

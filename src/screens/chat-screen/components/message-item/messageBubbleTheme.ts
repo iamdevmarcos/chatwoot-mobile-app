@@ -1,12 +1,9 @@
 import { MESSAGE_VARIANTS } from '@/constants';
 
-import tokens from '@/theme/tokens.json';
-
-const SOLID_GREEN_LIGHT = tokens.bubble.agent.light;
-const SOLID_IRIS_LIGHT = tokens.bubble.bot.light;
-const SOLID_GREEN_DARK = tokens.bubble.agent.dark;
-const SOLID_IRIS_DARK = tokens.bubble.bot.dark;
-const SOLID_USER_DARK = tokens.bubble.agent.dark;
+const SOLID_GREEN_LIGHT = '#D9FDD3';
+const SOLID_IRIS_LIGHT = '#E6E7FF';
+const SOLID_GREEN_DARK = '#0E401C';
+const SOLID_IRIS_DARK = '#262A65';
 
 const lightBaseMap: Record<string, string> = {
   [MESSAGE_VARIANTS.AGENT]: SOLID_GREEN_LIGHT,
@@ -21,7 +18,7 @@ const lightBaseMap: Record<string, string> = {
 
 const darkBaseMap: Record<string, string> = {
   ...lightBaseMap,
-  [MESSAGE_VARIANTS.USER]: `bg-[${SOLID_USER_DARK}]`,
+  [MESSAGE_VARIANTS.USER]: 'bg-[#083F3A]',
   [MESSAGE_VARIANTS.AGENT]: SOLID_GREEN_DARK,
   [MESSAGE_VARIANTS.BOT]: SOLID_IRIS_DARK,
   [MESSAGE_VARIANTS.TEMPLATE]: SOLID_IRIS_DARK,

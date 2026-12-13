@@ -5,6 +5,7 @@ export * from './label-section';
 export * from './list-components';
 export * from './sheet-components';
 export * from './logo-spinner';
+export * from './skeleton';
 export * from './spinner';
 export * from './action-tabs';
 export * from './no-network';

@@ -13,6 +13,7 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { ExpandComposeIcon } from '@/svg-icons';
 
 import { useChatWindowContext } from '@/context';
+import { chatPaperColor } from '@/screens/auth/login-preview/ChatWallpaper';
 import { Icon } from '@/components-next/common';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 
@@ -231,6 +232,10 @@ export const MessageTextInput = ({
       );
     };
   const renderMentionSuggestions = renderSuggestions(agents);
+  const darkField =
+    tailwind.isDark && !isPrivateMessage && !composer && !(iosStyle && useLiquidGlass)
+      ? { backgroundColor: chatPaperColor(true) }
+      : null;
 
   return (
     <LayoutAnimationConfig skipEntering={true}>
@@ -240,14 +245,17 @@ export const MessageTextInput = ({
           composer
             ? tailwind.style('flex-1')
             : iosStyle
-              ? tailwind.style(
-                  'flex-1 flex-row items-end rounded-[18px]',
-                  useLiquidGlass
-                    ? ''
-                    : isPrivateMessage
-                      ? 'bg-amber-100 border-[0.5px] border-amber-500'
-                      : 'bg-white border-[0.5px] border-blackA-A6',
-                )
+              ? [
+                  tailwind.style(
+                    'flex-1 flex-row items-end rounded-[18px]',
+                    useLiquidGlass
+                      ? ''
+                      : isPrivateMessage
+                        ? 'bg-amber-100 border-[0.5px] border-amber-500'
+                        : 'bg-white border-[0.5px] border-blackA-A6',
+                  ),
+                  darkField,
+                ]
               : tailwind.style('flex-1 my-0.5'),
         ]}>
         {iosStyle && !composer && useLiquidGlass ? (
@@ -301,12 +309,15 @@ export const MessageTextInput = ({
                     ),
                     { maxHeight: COMPOSER_MAX_HEIGHT },
                   ]
-                : tailwind.style(
-                    'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
-                    'ml-[5px] mr-2 py-2 pl-3 pr-[36px] rounded-2xl text-gray-950',
-                    'min-h-9 max-h-[76px]',
-                    isPrivateMessage ? 'bg-amber-100' : 'bg-blackA-A4',
-                  ),
+                : [
+                    tailwind.style(
+                      'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
+                      'ml-[5px] mr-2 py-2 pl-3 pr-[36px] rounded-2xl text-gray-950',
+                      'min-h-9 max-h-[76px]',
+                      isPrivateMessage ? 'bg-amber-100' : 'bg-blackA-A4',
+                    ),
+                    darkField,
+                  ],
             // TODO: Try settings includeFontPadding to false and have a single lineHeight value of 20
           ]}
           placeholderTextColor={tailwind.color('bg-gray-800')}

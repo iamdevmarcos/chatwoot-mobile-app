@@ -1,9 +1,16 @@
+import { processColor } from 'react-native';
+
+import { MESSAGE_TYPES, ORIENTATION, SENDER_TYPES } from '@/constants';
 import {
+  HIDDEN_META_SPACER_COLOR,
   inlineMessageMetaSpacers,
   lastTextGroupKey,
   messageMetaLayout,
   messageMetaSpacer,
   resolveMessageMetaLayout,
+  messageSideChanged,
+  resolveMessageOrientation,
+  showsSenderFooter,
 } from '../messageBubbleLayout';
 
 describe('messageMetaLayout', () => {
@@ -99,6 +106,77 @@ describe('resolveMessageMetaLayout', () => {
   });
 });
 
+describe('showsSenderFooter', () => {
+  it('keeps the time beside the sender when the avatar is on screen', () => {
+    expect(
+      showsSenderFooter({
+        senderName: 'Elton',
+        isOwnMessage: false,
+        showAvatar: true,
+        email: false,
+        layout: 'inline',
+      }),
+    ).toBe(true);
+  });
+
+  it('leaves the time on the text when there is no sender row to hold it', () => {
+    expect(
+      showsSenderFooter({
+        senderName: 'Elton',
+        isOwnMessage: true,
+        showAvatar: true,
+        email: false,
+        layout: 'inline',
+      }),
+    ).toBe(false);
+    expect(
+      showsSenderFooter({
+        senderName: '',
+        isOwnMessage: false,
+        showAvatar: true,
+        email: false,
+        layout: 'inline',
+      }),
+    ).toBe(false);
+    expect(
+      showsSenderFooter({
+        senderName: 'Elton',
+        isOwnMessage: false,
+        showAvatar: false,
+        email: false,
+        layout: 'inline',
+      }),
+    ).toBe(false);
+    expect(
+      showsSenderFooter({
+        senderName: 'Elton',
+        isOwnMessage: false,
+        showAvatar: true,
+        email: true,
+        layout: 'inline',
+      }),
+    ).toBe(false);
+    expect(
+      showsSenderFooter({
+        senderName: 'Elton',
+        isOwnMessage: false,
+        showAvatar: true,
+        email: false,
+        layout: 'overlay',
+      }),
+    ).toBe(false);
+    expect(
+      showsSenderFooter({
+        senderName: 'Elton',
+        isOwnMessage: false,
+        showAvatar: true,
+        email: false,
+        layout: 'embedded',
+      }),
+    ).toBe(false);
+  });
+});
+
 describe('messageMetaSpacer', () => {
   it('reserves the time and the status icon on outgoing text', () => {
     expect(messageMetaSpacer('08:53 AM', true)).toBe(
@@ -157,5 +235,69 @@ describe('lastTextGroupKey', () => {
   it('returns null when the tree has no text', () => {
     expect(lastTextGroupKey(undefined)).toBeNull();
     expect(lastTextGroupKey({ key: 'body', type: 'body' })).toBeNull();
+  });
+});
+
+describe('resolveMessageOrientation', () => {
+  it('keeps every sent message on the right, including the bot', () => {
+    expect(resolveMessageOrientation({ messageType: MESSAGE_TYPES.OUTGOING })).toBe(
+      ORIENTATION.RIGHT,
+    );
+    expect(
+      resolveMessageOrientation({
+        messageType: MESSAGE_TYPES.OUTGOING,
+        senderType: SENDER_TYPES.AGENT_BOT,
+      }),
+    ).toBe(ORIENTATION.RIGHT);
+    expect(
+      resolveMessageOrientation({
+        messageType: MESSAGE_TYPES.OUTGOING,
+        senderType: 'AgentBot',
+      }),
+    ).toBe(ORIENTATION.RIGHT);
+    expect(resolveMessageOrientation({ messageType: MESSAGE_TYPES.TEMPLATE })).toBe(
+      ORIENTATION.RIGHT,
+    );
+  });
+
+  it('keeps received messages on the left and activity in the center', () => {
+    expect(
+      resolveMessageOrientation({
+        messageType: MESSAGE_TYPES.INCOMING,
+        senderType: SENDER_TYPES.CONTACT,
+      }),
+    ).toBe(ORIENTATION.LEFT);
+    expect(resolveMessageOrientation({ messageType: MESSAGE_TYPES.ACTIVITY })).toBe(
+      ORIENTATION.CENTER,
+    );
+  });
+});
+
+describe('messageSideChanged', () => {
+  it('opens a larger gap only when a sent message meets a received one', () => {
+    const sent = { messageType: MESSAGE_TYPES.OUTGOING, senderType: SENDER_TYPES.AGENT_BOT };
+    const received = { messageType: MESSAGE_TYPES.INCOMING, senderType: SENDER_TYPES.CONTACT };
+
+    expect(messageSideChanged(sent, received)).toBe(true);
+    expect(messageSideChanged(received, sent)).toBe(true);
+    expect(messageSideChanged(received, received)).toBe(false);
+    expect(messageSideChanged(sent, sent)).toBe(false);
+    expect(
+      messageSideChanged(sent, { messageType: MESSAGE_TYPES.ACTIVITY, senderType: null }),
+    ).toBe(false);
+    expect(messageSideChanged(sent, null)).toBe(false);
+  });
+});
+
+describe('HIDDEN_META_SPACER_COLOR', () => {
+  const ALPHA_SHIFT = 24;
+
+  it('is fully transparent', () => {
+    expect(Number(processColor(HIDDEN_META_SPACER_COLOR)) >>> ALPHA_SHIFT).toBe(0);
+  });
+
+  it('is not the zero color that nested Android text reads as unset and inherits', () => {
+    expect(processColor('transparent')).toBe(0);
+    expect(processColor(HIDDEN_META_SPACER_COLOR)).not.toBe(0);
   });
 });

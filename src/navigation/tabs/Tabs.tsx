@@ -10,11 +10,13 @@ import { setSentryUser } from '@/utils/sentryUtils';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import {
   selectUser,
+  selectAuthHeaders,
   selectCurrentUserAccount,
   selectPubSubToken,
   selectUserId,
   selectCurrentUserAccountId,
 } from '@/store/auth/authSelectors';
+import { ensureCurrentSession } from '@/store/sessions/sessionsSlice';
 import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
 
 import { getUserPermissions } from '@/utils/permissionUtils';
@@ -53,6 +55,7 @@ export const Tabs = () => {
   const dispatch = useAppDispatch();
   const sideTabBar = useSideTabBarLayout();
   const user = useAppSelector(selectUser);
+  const authHeaders = useAppSelector(selectAuthHeaders);
   const installationUrl = useAppSelector(selectInstallationUrl);
   const chatwootVersion = useAppSelector(selectChatwootVersion);
   const currentAccount = useAppSelector(selectCurrentUserAccount);
@@ -166,7 +169,13 @@ export const Tabs = () => {
     dispatch(accountActions.show());
     initActionCable();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountId]);
+  }, [accountId, userId]);
+
+  useEffect(() => {
+    if (user && authHeaders) {
+      dispatch(ensureCurrentSession({ user, headers: authHeaders }));
+    }
+  }, [authHeaders, dispatch, user]);
 
   useEffect(() => {
     dispatch(settingsActions.getChatwootVersion({ installationUrl: installationUrl }));

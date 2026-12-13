@@ -41,9 +41,10 @@ export const ConversationActionsSection = () => {
         onChangeAssignee={() => openSheet('Assign')}
         onChangeTeamAssignee={() => openSheet('TeamAssign')}
         onChangePriority={() => openSheet('Priority')}
+        bleed
       />
       <View style={{ marginTop: 12 }}>
-        <ConversationLabelActions labels={conversation.labels || []} />
+        <ConversationLabelActions labels={conversation.labels || []} bleed />
       </View>
     </View>
   );

@@ -65,14 +65,40 @@
     "TYPING": "mengetik",
     "ALL_CONVERSATION_LOADED": "Semua percakapan dimuat",
     "ASSIGN": "Tetapkan percakapan",
-    "FILE_SIZE_LIMIT": "File melebihi batas lampiran 5MB",
+    "FILE_SIZE_LIMIT": "File melebihi batas lampiran %{size}MB",
     "SHARE": "Bagikan percakapan",
     "CANCEL": "Batal",
     "PRIVATE_MSG_INPUT": "Ini hanya akan terlihat oleh Agen",
     "UN_ASSIGN": "Menghapus penetapan percakapan",
     "MUTE_CONVERSATION": "Bisukan percakapan",
     "UNMUTE_CONVERSATION": "Menyalakan suara percakapan",
-    "CONVERSATION_NOT_FOUND": "Tidak dapat mengambil percakapan"
+    "CONVERSATION_NOT_FOUND": "Tidak dapat mengambil percakapan",
+    "ATTACHMENTS": {
+      "image": {
+        "CONTENT": "Pesan gambar"
+      },
+      "audio": {
+        "CONTENT": "Pesan audio"
+      },
+      "video": {
+        "CONTENT": "Pesan video"
+      },
+      "file": {
+        "CONTENT": "Lampiran File"
+      },
+      "location": {
+        "CONTENT": "Lokasi"
+      },
+      "ig_reel": {
+        "CONTENT": "Instagram Reel"
+      },
+      "fallback": {
+        "CONTENT": "telah membagikan url"
+      },
+      "contact": {
+        "CONTENT": "Shared contact"
+      }
+    }
   },
   "FILTER": {
     "ALL_INBOXES": "Semua kotak masuk",

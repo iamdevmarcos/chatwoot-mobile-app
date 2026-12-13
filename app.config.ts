@@ -3,6 +3,22 @@ import { join } from 'path';
 import { ConfigContext, ExpoConfig } from 'expo/config';
 
 const noPush = process.env.NO_PUSH === 'true';
+const sentryOrganization = process.env.EXPO_PUBLIC_SENTRY_ORG_NAME;
+const sentryProject = process.env.EXPO_PUBLIC_SENTRY_PROJECT_NAME;
+
+const sentryPlugin: NonNullable<ExpoConfig['plugins']> =
+  sentryOrganization && sentryProject
+    ? [
+        [
+          '@sentry/react-native',
+          {
+            url: 'https://sentry.io/',
+            project: sentryProject,
+            organization: sentryOrganization,
+          },
+        ],
+      ]
+    : [];
 
 const googleServicesFile = (configured: string | undefined, fallback: string) => {
   const candidate = configured || fallback;
@@ -49,7 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       adaptiveIcon: {
         foregroundImage: './assets/android/adaptive-icon.png',
         monochromeImage: './assets/android/adaptive-icon-monochrome.png',
-        backgroundColor: '#34A085',
+        backgroundColor: '#70F250',
       },
       package: 'com.criachat.app',
       permissions: [
@@ -107,7 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           image: './assets/splash-icon.png',
           resizeMode: 'contain',
-          backgroundColor: '#34A085',
+          backgroundColor: '#70F250',
           imageWidth: 176,
         },
       ],
@@ -117,14 +133,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           iosPermissions: ['Camera', 'PhotoLibrary', 'MediaLibrary', 'Notifications', 'Microphone'],
         },
       ],
-      [
-        '@sentry/react-native',
-        {
-          url: 'https://sentry.io/',
-          project: process.env.EXPO_PUBLIC_SENTRY_PROJECT_NAME,
-          organization: process.env.EXPO_PUBLIC_SENTRY_ORG_NAME,
-        },
-      ],
+      ...sentryPlugin,
       'expo-web-browser',
       '@config-plugins/react-native-webrtc',
       '@react-native-community/datetimepicker',

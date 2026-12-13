@@ -26,23 +26,7 @@ import {
 import i18n from '@/i18n';
 import { showToast } from '@/utils/toastUtils';
 
-// Account switches interrupt the signaling socket.
-const accountWithCall = (): number | null => {
-  const state = getStore().getState();
-  const calls = selectCallsState(state);
-  const ownSid = calls.joiningCallSid ?? selectLocalCallSid(state);
-  const call = selectActiveCall(state) ?? calls.calls.find(entry => entry.callSid === ownSid);
-  const placing = selectPlacingCall(state);
-  if (!call && !placing && !calls.isJoining) return null;
-  return call?.accountId ?? placing?.accountId ?? selectCurrentUserAccountId(state) ?? null;
-};
-
-export const switchAccount = (dispatch: AppDispatch, accountId: number) => {
-  const callAccountId = accountWithCall();
-  if (callAccountId != null && Number(callAccountId) !== Number(accountId)) {
-    showToast({ message: i18n.t('CONVERSATION.VOICE_WIDGET.END_CALL_TO_SWITCH_ACCOUNT') });
-    return false;
-  }
+export const clearScopedData = (dispatch: AppDispatch) => {
   dispatch(clearAllContacts());
   dispatch(clearAllConversations());
   dispatch(clearOutbox());
@@ -55,6 +39,25 @@ export const switchAccount = (dispatch: AppDispatch, accountId: number) => {
   dispatch(clearAllParticipants());
   dispatch(resetCopilot());
   dispatch(resetSentMessage());
+};
+
+export const ongoingCallAccountId = (): number | null => {
+  const state = getStore().getState();
+  const calls = selectCallsState(state);
+  const ownSid = calls.joiningCallSid ?? selectLocalCallSid(state);
+  const call = selectActiveCall(state) ?? calls.calls.find(entry => entry.callSid === ownSid);
+  const placing = selectPlacingCall(state);
+  if (!call && !placing && !calls.isJoining) return null;
+  return call?.accountId ?? placing?.accountId ?? selectCurrentUserAccountId(state) ?? null;
+};
+
+export const switchAccount = (dispatch: AppDispatch, accountId: number) => {
+  const callAccountId = ongoingCallAccountId();
+  if (callAccountId != null && Number(callAccountId) !== Number(accountId)) {
+    showToast({ message: i18n.t('CONVERSATION.VOICE_WIDGET.END_CALL_TO_SWITCH_ACCOUNT') });
+    return false;
+  }
+  clearScopedData(dispatch);
   dispatch((keep, getState) =>
     keep(
       keepOnlyLocalCall({ leaving: selectCurrentUserAccountId(getState()), entering: accountId }),

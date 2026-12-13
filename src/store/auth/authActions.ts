@@ -4,6 +4,7 @@ import { AuthService, type SessionCheck } from './authService';
 import type {
   LoginPayload,
   LoginResponse,
+  SessionConflictResponse,
   MfaRequiredResponse,
   MfaSetupRequiredResponse,
   MfaVerificationPayload,
@@ -42,7 +43,7 @@ const createAuthThunk = <TResponse, TPayload>(
 };
 export const authActions = {
   login: createAuthThunk<
-    LoginResponse | MfaRequiredResponse | MfaSetupRequiredResponse,
+    LoginResponse | MfaRequiredResponse | MfaSetupRequiredResponse | SessionConflictResponse,
     LoginPayload
   >('auth/login', AuthService.login, I18n.t('ERRORS.AUTH')),
 

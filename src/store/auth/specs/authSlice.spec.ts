@@ -1,4 +1,4 @@
-import authReducer, { logout, resetAuth, setAccount } from '@/store/auth/authSlice';
+import authReducer, { logout, resetAuth, restoreSession, setAccount } from '@/store/auth/authSlice';
 import { mockUser } from './authMockData';
 import { AuthState } from '@/store/auth/authSlice';
 import { authActions } from '@/store/auth/authActions';
@@ -243,6 +243,40 @@ describe('Auth Slice', () => {
       expect(state.mfaToken).toBeNull();
       expect(state.uiFlags.isLoggingIn).toBe(false);
       expect(state.error).toBeNull();
+    });
+
+    it('does not replace the signed-in user when the server asks before ending the web session', () => {
+      const action = {
+        type: authActions.login.fulfilled.type,
+        payload: { session_conflict: true, disconnects_web: true },
+      };
+      const state = authReducer(loggedInState, action);
+
+      expect(state.user).toEqual(loggedInState.user);
+      expect(state.headers).toEqual(loggedInState.headers);
+      expect(state.uiFlags.isLoggingIn).toBe(false);
+    });
+
+    it('restores a saved login without keeping a verification challenge', () => {
+      const pending = {
+        ...initialState,
+        mfaToken: 'mfa-token',
+        verificationChannel: 'email' as const,
+      };
+      const restoredUser = loggedInState.user;
+      const restoredHeaders = loggedInState.headers;
+      if (!restoredUser || !restoredHeaders) {
+        throw new Error('missing session');
+      }
+      const state = authReducer(
+        pending,
+        restoreSession({ user: restoredUser, headers: restoredHeaders }),
+      );
+
+      expect(state.user).toEqual(restoredUser);
+      expect(state.headers).toEqual(restoredHeaders);
+      expect(state.mfaToken).toBeNull();
+      expect(state.verificationChannel).toBeNull();
     });
 
     it('should default the verification channel to null for authenticator MFA', () => {

@@ -74,6 +74,59 @@ describe('AuthService', () => {
       expect(result).toEqual({ mfa_setup_required: true });
     });
 
+    it('keeps the current session when adding an account and reports a web conflict', async () => {
+      const credentials = {
+        email: 'other@example.com',
+        password: 'password',
+        keepSession: true,
+      };
+      const conflict = {
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: { session_conflict: true, disconnects_web: true },
+        },
+      };
+      (apiService.post as jest.Mock).mockRejectedValueOnce(conflict);
+
+      await expect(AuthService.login(credentials)).resolves.toEqual({
+        session_conflict: true,
+        disconnects_web: true,
+      });
+      expect(apiService.post).toHaveBeenCalledWith(
+        'auth/sign_in',
+        { email: credentials.email, password: credentials.password },
+        { apiScope: 'root', silent: true, skipAuth: true, preserveSession: true },
+      );
+    });
+
+    it('sends the confirmation when the person accepts replacing the other session', async () => {
+      (apiService.post as jest.Mock).mockResolvedValueOnce({
+        data: { data: mockUser },
+        headers: { ...mockHeaders, expiry: '4102444800' },
+      });
+
+      const result = await AuthService.login({
+        email: 'test@example.com',
+        password: 'password',
+        keepSession: true,
+        confirmSessionReplacement: true,
+      });
+
+      expect(apiService.post).toHaveBeenCalledWith(
+        'auth/sign_in',
+        {
+          email: 'test@example.com',
+          password: 'password',
+          confirm_session_replacement: true,
+        },
+        { apiScope: 'root', silent: true, skipAuth: true, preserveSession: true },
+      );
+      expect(result).toMatchObject({
+        headers: { expiry: '4102444800' },
+      });
+    });
+
     it('should throw error when login fails', async () => {
       const credentials = { email: 'test@example.com', password: 'wrong' };
       const error = new Error('Invalid credentials');

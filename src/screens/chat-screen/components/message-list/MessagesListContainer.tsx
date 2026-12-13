@@ -18,10 +18,15 @@ import { Animated } from 'react-native';
 import { getGroupedMessages, isAnEmailChannel } from '@/utils';
 import { MessagesList } from './MessagesList';
 import { useScrollToMessage } from './useScrollToMessage';
-import { LogoSpinner } from '@/components-next';
+import {
+  MessageListSkeleton,
+  shouldShowMessageSkeleton,
+  threadReadyFromStoredCount,
+} from '@/components-next';
 import { useTailwind } from '@/theme/useTailwind';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
 import { MESSAGE_TYPES, SCREENS } from '@/constants';
+import { messageSideChanged } from '../message-item/messageBubbleLayout';
 import { Message } from '@/types';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { selectUserId } from '@/store/auth/authSelectors';
@@ -71,6 +76,13 @@ const shouldGroupWithNext = (index: number, searchList: MessageOrDate[]) => {
   return Math.floor(next.createdAt / 60) === Math.floor(current.createdAt / 60);
 };
 
+const sideChangedFromAbove = (index: number, list: MessageOrDate[]) => {
+  const current = list[index];
+  const above = list[index + 1];
+  if (!current || !above || 'date' in current || 'date' in above) return false;
+  return messageSideChanged(current, above);
+};
+
 const isSameSenderAsAbove = (index: number, list: MessageOrDate[]) => {
   const current = list[index];
   const above = list[index + 1];
@@ -107,6 +119,7 @@ export const MessagesListContainer = () => {
   const isAllNewerMessagesFetched = useAppSelector(selectIsAllNewerMessagesFetched);
   const isLoadingMessages = useAppSelector(selectIsLoadingMessages);
   const messages = useAppSelector(state => getMessagesByConversationId(state, { conversationId }));
+  const [threadReady, setThreadReady] = useState(() => threadReadyFromStoredCount(messages.length));
   const attachments = useAppSelector(selectAttachments);
 
   const { setAddMenuOptionSheetState } = useChatWindowContext();
@@ -180,7 +193,7 @@ export const MessagesListContainer = () => {
         inFlightSearchFetchesRef.current.push(newerRequest);
         await newerRequest;
       } else if (loadingMessagesForFirstTime) {
-        dispatch(
+        return dispatch(
           conversationActions.fetchPreviousMessages({
             conversationId,
             beforeId: null,
@@ -273,7 +286,11 @@ export const MessagesListContainer = () => {
         if (active) setIsSearchLoading(false);
       });
     } else if (getIsOnline()) {
-      loadMessages({ loadingMessagesForFirstTime: true });
+      void Promise.resolve(loadMessages({ loadingMessagesForFirstTime: true })).finally(() => {
+        if (active) setThreadReady(true);
+      });
+    } else {
+      setThreadReady(true);
     }
     if (getIsOnline()) {
       dispatch(conversationParticipantActions.index({ conversationId }));
@@ -311,6 +328,7 @@ export const MessagesListContainer = () => {
       groupWithPrevious: shouldGroupWithNext(index - 1, allMessages as MessageOrDate[]),
       sameSenderAsAbove: isSameSenderAsAbove(index, allMessages as MessageOrDate[]),
       sameSenderAsBelow: isSameSenderAsAbove(index - 1, allMessages as MessageOrDate[]),
+      sideChangedFromAbove: sideChangedFromAbove(index, allMessages as MessageOrDate[]),
     };
   });
 
@@ -338,10 +356,16 @@ export const MessagesListContainer = () => {
   // so the list mounts once with stable data. Gated on isSearchLoading only: once
   // loading settles the list renders even with no messages, so an empty or deleted
   // target lands on a recoverable empty state instead of a permanent spinner.
-  if (messageId && isSearchLoading) {
+  if (
+    shouldShowMessageSkeleton({
+      messageId,
+      isSearchLoading,
+      threadReady,
+    })
+  ) {
     return (
-      <View style={tailwind.style('flex-1 justify-center items-center')}>
-        <LogoSpinner />
+      <View style={tailwind.style('flex-1')}>
+        <MessageListSkeleton />
       </View>
     );
   }
@@ -370,13 +394,11 @@ export const MessagesListContainer = () => {
           highlightedMessageId={highlightedMessageId}
         />
       </View>
-      {!isListVisible && messageId && (
-        <View
-          pointerEvents="none"
-          style={tailwind.style('flex-1 justify-center items-center absolute inset-0')}>
-          <LogoSpinner />
+      {!isListVisible && messageId ? (
+        <View pointerEvents="none" style={tailwind.style('absolute inset-0')}>
+          <MessageListSkeleton />
         </View>
-      )}
+      ) : null}
     </PlatformSpecificKeyboardWrapperComponent>
   );
 };

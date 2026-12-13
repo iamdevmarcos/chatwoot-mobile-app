@@ -7,6 +7,7 @@ const PROFILE_ROUTES = [
   'notification_subscriptions',
   'profile/set_active_account',
   'profile/work_preferences',
+  'profile/sessions',
 ] as const;
 
 type ResolveRequestUrlInput = {

@@ -198,8 +198,8 @@ export const ContactSidePanel = ({ onClose }: ContactSidePanelProps) => {
   const [mergeQuery, setMergeQuery] = useState('');
   const [mergeResults, setMergeResults] = useState<ContactRecord[]>([]);
   const [open, setOpen] = useState({
-    actions: false,
-    advanced: true,
+    actions: true,
+    advanced: false,
     macros: false,
     info: false,
     attributes: false,
@@ -553,6 +553,7 @@ export const ContactSidePanel = ({ onClose }: ContactSidePanelProps) => {
           <AccordionCard
             title={i18n.t('SIDE_PANEL.CONVERSATION_ACTIONS')}
             open={open.actions}
+            bleed
             onToggle={() => toggle('actions')}>
             <ConversationActionsSection />
           </AccordionCard>

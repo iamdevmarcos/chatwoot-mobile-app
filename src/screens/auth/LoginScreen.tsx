@@ -21,9 +21,7 @@ import AnimatedReanimated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { textLinkColor } from '@/theme/brandColors';
-import { useTailwind } from '@/theme/useTailwind';
-import { BRAND_LINKS, storeListingUrl } from '../settings/brandLinks';
+import { BRAND_LINKS } from '../settings/brandLinks';
 
 import { EMAIL_REGEX } from '@/constants';
 import { EyeIcon, EyeSlash, LockKeyholeIcon, MailIcon } from '@/svg-icons';
@@ -102,15 +100,9 @@ const KEYBOARD_GAP = 16;
 const CLEARANCE_BELOW_PASSWORD = BEFORE_BUTTON + BUTTON_HEIGHT + KEYBOARD_GAP;
 const CLEARANCE_BELOW_EMAIL = FIELD_GAP + FIELD_HEIGHT + CLEARANCE_BELOW_PASSWORD;
 
-const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL?.trim() || 'https://cria.chat/termos-de-uso';
-const PRIVACY_URL =
-  process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() || 'https://cria.chat/politica-de-privacidade';
-
 const LoginScreen = () => {
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
-  const { isDark } = useTailwind();
-  const linkColor = textLinkColor(isDark);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
 
@@ -511,7 +503,7 @@ const LoginScreen = () => {
                   paddingHorizontal: 8,
                   opacity: isSendingReset ? 0.5 : 1,
                 }}>
-                <Text style={{ fontSize: 15, lineHeight: 20, color: linkColor }}>
+                <Text style={{ fontSize: 15, lineHeight: 20, color: '#083F3A' }}>
                   {i18n.t('LOGIN.FORGOT_PASSWORD_SHORT')}
                 </Text>
               </Pressable>
@@ -548,7 +540,7 @@ const LoginScreen = () => {
               accessibilityLabel={i18n.t('LOGIN.FOOTER_TERMS')}
               hitSlop={8}
               style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: linkColor }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
                 {i18n.t('LOGIN.FOOTER_TERMS')}
               </Text>
             </Pressable>
@@ -559,7 +551,7 @@ const LoginScreen = () => {
               accessibilityLabel={i18n.t('LOGIN.FOOTER_PRIVACY')}
               hitSlop={8}
               style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: linkColor }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: '#083F3A' }}>
                 {i18n.t('LOGIN.FOOTER_PRIVACY')}
               </Text>
             </Pressable>

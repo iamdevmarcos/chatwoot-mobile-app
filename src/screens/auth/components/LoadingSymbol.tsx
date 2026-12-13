@@ -10,9 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { COLOR_BRAND, COLOR_SIDEBAR, COLOR_SIDEBAR_ACCENT } from '@/theme/brandColors';
-
-const DOT_COLORS = [COLOR_SIDEBAR_ACCENT, COLOR_BRAND, COLOR_SIDEBAR] as const;
+const DOT_COLORS = ['#70F250', '#2FB344', '#083F3A'] as const;
 const LOOP_MS = 900;
 const STEP_MS = LOOP_MS / 3;
 

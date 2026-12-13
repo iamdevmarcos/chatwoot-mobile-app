@@ -17,21 +17,21 @@ import { UserIcon } from '@/svg-icons/list-icons/User';
 import { Icon } from '@/components-next/common';
 import { PinIcon } from '@/svg-icons';
 
-import { COLOR_BRAND, COLOR_ON_BRAND, COLOR_UNREAD } from '@/theme/brandColors';
-
 import { CHANNELS } from './inboxCatalog';
 
 const AVATAR_SIZE = 52;
 const RING_WIDTH = 2;
 const BADGE_SIZE = 20;
 const COLOR_TIME = '#8E8E93';
-const COLOR_ONLINE = '#12A594';
-const COLOR_VERIFIED = '#2781F6';
-const COLOR_NEW = '#E9F3FF';
-const COLOR_NEW_INK = '#086DE0';
+const COLOR_NEON = '#70F250';
+const COLOR_ONLINE = '#2FB344';
+const COLOR_VERIFIED = '#228BE6';
+const COLOR_NEW = 'rgba(34, 139, 230, 0.14)';
+const COLOR_NEW_INK = '#1668B8';
+const BADGE_INK = '#0C0C0C';
 const META_LINE = 16;
-const TITLE_LINE = 22;
-const PREVIEW_LINE = 20;
+const TITLE_LINE = 24;
+const ROW_PADDING_VERTICAL = 16;
 
 interface ConversationRowProps {
   conversation: ChatsListRowData;
@@ -47,7 +47,7 @@ function labelInk(color: string): string {
   const blue = parseInt(hex.slice(4, 6), 16);
   if (Number.isNaN(red) || Number.isNaN(green) || Number.isNaN(blue)) return COLOR_NEW_INK;
   const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
-  return luminance > 0.62 ? '#1C2024' : COLOR_NEW_INK;
+  return luminance > 0.62 ? BADGE_INK : COLOR_NEW_INK;
 }
 
 function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[] }) {
@@ -143,7 +143,7 @@ export function ConversationRow({
             height: AVATAR_SIZE,
             borderRadius: AVATAR_SIZE / 2,
             borderWidth: conversation.hasStatusRing ? RING_WIDTH : 0,
-            borderColor: COLOR_BRAND,
+            borderColor: COLOR_NEON,
             padding: conversation.hasStatusRing ? 2 : 0,
             alignItems: 'center',
             justifyContent: 'center',
@@ -194,15 +194,12 @@ export function ConversationRow({
             {
               borderBottomWidth: 0.5,
               borderBottomColor: palette.hairline,
-              paddingVertical: 11,
+              paddingVertical: ROW_PADDING_VERTICAL,
+              gap: 4,
             },
           ]}>
           {showMetaRow ? (
-            <View
-              style={[
-                tailwind.style('flex-row items-center mb-0.5 gap-2'),
-                { height: META_LINE, minHeight: META_LINE },
-              ]}>
+            <View style={[tailwind.style('flex-row items-center gap-2'), { minHeight: META_LINE }]}>
               <View style={tailwind.style('flex-1 flex-row items-center min-w-0 gap-1')}>
                 {inboxForChannel ? (
                   <ChannelIndicator
@@ -246,11 +243,7 @@ export function ConversationRow({
             </View>
           ) : null}
 
-          <View
-            style={[
-              tailwind.style('flex-row items-center'),
-              { height: TITLE_LINE, minHeight: TITLE_LINE },
-            ]}>
+          <View style={[tailwind.style('flex-row items-center'), { minHeight: TITLE_LINE }]}>
             <View style={tailwind.style('flex-1 flex-row items-center min-w-0 mr-2')}>
               {conversation.pinned ? (
                 <View style={tailwind.style('mr-1')}>
@@ -260,7 +253,7 @@ export function ConversationRow({
               <Text
                 numberOfLines={1}
                 style={[
-                  tailwind.style('shrink text-[17px] font-inter-semibold-20'),
+                  tailwind.style('shrink text-[17px] leading-[24px] font-inter-semibold-20'),
                   { color: palette.ink },
                 ]}>
                 {conversation.title}
@@ -280,11 +273,7 @@ export function ConversationRow({
             </Text>
           </View>
 
-          <View
-            style={[
-              tailwind.style('flex-row items-center'),
-              { height: PREVIEW_LINE, minHeight: PREVIEW_LINE },
-            ]}>
+          <View style={tailwind.style('flex-row items-center')}>
             <View style={tailwind.style('flex-1 mr-2 min-w-0')}>
               <ListMessagePreview
                 message={conversation.lastMessage}
@@ -323,14 +312,14 @@ export function ConversationRow({
                   height: BADGE_SIZE,
                   paddingHorizontal: 6,
                   borderRadius: BADGE_SIZE / 2,
-                  backgroundColor: COLOR_UNREAD,
+                  backgroundColor: palette.chip,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
                 <Text
                   style={[
                     tailwind.style('text-[12px] font-inter-semibold-20'),
-                    { color: COLOR_ON_BRAND },
+                    { color: palette.onChip },
                   ]}>
                   {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
                 </Text>

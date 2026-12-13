@@ -15,15 +15,16 @@ import { LOCK_SCREEN_CALL_COMPONENT } from '@/services/voice/chatwootCalls';
 // import './wdyr';
 
 const isStorybookEnabled = Constants.expoConfig?.extra?.eas?.storybookEnabled;
+const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
 if (Platform.OS === 'android') {
   AppRegistry.registerHeadlessTask(CALL_SESSION_TASK, () => runCallSessionTask);
   AppRegistry.registerComponent(LOCK_SCREEN_CALL_COMPONENT, () => LockScreenCallRoot);
 }
 
-if (!__DEV__) {
+if (!__DEV__ && sentryDsn) {
   Sentry.init({
-    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+    dsn: sentryDsn,
     tracesSampleRate: 0.05,
     beforeSend: (event, hint) => (isUnreportableError(hint?.originalException) ? null : event),
   });
@@ -40,10 +41,12 @@ export default (() => {
     return require('./.storybook').default;
   }
 
-  if (!__DEV__) {
+  if (!__DEV__ && sentryDsn) {
     return Sentry.wrap(App);
   }
 
-  console.log('Loading Development App');
+  if (__DEV__) {
+    console.log('Loading Development App');
+  }
   return App;
 })();

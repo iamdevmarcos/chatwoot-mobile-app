@@ -5,9 +5,11 @@ import { apiRoutes, routeConfig } from '@/api/routes';
 import { apiService } from '@/services/APIService';
 import type { User } from '@/types/User';
 import type {
+  AuthHeaders,
   LoginPayload,
   LoginResponse,
   LoginApiResponse,
+  SessionConflictResponse,
   MfaRequiredResponse,
   MfaSetupRequiredResponse,
   MfaVerificationPayload,
@@ -23,43 +25,85 @@ import type {
   ProfileUpdatePayload,
   PasswordUpdatePayload,
 } from './authTypes';
+import { parseDeviceSessions, type DeviceSession } from '@/store/sessions/sessionRegistry';
 
 export type SessionCheck = 'valid' | 'unauthorized' | 'offline';
 
 const SESSION_CHECK_TIMEOUT_MS = 8000;
 
+const authHeadersFrom = (headers: { [key: string]: unknown }): AuthHeaders => {
+  const read = (key: string) => {
+    const value = headers[key];
+    return typeof value === 'string' ? value : '';
+  };
+  const expiry = read('expiry');
+  return {
+    'access-token': read('access-token'),
+    uid: read('uid'),
+    client: read('client'),
+    ...(expiry ? { expiry } : {}),
+  };
+};
+
+const readSessionConflict = (error: unknown): SessionConflictResponse | null => {
+  if (!axios.isAxiosError(error) || error.response?.status !== 409) {
+    return null;
+  }
+  const data = error.response.data as { session_conflict?: boolean; disconnects_web?: boolean };
+  if (!data?.session_conflict) {
+    return null;
+  }
+  return { session_conflict: true, disconnects_web: Boolean(data.disconnects_web) };
+};
+
 export class AuthService {
   static async login(
-    credentials: LoginPayload,
-  ): Promise<LoginResponse | MfaRequiredResponse | MfaSetupRequiredResponse> {
-    const response = await apiService.post<LoginApiResponse>(
-      apiRoutes.auth.signIn.path,
-      credentials,
-      routeConfig(apiRoutes.auth.signIn),
-    );
+    payload: LoginPayload,
+  ): Promise<
+    LoginResponse | MfaRequiredResponse | MfaSetupRequiredResponse | SessionConflictResponse
+  > {
+    const { keepSession, confirmSessionReplacement, email, password } = payload;
+    const body = confirmSessionReplacement
+      ? { email, password, confirm_session_replacement: true }
+      : { email, password };
+    const config = keepSession
+      ? {
+          ...routeConfig(apiRoutes.auth.signIn, { silent: true }),
+          skipAuth: true,
+          preserveSession: true,
+        }
+      : routeConfig(apiRoutes.auth.signIn);
 
-    if (response.data.mfa_setup_required) {
-      return { mfa_setup_required: true };
-    }
+    try {
+      const response = await apiService.post<LoginApiResponse>(
+        apiRoutes.auth.signIn.path,
+        body,
+        config,
+      );
 
-    // Check if MFA is required
-    if (response.data.mfa_required) {
+      if (response.data.mfa_setup_required) {
+        return { mfa_setup_required: true };
+      }
+
+      if (response.data.mfa_required) {
+        return {
+          mfa_required: true,
+          mfa_token: response.data.mfa_token,
+          verification_channel: response.data.verification_channel ?? null,
+        } as MfaRequiredResponse;
+      }
+
       return {
-        mfa_required: true,
-        mfa_token: response.data.mfa_token,
-        verification_channel: response.data.verification_channel ?? null,
-      } as MfaRequiredResponse;
+        user: response.data.data,
+        headers: authHeadersFrom(response.headers as { [key: string]: unknown }),
+      } as LoginResponse;
+    } catch (error) {
+      const conflict = readSessionConflict(error);
+      if (conflict) {
+        return conflict;
+      }
+      throw error;
     }
-
-    // Regular login response
-    return {
-      user: response.data.data,
-      headers: {
-        'access-token': response.headers['access-token'],
-        uid: response.headers.uid,
-        client: response.headers.client,
-      },
-    } as LoginResponse;
   }
 
   static async verifyMfa(
@@ -79,29 +123,25 @@ export class AuthService {
 
     return {
       user: response.data.data as User,
-      headers: {
-        'access-token': response.headers['access-token'],
-        uid: response.headers.uid,
-        client: response.headers.client,
-      },
+      headers: authHeadersFrom(response.headers as { [key: string]: unknown }),
     };
   }
-  static async signOut(): Promise<void> {
-    await apiService.delete(
-      apiRoutes.auth.signOut.path,
-      routeConfig(apiRoutes.auth.signOut, { silent: true }),
-    );
+  static async signOut(headers?: AuthHeaders): Promise<void> {
+    await apiService.delete(apiRoutes.auth.signOut.path, {
+      ...routeConfig(apiRoutes.auth.signOut, { silent: true }),
+      ...(headers ? { authHeaders: headers, preserveSession: true } : {}),
+    });
   }
 
-  static async validateSession(): Promise<SessionCheck> {
+  static async validateSession(headers?: AuthHeaders): Promise<SessionCheck> {
     try {
-      await apiService.get(
-        apiRoutes.auth.validateToken.path,
-        routeConfig(apiRoutes.auth.validateToken, {
+      await apiService.get(apiRoutes.auth.validateToken.path, {
+        ...routeConfig(apiRoutes.auth.validateToken, {
           silent: true,
           timeout: SESSION_CHECK_TIMEOUT_MS,
         }),
-      );
+        ...(headers ? { authHeaders: headers, preserveSession: true } : {}),
+      });
       return 'valid';
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
@@ -109,6 +149,14 @@ export class AuthService {
       }
       return 'offline';
     }
+  }
+
+  static async deviceSessions(headers?: AuthHeaders): Promise<DeviceSession[]> {
+    const response = await apiService.get<unknown>(apiRoutes.profile.sessions.path, {
+      ...routeConfig(apiRoutes.profile.sessions, { silent: true }),
+      ...(headers ? { authHeaders: headers, preserveSession: true } : {}),
+    });
+    return parseDeviceSessions(response.data);
   }
 
   static async getProfile(): Promise<ProfileResponse> {

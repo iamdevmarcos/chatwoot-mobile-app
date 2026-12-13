@@ -12,6 +12,15 @@ const strokeProps = (stroke?: IconProps['stroke']) => ({
   strokeLinejoin: 'round' as const,
 });
 
+export const UsersIcon = ({ stroke }: IconProps): JSX.Element => (
+  <Svg width="100%" height="100%" viewBox="0 0 24 24" fill="none">
+    <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" {...strokeProps(stroke)} />
+    <Path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" {...strokeProps(stroke)} />
+    <Path d="M22 21v-2a4 4 0 0 0-3-3.87" {...strokeProps(stroke)} />
+    <Path d="M16 3.13a4 4 0 0 1 0 7.75" {...strokeProps(stroke)} />
+  </Svg>
+);
+
 export const PenIcon = ({ stroke }: IconProps): JSX.Element => (
   <Svg width="100%" height="100%" viewBox="0 0 24 24" fill="none">
     <Path d="M12 20h9" {...strokeProps(stroke)} />

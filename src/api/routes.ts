@@ -19,6 +19,7 @@ export const apiRoutes = {
     availability: { path: 'profile/availability', scope: 'profile' },
     setActiveAccount: { path: 'profile/set_active_account', scope: 'profile' },
     workPreferences: { path: 'profile/work_preferences', scope: 'profile' },
+    sessions: { path: 'profile/sessions', scope: 'profile' },
   },
 } as const satisfies Record<string, Record<string, ApiRoute>>;
 

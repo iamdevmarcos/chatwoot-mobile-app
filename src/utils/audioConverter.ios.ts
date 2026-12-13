@@ -169,6 +169,25 @@ export const preparePlayableAudio = async (source: AudioAttachmentSource): Promi
   }
 };
 
+export const concatM4aFiles = async (paths: string[]): Promise<string> => {
+  if (paths.length === 0) throw new Error('No recording to join');
+  if (paths.length === 1) return paths[0];
+  try {
+    const outputPath = `${RNFS.CachesDirectoryPath}/voice_join_${Date.now()}.m4a`;
+    const inputs = paths.map(path => `-i "${path}"`).join(' ');
+    const pads = paths.map((_, index) => `[${index}:a]`).join('');
+    await runFfmpeg(
+      `${inputs} -filter_complex "${pads}concat=n=${paths.length}:v=0:a=1[a]" -map "[a]" -vn -c:a aac -b:a 128k`,
+      'mp4',
+      outputPath,
+    );
+    return outputPath;
+  } catch (error) {
+    Sentry.captureException(error);
+    throw error;
+  }
+};
+
 export const convertAacToWav = async (inputPath: string): Promise<string> => {
   try {
     const fileName = `converted_${Date.now()}.wav`;

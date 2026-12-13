@@ -1,6 +1,4 @@
-import { COLOR_BRAND } from '@/theme/brandColors';
-
-export const LOGIN_GREEN = COLOR_BRAND;
+export const LOGIN_GREEN = '#70F250';
 
 export const RING_RADIUS = 36;
 export const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;

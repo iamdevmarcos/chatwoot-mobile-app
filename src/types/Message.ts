@@ -32,7 +32,18 @@ export type MessageStatus = 'sent' | 'delivered' | 'read' | 'failed' | 'progress
 export type ImageMetadata = {
   id: number;
   messageId: number;
-  fileType: 'image' | 'video' | 'audio' | 'file' | 'ig_reel' | 'contact' | 'location' | 'fallback';
+  fileType:
+    | 'image'
+    | 'video'
+    | 'audio'
+    | 'file'
+    | 'ig_reel'
+    | 'share'
+    | 'story_mention'
+    | 'contact'
+    | 'location'
+    | 'fallback'
+    | 'uploading';
   meta?: {
     firstName?: string | null;
     lastName?: string | null;
@@ -146,6 +157,7 @@ export interface Message {
   groupWithPrevious?: boolean | false;
   sameSenderAsAbove?: boolean;
   sameSenderAsBelow?: boolean;
+  sideChangedFromAbove?: boolean;
   senderType?: string;
   // Set when a send fails inside the app, before the message reaches the server
   meta?: { error?: string };

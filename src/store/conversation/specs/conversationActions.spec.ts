@@ -155,10 +155,6 @@ describe('conversationActions.retryMessage', () => {
       conversation_id: 1,
       content: '',
     });
-    const appended: unknown[][] = [];
-    const append = jest.spyOn(FormData.prototype, 'append').mockImplementation((...args) => {
-      appended.push(args);
-    });
     const dispatch = jest.fn();
     const thunk = conversationActions.sendMessage({
       conversationId: 9,
@@ -174,17 +170,17 @@ describe('conversationActions.retryMessage', () => {
       9,
       expect.objectContaining({ fileName: 'photo.jpg' }),
     );
-    expect(ConversationService.sendMessage).toHaveBeenCalledWith(9, expect.any(FormData), {
-      headers: {},
-    });
-    expect(appended).toContainEqual(['attachments[]', 'signed-id']);
+    expect(ConversationService.sendMessage).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ attachments: ['signed-id'] }),
+      { headers: {} },
+    );
     expect(addOrUpdateMessagePayloads(dispatch)[0].attachments).toEqual([
       expect.objectContaining({
         dataUrl: 'file:///photo.jpg',
         fileType: 'image',
       }),
     ]);
-    append.mockRestore();
   });
 
   it('reuses a finished upload when the message is created again', async () => {
@@ -202,9 +198,11 @@ describe('conversationActions.retryMessage', () => {
     );
 
     expect(ConversationService.uploadAttachment).not.toHaveBeenCalled();
-    expect(ConversationService.sendMessage).toHaveBeenCalledWith(1, expect.any(FormData), {
-      headers: {},
-    });
+    expect(ConversationService.sendMessage).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ attachments: ['already-uploaded'] }),
+      { headers: {} },
+    );
   });
 });
 

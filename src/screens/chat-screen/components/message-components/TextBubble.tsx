@@ -13,12 +13,13 @@ import { inlineMessageMetaSpacers, messageMetaLayout } from '../message-item/mes
 export type TextBubbleProps = {
   item: Message;
   variant: string;
+  inlineTime?: boolean;
 };
 
 export const TextBubble = (props: TextBubbleProps) => {
   const tailwind = useTailwind();
   const messageItem = props.item as Message;
-  const { variant } = props;
+  const { variant, inlineTime = true } = props;
 
   const { private: isPrivate, content, contentAttributes, sender } = messageItem;
 
@@ -37,7 +38,7 @@ export const TextBubble = (props: TextBubbleProps) => {
 
   const displayContent = hasTranslations && !showOriginal ? translatedText : content || '';
   const metaSpacers =
-    messageMetaLayout(messageItem) === 'inline'
+    inlineTime && messageMetaLayout(messageItem) === 'inline'
       ? inlineMessageMetaSpacers(
           displayContent,
           unixTimestampToReadableTime(messageItem.createdAt),

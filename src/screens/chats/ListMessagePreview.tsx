@@ -2,10 +2,10 @@ import React from 'react';
 import { Text, View } from 'react-native';
 
 import { Icon } from '@/components-next';
-import { MESSAGE_TYPES } from '@/constants';
 import type { Message } from '@/types';
+import { attachmentContentLabel } from '@/utils/attachmentLabel';
 import { getPlainText } from '@/utils/messageFormatterUtils';
-import { OutgoingIcon, PrivateNoteIcon } from '@/svg-icons';
+import { PrivateNoteIcon } from '@/svg-icons';
 import { AudioIcon, DocumentAttachmentIcon, ImageAttachmentIcon } from '@/svg-icons';
 import i18n from '@/i18n';
 
@@ -29,29 +29,23 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
   if (!message) {
     return (
       <Text
-        numberOfLines={1}
-        style={[tailwind.style('flex-1 text-[15px]'), { color: palette.preview }]}>
+        numberOfLines={2}
+        style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
         {fallback || i18n.t('CONVERSATION.NO_CONTENT')}
       </Text>
     );
   }
 
-  const isPrivate = Boolean(message.private);
-  const isOutgoing = message.messageType === MESSAGE_TYPES.OUTGOING;
-  const lead = isPrivate ? (
-    <Icon icon={<PrivateNoteIcon />} />
-  ) : isOutgoing ? (
-    <Icon icon={<OutgoingIcon />} />
-  ) : null;
+  const lead = message.private ? <Icon icon={<PrivateNoteIcon />} /> : null;
 
   const plain = getPlainText(message.contentAttributes?.email?.subject || message.content || '');
 
   if (plain) {
     return (
-      <View style={tailwind.style('flex-1 flex-row items-center gap-1')}>
+      <View style={tailwind.style('flex-1 flex-row items-start gap-1')}>
         {lead}
         <Text
-          numberOfLines={1}
+          numberOfLines={2}
           ellipsizeMode="tail"
           style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
           {plain}
@@ -63,24 +57,24 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
   const fileType = message.attachments?.[0]?.fileType;
   if (message.attachments?.length) {
     return (
-      <View style={tailwind.style('flex-1 flex-row items-center gap-1')}>
+      <View style={tailwind.style('flex-1 flex-row items-start gap-1')}>
         {lead}
         <Icon icon={attachmentIcon(fileType)} />
         <Text
-          numberOfLines={1}
-          style={[tailwind.style('flex-1 text-[15px]'), { color: palette.preview }]}>
-          {i18n.t(`CONVERSATION.ATTACHMENTS.${fileType || 'file'}.CONTENT`)}
+          numberOfLines={2}
+          style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
+          {attachmentContentLabel(fileType)}
         </Text>
       </View>
     );
   }
 
   return (
-    <View style={tailwind.style('flex-1 flex-row items-center gap-1')}>
+    <View style={tailwind.style('flex-1 flex-row items-start gap-1')}>
       {lead}
       <Text
-        numberOfLines={1}
-        style={[tailwind.style('flex-1 text-[15px]'), { color: palette.preview }]}>
+        numberOfLines={2}
+        style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
         {fallback}
       </Text>
     </View>

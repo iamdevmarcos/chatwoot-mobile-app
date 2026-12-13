@@ -6,9 +6,9 @@ import { Image } from 'expo-image';
 
 import { useChatWindowContext } from '@/context';
 import { Message } from '@/types';
+import { attachmentContentLabel } from '@/utils/attachmentLabel';
 import { expandTabs } from '@/utils/expandTabs';
 import { MESSAGE_VARIANTS } from '@/constants';
-import i18n from '@/i18n';
 
 type ReplyMessageBubbleProps = {
   replyMessage: Message;
@@ -20,12 +20,6 @@ const tintedVariants = new Set<string>([
   MESSAGE_VARIANTS.BOT,
   MESSAGE_VARIANTS.TEMPLATE,
 ]);
-
-const attachmentLabel = (fileType: string) => {
-  const key = `CONVERSATION.ATTACHMENTS.${fileType}.CONTENT`;
-  const translated = i18n.t(key);
-  return translated === key ? fileType : translated;
-};
 
 const quotePreview = (replyMessage: Message) => {
   const content = replyMessage.content?.trim();
@@ -40,7 +34,7 @@ const quotePreview = (replyMessage: Message) => {
   }
 
   const fileType = replyMessage.attachments?.[0]?.fileType;
-  return fileType ? attachmentLabel(fileType) : '';
+  return fileType ? attachmentContentLabel(fileType) : '';
 };
 
 const quoteThumb = (replyMessage: Message) => {

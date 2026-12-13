@@ -118,6 +118,13 @@ export const authSlice = createSlice({
         state.user.account_id = action.payload;
       }
     },
+    restoreSession: (state, action: PayloadAction<{ user: User; headers: AuthHeaders }>) => {
+      state.user = action.payload.user;
+      state.headers = action.payload.headers;
+      state.error = null;
+      state.mfaToken = null;
+      state.verificationChannel = null;
+    },
   },
   extraReducers: builder => {
     builder
@@ -137,6 +144,9 @@ export const authSlice = createSlice({
         if ('mfa_required' in action.payload) {
           state.mfaToken = action.payload.mfa_token;
           state.verificationChannel = action.payload.verification_channel ?? null;
+          state.uiFlags.isLoggingIn = false;
+          state.error = null;
+        } else if ('session_conflict' in action.payload) {
           state.uiFlags.isLoggingIn = false;
           state.error = null;
         } else {
@@ -298,6 +308,7 @@ export const authSlice = createSlice({
 export const {
   logout,
   setAccount,
+  restoreSession,
   resetAuth,
   setCurrentUserAvailability,
   setCurrentUserWorkPreferences,

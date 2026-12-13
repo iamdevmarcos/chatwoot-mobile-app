@@ -2,7 +2,11 @@ import RNFS from 'react-native-fs';
 import { FFmpegKit, FFprobeKit } from 'ffmpeg-kit-react-native';
 import * as Sentry from '@sentry/react-native';
 
-import { isSweepableAudioFile, preparePlayableAudio } from '@/utils/audioConverter.ios';
+import {
+  concatM4aFiles,
+  isSweepableAudioFile,
+  preparePlayableAudio,
+} from '@/utils/audioConverter.ios';
 
 jest.mock('react-native-fs', () => ({
   CachesDirectoryPath: '/caches',
@@ -212,6 +216,38 @@ describe('preparePlayableAudio', () => {
 
     existsSequence(false, true);
     await expect(preparePlayableAudio(A)).resolves.toContain('file:///caches/');
+  });
+});
+
+describe('concatM4aFiles', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockExecute.mockResolvedValue(ffmpegSession(0));
+    mockRNFS.moveFile.mockResolvedValue(undefined as never);
+  });
+
+  it('returns the only take without running ffmpeg', async () => {
+    await expect(concatM4aFiles(['/tmp/audio-0-0.m4a'])).resolves.toBe('/tmp/audio-0-0.m4a');
+    expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it('joins paused takes into one m4a before the voice note is sent', async () => {
+    await expect(concatM4aFiles(['/tmp/audio-0-0.m4a', '/tmp/audio-0-1.m4a'])).resolves.toMatch(
+      /\/caches\/voice_join_\d+\.m4a$/,
+    );
+
+    const command = mockExecute.mock.calls[0][0] as string;
+    expect(command).toContain('concat=n=2:v=0:a=1');
+    expect(command).toContain('-i "/tmp/audio-0-0.m4a"');
+    expect(command).toContain('-i "/tmp/audio-0-1.m4a"');
+  });
+
+  it('rejects when the takes cannot be joined', async () => {
+    mockExecute.mockResolvedValue(ffmpegSession(1));
+
+    await expect(concatM4aFiles(['/tmp/a.m4a', '/tmp/b.m4a'])).rejects.toThrow(
+      'ffmpeg return code 1',
+    );
   });
 });
 

@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated';
 import { Icon } from '@/components-next/common/icon';
 import { CaretRight } from '@/svg-icons';
 
-import { COLOR_BRAND } from '@/theme/brandColors';
+const BRAND_GREEN = '#70F250';
 const SWITCH_OFF = '#C9D7E3';
 
 export type SettingsMenuRow = {
@@ -58,7 +58,7 @@ const MenuRow = ({ row, isLast }: { row: SettingsMenuRow; isLast: boolean }) => 
         ) : null}
         {isSwitch ? (
           <Switch
-            trackColor={{ false: SWITCH_OFF, true: COLOR_BRAND }}
+            trackColor={{ false: SWITCH_OFF, true: BRAND_GREEN }}
             thumbColor="#FFFFFF"
             ios_backgroundColor={SWITCH_OFF}
             style={styles.switch}

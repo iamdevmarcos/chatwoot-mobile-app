@@ -1,6 +1,10 @@
 import { combineReducers } from 'redux';
 
-import { persistedAuthSlice, persistedSettingsSlice } from '@/store/persistConfig';
+import {
+  persistedAuthSlice,
+  persistedSessionsSlice,
+  persistedSettingsSlice,
+} from '@/store/persistConfig';
 import conversationFilterSlice from '@/store/conversation/conversationFilterSlice';
 import conversationSelectedSlice from '@/store/conversation/conversationSelectedSlice';
 import conversationHeaderSlice from '@/store/conversation/conversationHeaderSlice';
@@ -33,6 +37,7 @@ import offlineOutboxSlice from '@/store/offline/offlineOutboxSlice';
 
 export const appReducer = combineReducers({
   auth: persistedAuthSlice,
+  sessions: persistedSessionsSlice,
   settings: persistedSettingsSlice,
   conversationFilter: conversationFilterSlice,
   selectedConversation: conversationSelectedSlice,

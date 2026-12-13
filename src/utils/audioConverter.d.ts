@@ -4,3 +4,4 @@ import type { AudioAttachmentSource } from '@/utils/audioSource';
 
 export declare const preparePlayableAudio: (source: AudioAttachmentSource) => Promise<string>;
 export declare const convertAacToWav: (inputPath: string) => Promise<string>;
+export declare const concatM4aFiles: (paths: string[]) => Promise<string>;

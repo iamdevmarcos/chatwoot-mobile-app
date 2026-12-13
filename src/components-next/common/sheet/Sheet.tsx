@@ -1,6 +1,12 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet';
 
 import { tailwind } from '@/theme';
@@ -39,8 +45,12 @@ type SheetProps = {
   dimmed?: boolean;
   /** Allow tap-outside / pan-down to close (default true). */
   dismissible?: boolean;
-  /** Extra style for the content area (merged after the default top padding). */
+  /** Extra style for the content area. */
   contentStyle?: StyleProp<ViewStyle>;
+  /** Pinned above the scrolling content, so a downward drag here closes the sheet. */
+  header?: React.ReactElement;
+  /** Pinned below the scrolling content. */
+  footer?: React.ReactElement;
   onDismiss?: () => void;
   onPresent?: () => void;
 };
@@ -71,6 +81,8 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
     dimmed = true,
     dismissible = true,
     contentStyle,
+    header,
+    footer,
     onDismiss,
     onPresent,
   } = props;
@@ -119,7 +131,14 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
       backgroundColor={tailwind.color('bg-white') as string}
       grabber
       grabberOptions={{ ...GRABBER_OPTIONS, color: tailwind.color('text-gray-700') as string }}
-      style={[styles.content, contentStyle]}
+      header={
+        <View style={styles.header}>
+          <View style={styles.grabberClearance} />
+          {header}
+        </View>
+      }
+      footer={footer}
+      style={contentStyle}
       onDidDismiss={onDismiss}
       onDidPresent={onPresent}>
       {children}
@@ -129,9 +148,11 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
 
 Sheet.displayName = 'Sheet';
 
-// Top padding clears the native grabber so content doesn't sit against it.
 const styles = StyleSheet.create({
-  content: {
-    paddingTop: 20,
+  header: {
+    width: '100%',
+  },
+  grabberClearance: {
+    height: 20,
   },
 });

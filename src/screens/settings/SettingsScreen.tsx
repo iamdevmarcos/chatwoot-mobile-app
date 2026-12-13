@@ -36,7 +36,14 @@ import { showToast } from '@/utils/toastUtils';
 import { BRAND_LINKS, storeListingUrl } from './brandLinks';
 import { SETTINGS_PUSH_FLAGS } from './notificationFlags';
 import { DebugActions } from './components/DebugActions';
-import { FlagIcon, PenIcon, ShieldIcon, SlidersIcon, StarIcon } from './components/settingsGlyphs';
+import {
+  FlagIcon,
+  PenIcon,
+  ShieldIcon,
+  SlidersIcon,
+  StarIcon,
+  UsersIcon,
+} from './components/settingsGlyphs';
 import { SettingsSection, SettingsSignOut } from './components/SettingsMenu';
 import { SettingsHeader } from './SettingsHeader';
 import { UserAvatar } from './components/UserAvatar';
@@ -173,6 +180,12 @@ const SettingsScreen = () => {
         <SettingsSection
           title={i18n.t('SETTINGS.ACCOUNT')}
           rows={[
+            {
+              key: 'accounts',
+              title: i18n.t('SETTINGS.ACCOUNTS'),
+              icon: <UsersIcon />,
+              onPress: () => navigation.navigate('Accounts'),
+            },
             {
               key: 'profile',
               title: i18n.t('SETTINGS.EDIT_PROFILE'),
