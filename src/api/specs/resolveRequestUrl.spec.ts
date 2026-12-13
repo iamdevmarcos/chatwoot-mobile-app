@@ -27,7 +27,9 @@ describe('resolveRequestUrl', () => {
     expect(resolveRequestUrl({ url: 'profile/availability', accountId: 2 })).toBe(
       'api/v1/profile/availability',
     );
-    expect(resolveRequestUrl({ url: 'profile/avatar', accountId: 2 })).toBe('api/v1/profile/avatar');
+    expect(resolveRequestUrl({ url: 'profile/avatar', accountId: 2 })).toBe(
+      'api/v1/profile/avatar',
+    );
   });
 
   it('leaves the path unchanged when there is no account yet', () => {
@@ -36,5 +38,24 @@ describe('resolveRequestUrl', () => {
 
   it('returns undefined when the request has no url', () => {
     expect(resolveRequestUrl({})).toBeUndefined();
+  });
+
+  it('keeps notification preferences on the user route', () => {
+    expect(resolveRequestUrl({ url: 'notification_preferences', accountId: 4 })).toBe(
+      'api/v1/notification_preferences',
+    );
+    expect(resolveRequestUrl({ url: 'notification_preferences/inboxes/10', accountId: 4 })).toBe(
+      'api/v1/notification_preferences/inboxes/10',
+    );
+  });
+
+  it('keeps an explicit account url when the scope is root', () => {
+    expect(
+      resolveRequestUrl({
+        url: 'api/v1/accounts/9/notification_settings',
+        apiScope: 'root',
+        accountId: 4,
+      }),
+    ).toBe('api/v1/accounts/9/notification_settings');
   });
 });

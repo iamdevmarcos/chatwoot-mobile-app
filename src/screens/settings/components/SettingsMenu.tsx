@@ -23,6 +23,7 @@ export type SettingsMenuRow = {
 type SettingsSectionProps = {
   title?: string;
   rows: SettingsMenuRow[];
+  emptyLabel?: string;
 };
 
 const MenuRow = ({ row, isLast }: { row: SettingsMenuRow; isLast: boolean }) => {
@@ -94,8 +95,9 @@ const MenuRow = ({ row, isLast }: { row: SettingsMenuRow; isLast: boolean }) => 
   );
 };
 
-export const SettingsSection = ({ title, rows }: SettingsSectionProps) => {
+export const SettingsSection = ({ title, rows, emptyLabel }: SettingsSectionProps) => {
   const tailwind = useTailwind();
+  const showEmpty = rows.length === 0 && Boolean(emptyLabel);
   return (
     <Animated.View style={tailwind.style('pt-6')}>
       {title ? (
@@ -108,11 +110,17 @@ export const SettingsSection = ({ title, rows }: SettingsSectionProps) => {
           </Animated.Text>
         </Animated.View>
       ) : null}
-      <Animated.View style={tailwind.style('rounded-[13px] mx-4 overflow-hidden bg-white')}>
-        {rows.map((row, index) => (
-          <MenuRow key={row.key} row={row} isLast={index === rows.length - 1} />
-        ))}
-      </Animated.View>
+      {showEmpty ? (
+        <Animated.Text style={tailwind.style('px-5 text-sm text-gray-700')}>
+          {emptyLabel}
+        </Animated.Text>
+      ) : (
+        <Animated.View style={tailwind.style('rounded-[13px] mx-4 overflow-hidden bg-white')}>
+          {rows.map((row, index) => (
+            <MenuRow key={row.key} row={row} isLast={index === rows.length - 1} />
+          ))}
+        </Animated.View>
+      )}
     </Animated.View>
   );
 };

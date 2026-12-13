@@ -6,4 +6,6 @@ export type SettingsStackParamList = {
   Appearance: undefined;
   Accounts: undefined;
   AddAccount: { email?: string } | undefined;
+  Notifications: undefined;
+  NotificationAccount: { accountId: number };
 };

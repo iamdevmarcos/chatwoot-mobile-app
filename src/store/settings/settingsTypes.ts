@@ -12,12 +12,40 @@ export interface NotificationSettings {
   selected_email_flags: string[];
   all_push_flags: string[];
   selected_push_flags: string[];
+  push_enabled: boolean;
+}
+
+export interface NotificationPreferenceInbox {
+  id: number;
+  name: string;
+  channel_type: string;
+  push_muted: boolean;
+}
+
+export interface NotificationPreferenceAccount {
+  id: number;
+  name: string;
+  role: string;
+  push_enabled: boolean;
+  all_push_flags: string[];
+  selected_push_flags: string[];
+  inboxes: NotificationPreferenceInbox[];
+}
+
+export interface NotificationPreferences {
+  accounts: NotificationPreferenceAccount[];
+}
+
+export interface NotificationInboxMuteResult {
+  id: number;
+  push_muted: boolean;
 }
 
 export interface NotificationSettingsPayload {
   notification_settings: {
-    selected_email_flags: string[];
-    selected_push_flags: string[];
+    selected_email_flags?: string[];
+    selected_push_flags?: string[];
+    push_enabled?: boolean;
   };
 }
 

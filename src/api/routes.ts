@@ -21,6 +21,9 @@ export const apiRoutes = {
     workPreferences: { path: 'profile/work_preferences', scope: 'profile' },
     sessions: { path: 'profile/sessions', scope: 'profile' },
   },
+  notificationPreferences: {
+    show: { path: 'notification_preferences', scope: 'profile' },
+  },
 } as const satisfies Record<string, Record<string, ApiRoute>>;
 
 export const routeConfig = (route: ApiRoute, extra?: { silent?: boolean; timeout?: number }) => ({

@@ -35,6 +35,7 @@ const initialState: SettingsState = {
     id: 0,
     selected_email_flags: [],
     selected_push_flags: [],
+    push_enabled: true,
     user_id: 0,
   },
   webSocketUrl: 'wss://app.chatwoot.com/cable',

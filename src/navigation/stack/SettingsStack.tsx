@@ -7,6 +7,8 @@ import AppearanceScreen from '@/screens/settings/AppearanceScreen';
 import ChangePasswordScreen from '@/screens/settings/ChangePasswordScreen';
 import EditProfileScreen from '@/screens/settings/EditProfileScreen';
 import MessageSignatureScreen from '@/screens/settings/MessageSignatureScreen';
+import NotificationAccountScreen from '@/screens/settings/NotificationAccountScreen';
+import NotificationsScreen from '@/screens/settings/NotificationsScreen';
 import SettingsScreen from '@/screens/settings/SettingsScreen';
 
 import type { SettingsStackParamList } from './settingsStackTypes';
@@ -46,6 +48,16 @@ export const SettingsStack = () => {
         options={{ headerShown: false }}
         name="AddAccount"
         component={AddAccountScreen}
+      />
+      <Stack.Screen
+        options={{ headerShown: false }}
+        name="Notifications"
+        component={NotificationsScreen}
+      />
+      <Stack.Screen
+        options={{ headerShown: false }}
+        name="NotificationAccount"
+        component={NotificationAccountScreen}
       />
     </Stack.Navigator>
   );

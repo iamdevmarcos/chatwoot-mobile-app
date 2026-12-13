@@ -5,10 +5,14 @@ const PROFILE_ROUTES = [
   'profile/avatar',
   'profile/availability',
   'notification_subscriptions',
+  'notification_preferences',
   'profile/set_active_account',
   'profile/work_preferences',
   'profile/sessions',
 ] as const;
+
+const isNotificationPreferences = (url: string) =>
+  url === 'notification_preferences' || url.startsWith('notification_preferences/');
 
 type ResolveRequestUrlInput = {
   url?: string;
@@ -29,7 +33,10 @@ export const resolveRequestUrl = ({
     return url;
   }
 
-  const isProfile = apiScope === 'profile' || (PROFILE_ROUTES as readonly string[]).includes(url);
+  const isProfile =
+    apiScope === 'profile' ||
+    isNotificationPreferences(url) ||
+    (PROFILE_ROUTES as readonly string[]).includes(url);
 
   if (accountId && !isProfile) {
     return `api/v1/accounts/${accountId}/${url}`;

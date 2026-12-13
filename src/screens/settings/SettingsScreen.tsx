@@ -34,7 +34,7 @@ import { openURL } from '@/utils/urlUtils';
 import { showToast } from '@/utils/toastUtils';
 
 import { BRAND_LINKS, storeListingUrl } from './brandLinks';
-import { SETTINGS_PUSH_FLAGS } from './notificationFlags';
+import { opensAccountDirectly } from './notificationFlags';
 import { DebugActions } from './components/DebugActions';
 import {
   FlagIcon,
@@ -47,7 +47,6 @@ import {
 import { SettingsSection, SettingsSignOut } from './components/SettingsMenu';
 import { SettingsHeader } from './SettingsHeader';
 import { UserAvatar } from './components/UserAvatar';
-import { useNotificationToggles } from './hooks/useNotificationToggles';
 import { useSignOut } from './hooks/useSignOut';
 
 const HEADER_AVATAR_SIZE = 84;
@@ -78,7 +77,6 @@ const SettingsScreen = () => {
   const hapticSelection = useHaptic();
   const { userAvailabilityStatusSheetRef, debugActionsSheetRef } = useRefsContext();
   const { isLoggingOut, confirmSignOut } = useSignOut();
-  const notifications = useNotificationToggles();
 
   const savedAvailabilityStatus =
     (useSelector(selectCurrentUserAvailability) as AvailabilityStatus) || 'offline';
@@ -87,6 +85,16 @@ const SettingsScreen = () => {
   const user = useSelector(selectUser);
   const theme = useAppSelector(selectTheme) ?? 'system';
   const { name, email, avatar_url: avatarUrl, account_id: activeAccountId } = user || {};
+
+  const openNotifications = () => {
+    const accounts = user?.accounts ?? [];
+    const [onlyAccount] = accounts;
+    if (opensAccountDirectly(accounts.length) && onlyAccount) {
+      navigation.navigate('NotificationAccount', { accountId: onlyAccount.id });
+      return;
+    }
+    navigation.navigate('Notifications');
+  };
 
   useEffect(() => {
     userAvailabilityStatusSheetRef.current?.dismiss();
@@ -222,44 +230,10 @@ const SettingsScreen = () => {
           title={i18n.t('SETTINGS.NOTIFICATIONS')}
           rows={[
             {
-              key: 'new-conversation',
-              title: i18n.t('SETTINGS.NOTIFICATION_NEW_CONVERSATION'),
+              key: 'notifications',
+              title: i18n.t('SETTINGS.NOTIFICATIONS'),
               icon: <NotificationIcon />,
-              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.newConversation),
-              disabled: !notifications.ready,
-              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.newConversation),
-            },
-            {
-              key: 'assigned',
-              title: i18n.t('SETTINGS.NOTIFICATION_ASSIGNED'),
-              icon: <NotificationIcon />,
-              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.assignedToMe),
-              disabled: !notifications.ready,
-              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.assignedToMe),
-            },
-            {
-              key: 'assigned-message',
-              title: i18n.t('SETTINGS.NOTIFICATION_ASSIGNED_MESSAGE'),
-              icon: <NotificationIcon />,
-              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.assignedMessage),
-              disabled: !notifications.ready,
-              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.assignedMessage),
-            },
-            {
-              key: 'participating-message',
-              title: i18n.t('SETTINGS.NOTIFICATION_PARTICIPATING_MESSAGE'),
-              icon: <NotificationIcon />,
-              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.participatingMessage),
-              disabled: !notifications.ready,
-              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.participatingMessage),
-            },
-            {
-              key: 'mentions',
-              title: i18n.t('SETTINGS.NOTIFICATION_MENTION'),
-              icon: <NotificationIcon />,
-              checked: notifications.enabled(SETTINGS_PUSH_FLAGS.mentions),
-              disabled: !notifications.ready,
-              onToggle: () => notifications.toggle(SETTINGS_PUSH_FLAGS.mentions),
+              onPress: openNotifications,
             },
           ]}
         />
