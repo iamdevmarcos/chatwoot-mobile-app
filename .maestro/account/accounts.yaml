@@ -1,0 +1,33 @@
+appId: com.criachat.app
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: tab-settings
+- extendedWaitUntil:
+    visible: Contas
+    timeout: 15000
+- tapOn: Contas
+- assertVisible: 'Adicionar conta'
+- assertVisible: 'Conta ativa'
+- tapOn:
+    id: accounts-add
+- tapOn:
+    id: add-account-submit
+- assertVisible: 'Informe o e-mail.'
+- tapOn:
+    id: add-account-email
+- inputText: invalido
+- hideKeyboard
+- tapOn:
+    id: add-account-submit
+- assertVisible: 'Informe um e-mail válido.'
+- tapOn:
+    id: add-account-email
+- eraseText: 20
+- inputText: pessoa@example.com
+- hideKeyboard
+- tapOn:
+    id: add-account-submit
+- assertVisible: 'Informe a senha.'
+- tapOn: Voltar
+- assertVisible: 'Adicionar conta'

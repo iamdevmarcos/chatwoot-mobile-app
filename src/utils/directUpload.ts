@@ -1,12 +1,16 @@
-import axios from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
+import * as FileSystem from 'expo-file-system/legacy';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 
 import { apiService } from '@/services/APIService';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 
 const FILE_URI_PREFIX = 'file://';
+const CONTENT_URI_PREFIX = 'content://';
 const HTTP_OK = 200;
 const HTTP_REDIRECT = 300;
+const TRANSPORT_FAILURE =
+  /network request failed|unable to resolve host|failed to connect|timed out|timeout|connection reset|software caused connection abort|connection was lost|appears to be offline/i;
 const MD5_HEX_LENGTH = 32;
 const HEX_DIGEST = /^[0-9a-f]+$/;
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -58,6 +62,29 @@ function storagePath(uri: string): string {
   return decodeURI(uri.slice(FILE_URI_PREFIX.length));
 }
 
+function uploadTargetUri(uri: string): string {
+  if (uri.startsWith(FILE_URI_PREFIX) || uri.startsWith(CONTENT_URI_PREFIX)) return uri;
+  return `${FILE_URI_PREFIX}${uri}`;
+}
+
+async function fileForUpload(uri: string): Promise<{ uri: string; temporary: boolean }> {
+  const target = uploadTargetUri(uri);
+  if (!target.startsWith(CONTENT_URI_PREFIX)) return { uri: target, temporary: false };
+
+  const cache = FileSystem.cacheDirectory;
+  if (!cache) throw uploadFailure(UPLOAD_FAILED);
+  const destination = `${cache}direct-upload-${Date.now()}`;
+  await FileSystem.copyAsync({ from: target, to: destination });
+  return { uri: destination, temporary: true };
+}
+
+function transportError(error: unknown): AxiosError | null {
+  if (isAxiosError(error)) return error.response ? null : error;
+  const message = error instanceof Error ? error.message : '';
+  if (!TRANSPORT_FAILURE.test(message)) return null;
+  return new AxiosError(message);
+}
+
 function stringHeaders(headers: Record<string, string> | undefined): Record<string, string> {
   if (!headers) return {};
   return Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, String(value)]));
@@ -67,44 +94,50 @@ export async function uploadFileToStorage(
   conversationId: number,
   file: AttachmentFile,
 ): Promise<string> {
-  const path = storagePath(file.uri);
-  const info = await ReactNativeBlobUtil.fs.stat(path);
-  const checksum = md5HexToBase64(await ReactNativeBlobUtil.fs.hash(path, 'md5'));
-  const response = await apiService.post<DirectUploadResponse>(
-    `conversations/${conversationId}/direct_uploads`,
-    {
-      blob: {
-        filename: file.fileName,
-        byte_size: Number(info.size),
-        checksum,
-        content_type: file.type || DEFAULT_CONTENT_TYPE,
-      },
-    },
-  );
-
-  const signedId = response.data.signed_id;
-  const upload = response.data.direct_upload;
-  if (!signedId || !upload?.url) {
-    throw uploadFailure(UPLOAD_FAILED);
-  }
-
+  const prepared = await fileForUpload(file.uri);
   try {
-    const result = await ReactNativeBlobUtil.fetch(
-      'PUT',
-      upload.url,
-      stringHeaders(upload.headers),
-      ReactNativeBlobUtil.wrap(file.uri),
+    const path = storagePath(prepared.uri);
+    const info = await ReactNativeBlobUtil.fs.stat(path);
+    const checksum = md5HexToBase64(await ReactNativeBlobUtil.fs.hash(path, 'md5'));
+    const response = await apiService.post<DirectUploadResponse>(
+      `conversations/${conversationId}/direct_uploads`,
+      {
+        blob: {
+          filename: file.fileName,
+          byte_size: Number(info.size),
+          checksum,
+          content_type: file.type || DEFAULT_CONTENT_TYPE,
+        },
+      },
     );
-    const status = result.info().status;
-    if (status < HTTP_OK || status >= HTTP_REDIRECT) {
+
+    const signedId = response.data.signed_id;
+    const upload = response.data.direct_upload;
+    if (!signedId || !upload?.url) {
       throw uploadFailure(UPLOAD_FAILED);
     }
-  } catch (error) {
-    if (axios.isAxiosError(error) || (error as UploadFailure).response) {
-      throw error;
-    }
-    throw new axios.AxiosError(UPLOAD_FAILED);
-  }
 
-  return signedId;
+    try {
+      const result = await FileSystem.uploadAsync(upload.url, prepared.uri, {
+        httpMethod: 'PUT',
+        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+        sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+        headers: stringHeaders(upload.headers),
+      });
+      if (result.status < HTTP_OK || result.status >= HTTP_REDIRECT) {
+        throw uploadFailure(UPLOAD_FAILED);
+      }
+    } catch (error) {
+      if ((error as UploadFailure).response) throw error;
+      const dropped = transportError(error);
+      if (dropped) throw dropped;
+      throw uploadFailure(UPLOAD_FAILED);
+    }
+
+    return signedId;
+  } finally {
+    if (prepared.temporary) {
+      await FileSystem.deleteAsync(prepared.uri, { idempotent: true }).catch(() => undefined);
+    }
+  }
 }

@@ -114,16 +114,18 @@ describe('buildCreatePayload', () => {
     return { appended, append };
   };
 
-  it('sends the storage signed id instead of the file bytes', () => {
-    const { appended, append } = capturedAppends();
+  it('sends the storage signed id as json instead of the file bytes', () => {
     const pending = pendingWithFile();
     pending.fileSignedId = 'signed-id';
 
-    buildCreatePayload(pending);
-
-    expect(appended).toContainEqual(['attachments[]', 'signed-id']);
-    expect(appended.some(([, value]) => typeof value === 'object')).toBe(false);
-    append.mockRestore();
+    expect(buildCreatePayload(pending)).toEqual(
+      expect.objectContaining({
+        content: 'foto',
+        private: false,
+        attachments: ['signed-id'],
+      }),
+    );
+    expect(buildCreatePayload(pending)).not.toBeInstanceOf(FormData);
   });
 
   it('keeps the file bytes when storage has not issued a signed id', () => {

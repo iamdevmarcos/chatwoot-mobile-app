@@ -48,7 +48,6 @@ import {
   PhoneGlyph,
 } from './login-preview/glyphs';
 import type { ChannelMark } from './login-preview/inboxCatalog';
-import { COLOR_BRAND } from '@/theme/brandColors';
 
 const HEADER = '#F7F4EE';
 const HAIRLINE = '#E4E4E4';
@@ -57,6 +56,7 @@ const INK = '#0C0C0C';
 const INCOMING = '#FFFFFF';
 const OUTGOING = '#D8F5C8';
 const TIME = '#667781';
+const NEON = '#70F250';
 const READ = '#228BE6';
 const ENTRY_MS = 300;
 const ENTRY_OFFSET = 8;
@@ -376,7 +376,7 @@ const ChatPreviewScreen = () => {
       { id: `${now.getTime()}`, kind: 'text', mine: true, text, time },
     ]);
     setDraft('');
-    tap();
+    tap?.();
   }, [draft, tap]);
 
   const appendMedia = useCallback(
@@ -413,7 +413,7 @@ const ChatPreviewScreen = () => {
         ...current,
         { id: `${now.getTime()}`, kind: 'audio', mine: true, uri: file.uri, time },
       ]);
-      tap();
+      tap?.();
     },
     [tap],
   );
@@ -442,7 +442,7 @@ const ChatPreviewScreen = () => {
               height: 40,
               borderRadius: 20,
               borderWidth: params.hasStatusRing ? 2 : 0,
-              borderColor: COLOR_BRAND,
+              borderColor: NEON,
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: 8,

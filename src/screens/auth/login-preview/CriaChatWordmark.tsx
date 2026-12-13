@@ -1,13 +1,13 @@
 import React from 'react';
 import { Text, type TextProps } from 'react-native';
 
-import { COLOR_SIDEBAR_ACCENT } from '@/theme/brandColors';
+const NEON = '#70F250';
 
 export function CriaChatWordmark({ style, ...rest }: TextProps) {
   return (
     <Text accessibilityRole="text" style={style} {...rest}>
       cria
-      <Text style={{ color: COLOR_SIDEBAR_ACCENT }}>.</Text>
+      <Text style={{ color: NEON }}>.</Text>
       chat
     </Text>
   );

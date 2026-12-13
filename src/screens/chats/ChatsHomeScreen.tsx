@@ -1,5 +1,11 @@
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import {
+  NavigationProp,
+  ParamListBase,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import NetInfo from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +14,7 @@ import { tailwind } from '@/theme';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { useHaptic, useTabBarHeight } from '@/utils';
 import {
+  selectAccounts,
   selectCurrentUserAccount,
   selectCurrentUserAccountId,
   selectUserId,
@@ -39,6 +46,10 @@ import { clearAllContacts } from '@/store/contact/contactSlice';
 import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentSlice';
 
 import { AssigneeChips } from '@/screens/auth/login-preview/AssigneeChips';
+import {
+  NewConversationButton,
+  NewConversationModal,
+} from '@/screens/chats/new-conversation/NewConversationModal';
 import { ConversationRowContainer } from '@/screens/chats/ConversationRowContainer';
 import { ActiveFilterChips } from '@/screens/chats/ActiveFilterChips';
 import { ConversationFiltersSheet } from '@/screens/chats/ConversationFiltersSheet';
@@ -52,7 +63,15 @@ import { useConversationListSearch } from '@/screens/chats/useConversationListSe
 import { activeFilterChips, presentedFilterChips } from '@/screens/chats/conversationFilterModel';
 import type { ActiveFilterChip } from '@/screens/chats/conversationFilterModel';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { FilterIcon } from '@/svg-icons';
+import { CaretBottomSmall, FilterIcon } from '@/svg-icons';
+import { AccountMark } from '@/screens/settings/account-switcher/AccountMark';
+import { AccountSwitcherSheet } from '@/screens/settings/account-switcher/AccountSwitcherSheet';
+import { useAccountSessions } from '@/screens/settings/account-switcher/useAccountSessions';
+import i18n from '@/i18n';
+import { workspaceIsOpen } from '@/store/sessions/sessionRegistry';
+import type { Account } from '@/types/Account';
+import { switchAccount } from '@/utils/accountUtils';
+import { showToast } from '@/utils/toastUtils';
 import {
   AssigneeFilter,
   DEFAULT_INBOX_VIEW,
@@ -72,7 +91,12 @@ import {
 import { LiquidGlass, liquidGlassEnabled } from '@/screens/auth/login-preview/LiquidGlass';
 import { EmptyConversations } from '@/screens/auth/login-preview/EmptyConversations';
 import type { Conversation } from '@/types';
-import { LogoSpinner } from '@/components-next';
+import {
+  CONVERSATION_PAGE_SKELETON_COUNT,
+  ConversationListSkeleton,
+  Icon,
+  shouldShowConversationSkeleton,
+} from '@/components-next';
 import type { SheetRef } from '@/components-next/common/sheet/Sheet';
 import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { ConversationContextMenuSheet } from '@/screens/conversations/components/conversation-context-menu';
@@ -126,6 +150,11 @@ function CircleAction({
 }
 
 function ConversationHomeHeader({
+  accountName,
+  accountImage,
+  accountExpired,
+  onOpenAccounts,
+  onRelogin,
   searchText,
   onSearchText,
   assignee,
@@ -138,7 +167,13 @@ function ConversationHomeHeader({
   onRemoveChip,
   onToggleSort,
   onClearChips,
+  onNewConversation,
 }: {
+  accountName: string;
+  accountImage?: string;
+  accountExpired: boolean;
+  onOpenAccounts: () => void;
+  onRelogin: () => void;
   searchText: string;
   onSearchText: (value: string) => void;
   assignee: AssigneeFilter;
@@ -151,11 +186,75 @@ function ConversationHomeHeader({
   onRemoveChip: (id: ActiveFilterChip['id']) => void;
   onToggleSort: () => void;
   onClearChips: () => void;
+  onNewConversation: () => void;
 }) {
   const palette = useChatsPalette();
 
   return (
     <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={i18n.t('SETTINGS.ACCOUNTS')}
+        testID="account-switcher"
+        onPress={onOpenAccounts}
+        style={{
+          alignSelf: 'flex-start',
+          marginTop: 8,
+          marginHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: 4,
+          paddingRight: 6,
+        }}>
+        <AccountMark
+          name={accountName}
+          image={accountImage}
+          expired={accountExpired}
+          size={28}
+          fill={palette.field}
+          ink={palette.ink}
+          ring={palette.canvas}
+        />
+        <Text
+          numberOfLines={1}
+          style={{
+            marginLeft: 8,
+            maxWidth: 220,
+            color: palette.ink,
+            fontSize: 15,
+            fontFamily: 'Inter-500-24',
+          }}>
+          {accountName}
+        </Text>
+        <Icon
+          icon={<CaretBottomSmall fill={palette.muted} />}
+          size={10}
+          style={{ marginLeft: 6 }}
+        />
+      </Pressable>
+      {accountExpired ? (
+        <Pressable
+          accessibilityRole="button"
+          testID="account-expired-banner"
+          onPress={onRelogin}
+          style={{
+            marginTop: 8,
+            marginHorizontal: 16,
+            borderRadius: 12,
+            backgroundColor: palette.isDark ? '#3A2E12' : '#FFF6E0',
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}>
+          <Text style={{ flex: 1, color: palette.ink, fontSize: 14, fontFamily: 'Inter-420-20' }}>
+            {i18n.t('SETTINGS.ACCOUNTS_BANNER')}
+          </Text>
+          <Text style={{ color: palette.ink, fontSize: 14, fontFamily: 'Inter-500-24' }}>
+            {i18n.t('SETTINGS.ACCOUNTS_RELOGIN')}
+          </Text>
+        </Pressable>
+      ) : null}
       <View
         style={{
           marginTop: TITLE_GAP_TOP,
@@ -174,44 +273,49 @@ function ConversationHomeHeader({
           }}>
           Conversas
         </Text>
-        <View>
-          <CircleAction label="Filtros" onPress={onOpenFilters}>
-            <View style={{ width: 18, height: 18 }}>
-              <FilterIcon stroke={palette.ink} />
-            </View>
-          </CircleAction>
-          {filtersRevealed && filterChips.length > 0 ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: -4,
-                right: -4,
-                minWidth: 18,
-                height: 18,
-                paddingHorizontal: 4,
-                borderRadius: 9,
-                backgroundColor: palette.check,
-                borderWidth: 1.5,
-                borderColor: palette.canvas,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <NewConversationButton onPress={onNewConversation} />
+          <View style={{ marginLeft: 8 }}>
+            <CircleAction label="Filtros" onPress={onOpenFilters}>
+              <View style={{ width: 18, height: 18 }}>
+                <FilterIcon stroke={palette.ink} />
+              </View>
+            </CircleAction>
+            {filtersRevealed && filterChips.length > 0 ? (
+              <View
+                pointerEvents="none"
                 style={{
-                  color: '#FFFFFF',
-                  fontSize: 10,
-                  lineHeight: 12,
-                  fontFamily: 'Inter-600-20',
+                  position: 'absolute',
+                  top: -4,
+                  right: -4,
+                  minWidth: 18,
+                  height: 18,
+                  paddingHorizontal: 4,
+                  borderRadius: 9,
+                  backgroundColor: palette.check,
+                  borderWidth: 1.5,
+                  borderColor: palette.canvas,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}>
-                {filterChips.length}
-              </Text>
-            </View>
-          ) : null}
+                <Text
+                  style={{
+                    color: palette.isDark ? '#0C0C0C' : '#FFFFFF',
+                    fontSize: 10,
+                    lineHeight: 12,
+                    fontFamily: 'Inter-600-20',
+                  }}>
+                  {filterChips.length}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         </View>
       </View>
       <ConversationSearchField value={searchText} onChangeText={onSearchText} />
-      <AssigneeChips value={assignee} tabs={assigneeTabs} counts={counts} onChange={onAssignee} />
+      <View style={{ marginTop: 14, marginBottom: 4 }}>
+        <AssigneeChips value={assignee} tabs={assigneeTabs} counts={counts} onChange={onAssignee} />
+      </View>
       <ActiveFilterChips
         chips={filterChips}
         onRemove={onRemoveChip}
@@ -228,8 +332,21 @@ const ChatsHomeScreen = () => {
   const tabBarHeight = useTabBarHeight();
   const tap = useHaptic('selection');
   const dispatch = useAppDispatch();
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const accountSheetRef = useRef<SheetRef>(null);
+  const { active, activeExpired } = useAccountSessions();
+  const workspaces = useAppSelector(selectAccounts) ?? [];
+
+  const openAccountScreen = useCallback(
+    (screen: 'Accounts' | 'AddAccount', params?: { email: string }) => {
+      accountSheetRef.current?.dismiss();
+      navigation.navigate('Settings', { screen, params });
+    },
+    [navigation],
+  );
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
   const [filtersRevealed, setFiltersRevealed] = useState(false);
   const [view, setView] = useState<InboxView>(DEFAULT_INBOX_VIEW);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -355,6 +472,7 @@ const ChatsHomeScreen = () => {
     }
   }, [
     accountId,
+    userId,
     filters.assignee_type,
     filters.status,
     filters.sort_by,
@@ -381,12 +499,8 @@ const ChatsHomeScreen = () => {
     if (isAllConversationsFetched || !isFlashListReady || rows.length === 0) {
       return null;
     }
-    return (
-      <View style={tailwind.style('items-center justify-center py-6')}>
-        <LogoSpinner size={20} color={palette.ink} />
-      </View>
-    );
-  }, [isAllConversationsFetched, isFlashListReady, palette.ink, rows.length]);
+    return <ConversationListSkeleton count={CONVERSATION_PAGE_SKELETON_COUNT} />;
+  }, [isAllConversationsFetched, isFlashListReady, rows.length]);
 
   const counts = useMemo(
     () => ({
@@ -411,7 +525,7 @@ const ChatsHomeScreen = () => {
       ),
     [channels, filterLabels, filters.sort_by, filters.status, filtersRevealed, view],
   );
-  const showLoading = isLoading && rows.length === 0;
+  const showLoading = shouldShowConversationSkeleton(isLoading, rows.length);
 
   const onAssignee = useCallback(
     (next: AssigneeFilter) => {
@@ -477,9 +591,32 @@ const ChatsHomeScreen = () => {
     setFiltersRevealed(false);
   }, [dispatch, tap]);
 
+  const accountName = account?.name || i18n.t('SETTINGS.ACCOUNTS');
+
+  const onPickWorkspace = useCallback(
+    (workspace: Account) => {
+      if (!workspaceIsOpen(workspace)) {
+        showToast({ message: i18n.t('SETTINGS.ACCOUNTS_WORKSPACE_SUSPENDED') });
+        return;
+      }
+      if (Number(workspace.id) === Number(accountId) || switchAccount(dispatch, workspace.id)) {
+        accountSheetRef.current?.dismiss();
+      }
+    },
+    [accountId, dispatch],
+  );
+
   const listHeader = useMemo(
     () => (
       <ConversationHomeHeader
+        accountName={accountName}
+        accountExpired={activeExpired}
+        onOpenAccounts={() => accountSheetRef.current?.present()}
+        onRelogin={() => {
+          if (active?.user.email) {
+            openAccountScreen('AddAccount', { email: active.user.email });
+          }
+        }}
         searchText={listSearch.text}
         onSearchText={listSearch.setText}
         assignee={assignee}
@@ -495,6 +632,10 @@ const ChatsHomeScreen = () => {
         onRemoveChip={onRemoveChip}
         onToggleSort={onToggleSort}
         onClearChips={onClearChips}
+        onNewConversation={() => {
+          tap?.();
+          setComposeOpen(true);
+        }}
       />
     ),
     [
@@ -510,20 +651,12 @@ const ChatsHomeScreen = () => {
       onRemoveChip,
       onToggleSort,
       tap,
+      accountName,
+      activeExpired,
+      active,
+      openAccountScreen,
     ],
   );
-
-  if (showLoading) {
-    return (
-      <View
-        style={[
-          tailwind.style('flex-1 items-center justify-center'),
-          { backgroundColor: palette.canvas, paddingBottom: tabBarHeight },
-        ]}>
-        <LogoSpinner color={palette.ink} />
-      </View>
-    );
-  }
 
   return (
     <View
@@ -531,13 +664,13 @@ const ChatsHomeScreen = () => {
         tailwind.style('flex-1'),
         { backgroundColor: palette.canvas, paddingTop: insets.top },
       ]}>
-      <View style={tailwind.style('flex-1')}>
+      <View style={[tailwind.style('flex-1'), { marginBottom: tabBarHeight }]}>
         {searching ? (
           <ScrollView
             style={tailwind.style('flex-1')}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarHeight + 24 }}>
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }}>
             {listHeader}
             <ConversationSearchResults
               text={listSearch.text}
@@ -564,16 +697,32 @@ const ChatsHomeScreen = () => {
                 tintColor={palette.ink}
               />
             }
-            ListEmptyComponent={<EmptyConversations />}
-            ListFooterComponent={listFooter}
+            ListEmptyComponent={showLoading ? <ConversationListSkeleton /> : <EmptyConversations />}
+            ListFooterComponent={showLoading ? null : listFooter}
             contentContainerStyle={{
               flexGrow: 1,
-              paddingBottom: tabBarHeight + 24,
+              paddingBottom: 12,
             }}
           />
         )}
       </View>
 
+      <AccountSwitcherSheet
+        sheetRef={accountSheetRef}
+        workspaces={workspaces}
+        activeAccountId={accountId}
+        onPick={onPickWorkspace}
+        onManage={() => openAccountScreen('Accounts')}
+      />
+      <NewConversationModal
+        visible={composeOpen}
+        onClose={() => setComposeOpen(false)}
+        onCreated={conversationId => {
+          setComposeOpen(false);
+          void clearAndFetch();
+          navigation.dispatch(StackActions.push('ChatScreen', { conversationId }));
+        }}
+      />
       <ConversationFiltersSheet
         visible={filtersOpen}
         draft={{ status: filters.status, sortBy: filters.sort_by, view }}
@@ -581,6 +730,7 @@ const ChatsHomeScreen = () => {
         labels={filterLabels}
         onClose={() => setFiltersOpen(false)}
         onApply={onApplyFilters}
+        onClear={onClearChips}
       />
       <ActionBottomSheet />
       <ConversationContextMenuSheet

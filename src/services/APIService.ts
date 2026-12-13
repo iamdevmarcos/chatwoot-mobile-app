@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 
 import { resolveRequestUrl } from '@/api/resolveRequestUrl';
 import type { ApiScope } from '@/api/routes';
+import type { AuthHeaders } from '@/store/auth/authTypes';
 import { getStore } from '@/store/storeAccessor';
 import I18n from '@/i18n';
 import { showToast } from '@/utils/toastUtils';
@@ -46,6 +47,21 @@ export type AccountScopedRequestConfig = AxiosRequestConfig & {
   quietStatuses?: number[];
   apiScope?: ApiScope;
   silent?: boolean;
+  skipAuth?: boolean;
+  preserveSession?: boolean;
+  authHeaders?: AuthHeaders;
+};
+
+const readHeader = (headers: AxiosRequestConfig['headers'], name: string): string | undefined => {
+  if (!headers) {
+    return undefined;
+  }
+  const reader = headers as { get?: (key: string) => unknown };
+  const value =
+    typeof reader.get === 'function'
+      ? reader.get(name)
+      : (headers as Record<string, unknown>)[name];
+  return typeof value === 'string' && value ? value : undefined;
 };
 
 const namesItsAccount = (config?: AxiosRequestConfig) =>
@@ -67,10 +83,11 @@ class APIService {
     return APIService.instance;
   }
 
-  private getHeaders() {
-    const store = getStore();
-    const state = store.getState();
-    const headers = state.auth.headers;
+  private getHeaders(config?: AccountScopedRequestConfig) {
+    if (config?.skipAuth) {
+      return {};
+    }
+    const headers = config?.authHeaders ?? getStore().getState().auth.headers;
     if (!headers) return {};
 
     return {
@@ -83,7 +100,7 @@ class APIService {
   private setupInterceptors() {
     this.api.interceptors.request.use(
       async (config: AxiosRequestConfig): Promise<InternalAxiosRequestConfig> => {
-        const headers = this.getHeaders();
+        const headers = this.getHeaders(config as AccountScopedRequestConfig);
         const store = getStore();
         const state = store.getState();
         config.baseURL = state.settings?.installationUrl;
@@ -127,7 +144,13 @@ class APIService {
         const scoped = error.config as AccountScopedRequestConfig | undefined;
         if (error.response?.status === 401) {
           const store = getStore();
-          store.dispatch({ type: 'auth/logout' });
+          const client = readHeader(error.config?.headers, 'client');
+          if (client) {
+            store.dispatch({ type: 'sessions/markClientExpired', payload: { client } });
+          }
+          if (!scoped?.preserveSession) {
+            store.dispatch({ type: 'auth/logout' });
+          }
         } else if (!scoped?.silent) {
           const quiet = scoped?.quietStatuses;
           if (!quiet?.includes(error.response?.status ?? -1)) {

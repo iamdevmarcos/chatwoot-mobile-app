@@ -138,7 +138,7 @@
     "TYPING": "escribiendo",
     "ALL_CONVERSATION_LOADED": "Todas las conversaciones cargadas",
     "ASSIGN": "Asignar conversación",
-    "FILE_SIZE_LIMIT": "El archivo supera el límite de 5MB de archivos adjuntos",
+    "FILE_SIZE_LIMIT": "El archivo supera el límite de %{size}MB de archivos adjuntos",
     "SHARE": "Compartir la conversación",
     "DETAILS": "Detalles",
     "LABELS": "Etiquetas de conversación",
@@ -226,6 +226,18 @@
       },
       "contact": {
         "CONTENT": "Compartió un contacto"
+      },
+      "ig_reel": {
+        "CONTENT": "Reel de Instagram"
+      },
+      "uploading": {
+        "CONTENT": "Subiendo archivo"
+      },
+      "share": {
+        "CONTENT": "Publicación compartida"
+      },
+      "story_mention": {
+        "CONTENT": "Mención en una historia"
       }
     },
     "LONG_PRESS_ACTIONS": {

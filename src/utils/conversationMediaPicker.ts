@@ -8,8 +8,10 @@ import {
 } from 'react-native-image-picker';
 import { PERMISSIONS, request, RESULTS } from 'react-native-permissions';
 
-import { MAXIMUM_FILE_UPLOAD_SIZE } from '@/constants';
+import { MAXIMUM_FILE_UPLOAD_SIZE, MAXIMUM_FILE_UPLOAD_SIZE_TWILIO_SMS_CHANNEL } from '@/constants';
+import type { Inbox } from '@/types/Inbox';
 import { findFileSize } from '@/utils/fileUtils';
+import { isATwilioSMSChannel } from '@/utils/inboxUtils';
 
 const LIBRARY_OPTIONS: ImageLibraryOptions = {
   mediaType: 'mixed',
@@ -25,16 +27,25 @@ const CAMERA_OPTIONS: CameraOptions = {
   presentationStyle: 'fullScreen',
 };
 
-export function assetWithinUploadLimit(asset: Asset): boolean {
+export function attachmentUploadLimit(inbox: Inbox | undefined): number {
+  return isATwilioSMSChannel(inbox)
+    ? MAXIMUM_FILE_UPLOAD_SIZE_TWILIO_SMS_CHANNEL
+    : MAXIMUM_FILE_UPLOAD_SIZE;
+}
+
+export function assetWithinUploadLimit(
+  asset: Asset,
+  limitMb: number = MAXIMUM_FILE_UPLOAD_SIZE,
+): boolean {
   const { fileSize } = asset;
   if (fileSize === undefined) {
     return true;
   }
-  return findFileSize(fileSize) <= MAXIMUM_FILE_UPLOAD_SIZE;
+  return findFileSize(fileSize) <= limitMb;
 }
 
 export function filterValidMediaAssets(assets: Asset[]): Asset[] {
-  return assets.filter(assetWithinUploadLimit);
+  return assets.filter(asset => assetWithinUploadLimit(asset));
 }
 
 export function isVideoAsset(asset: Asset): boolean {

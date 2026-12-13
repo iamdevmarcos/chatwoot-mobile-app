@@ -126,7 +126,7 @@
     "TYPING": "escrivint",
     "ALL_CONVERSATION_LOADED": "S'han carregat totes les converses",
     "ASSIGN": "Assignar conversa",
-    "FILE_SIZE_LIMIT": "El fitxer supera el límit de 5 MB de fitxers adjunts",
+    "FILE_SIZE_LIMIT": "El fitxer supera el límit de %{size} MB de fitxers adjunts",
     "SHARE": "Compartir conversa",
     "DETAILS": "Detalls",
     "LABELS": "Etiquetes de converses",
@@ -214,6 +214,9 @@
       },
       "contact": {
         "CONTENT": "Shared a contact"
+      },
+      "ig_reel": {
+        "CONTENT": "Instagram Reel"
       }
     },
     "LONG_PRESS_ACTIONS": {

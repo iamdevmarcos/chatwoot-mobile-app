@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/react-native';
 import type { Reducer } from '@reduxjs/toolkit';
 import { getStoredState, persistReducer, type PersistedState } from 'redux-persist';
 import authSlice from '@/store/auth/authSlice';
+import sessionsSlice from '@/store/sessions/sessionsSlice';
 import settingsSlice from '@/store/settings/settingsSlice';
 import type { SettingsState } from '@/store/settings/settingsTypes';
 import { repairPersistedWebSocketUrl } from '@/store/settings/settingsUtils';
@@ -18,7 +19,7 @@ const repairPersistedLocale = (state: SettingsState): SettingsState => {
 export const ROOT_PERSIST_KEY = 'Root';
 export const ROOT_PERSIST_VERSION = 2;
 
-export const SESSION_SLICES = ['auth', 'settings'] as const;
+export const SESSION_SLICES = ['auth', 'settings', 'sessions'] as const;
 type SessionSlice = (typeof SESSION_SLICES)[number];
 
 let rootRead: Promise<string | null> | undefined;
@@ -94,6 +95,8 @@ const persistSessionReducer = <S>(
   );
 
 export const persistedAuthSlice = persistSessionReducer('auth', authSlice);
+
+export const persistedSessionsSlice = persistSessionReducer('sessions', sessionsSlice);
 
 export const persistedSettingsSlice = persistSessionReducer(
   'settings',

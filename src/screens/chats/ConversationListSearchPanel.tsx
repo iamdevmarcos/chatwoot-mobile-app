@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 
-import { LogoSpinner } from '@/components-next';
+import { CONVERSATION_SEARCH_SKELETON_COUNT, ConversationListSkeleton } from '@/components-next';
 import { useAppDispatch } from '@/hooks';
 import { SearchGlyph } from '@/screens/auth/login-preview/glyphs';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
@@ -119,9 +119,7 @@ export function ConversationSearchResults({
         </Text>
       ) : null}
       {isLoading && total === 0 ? (
-        <View style={{ paddingTop: 32, alignItems: 'center' }}>
-          <LogoSpinner color={palette.ink} />
-        </View>
+        <ConversationListSkeleton count={CONVERSATION_SEARCH_SKELETON_COUNT} />
       ) : null}
       {SEARCH_SECTIONS.map(section => {
         const items = sections[section.id]?.items ?? [];

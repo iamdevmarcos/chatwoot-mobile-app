@@ -4,4 +4,6 @@ export type SettingsStackParamList = {
   ChangePassword: undefined;
   MessageSignature: undefined;
   Appearance: undefined;
+  Accounts: undefined;
+  AddAccount: { email?: string } | undefined;
 };

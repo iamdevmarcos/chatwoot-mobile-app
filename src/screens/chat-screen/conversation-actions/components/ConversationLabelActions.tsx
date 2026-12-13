@@ -10,10 +10,11 @@ import { LabelActions } from '@/components-next/label-section';
 
 interface ConversationLabelActionsProps {
   labels: string[];
+  bleed?: boolean;
 }
 
 export const ConversationLabelActions = (props: ConversationLabelActionsProps) => {
-  const { labels } = props;
+  const { labels, bleed = false } = props;
   const { conversationId } = useChatWindowContext();
   const dispatch = useAppDispatch();
   const conversationLabelSheetRef = useRef<SheetRef>(null);
@@ -35,6 +36,7 @@ export const ConversationLabelActions = (props: ConversationLabelActionsProps) =
       titleText={i18n.t('CONVERSATION_LABELS.TITLE')}
       addLabelText={i18n.t('CONVERSATION_LABELS.ADD_LABEL')}
       searchPlaceholderText={i18n.t('CONVERSATION.ASSIGNEE.LABELS.SEARCH_LABELS')}
+      bleed={bleed}
     />
   );
 };

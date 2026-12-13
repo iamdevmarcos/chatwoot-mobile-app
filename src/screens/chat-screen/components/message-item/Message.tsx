@@ -1,7 +1,12 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Channel, Message } from '@/types';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
@@ -44,7 +49,7 @@ import { CopyIcon, Trash, ReplyIcon, TranslateIcon, LockIcon } from '@/svg-icons
 import { setQuoteMessage } from '@/store/conversation/sendMessageSlice';
 import { inboxSupportsReplyTo, isAWhatsAppChannel } from '@/utils';
 import { MenuOption, MessageMenu } from '../message-menu';
-import { View, Text } from 'react-native';
+import { Pressable, StyleSheet, View, Text } from 'react-native';
 import { useContainerWidth } from '@/context';
 import { Avatar, Icon } from '@/components-next';
 import { useTargetMessageAnimation } from './useTargetMessageAnimation';
@@ -54,24 +59,13 @@ import { CaptainAvatar } from './CaptainAvatar';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsInDetailPane } from '@/navigation/split/SplitViewContext';
 import { messageBubbleBackgroundClass } from './messageBubbleTheme';
-import { resolveMessageMetaLayout } from './messageBubbleLayout';
-
-// import { ImageMetadata } from '@/types';
-
-const BOT_SENDER_TYPES: string[] = [SENDER_TYPES.AGENT_BOT, SENDER_TYPES.CAPTAIN_ASSISTANT];
-
-const isBotSender = (senderType?: string) => {
-  if (!senderType) {
-    return false;
-  }
-  const normalized = senderType.toLowerCase();
-  return (
-    normalized === SENDER_TYPES.AGENT_BOT.toLowerCase() ||
-    normalized === SENDER_TYPES.CAPTAIN_ASSISTANT.toLowerCase() ||
-    normalized === 'agentbot' ||
-    BOT_SENDER_TYPES.includes(senderType)
-  );
-};
+import {
+  isBotSender,
+  messageMetaLayout,
+  resolveMessageMetaLayout,
+  resolveMessageOrientation,
+  showsSenderFooter,
+} from './messageBubbleLayout';
 
 const senderAvatarUri = (sender: Message['sender']): string | null => {
   if (!sender) {
@@ -90,6 +84,15 @@ const senderAvatarUri = (sender: Message['sender']): string | null => {
   }
   return null;
 };
+
+const messageShowsAvatar = (
+  item: Message,
+  shouldShowAvatar: boolean,
+  shouldGroupWithPrevious: boolean,
+) =>
+  IOS_DESIGN
+    ? shouldShowAvatar && !item.sameSenderAsBelow
+    : !shouldGroupWithPrevious && shouldShowAvatar;
 
 const firstName = (name?: string | null) => {
   const trimmed = (name || '').trim();
@@ -126,7 +129,7 @@ type MessageWrapperProps = {
   isTargetMessage?: boolean;
   onRetry: () => void;
   canSendPublicReply: boolean;
-  isOwnMessage?: boolean;
+  showSenderFooter?: boolean;
 };
 
 const variantTextMap = {
@@ -203,9 +206,13 @@ const MessageWrapper = ({
   isTargetMessage = false,
   onRetry,
   canSendPublicReply,
-  isOwnMessage = false,
+  showSenderFooter = false,
 }: MessageWrapperProps) => {
   const tailwind = useTailwind();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [senderHeld, setSenderHeld] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const senderReveal = useSharedValue(0);
   const paneRightInset = usePaneRightInset();
   const isInPane = useIsInDetailPane();
   const containerWidth = useContainerWidth();
@@ -213,6 +220,42 @@ const MessageWrapper = ({
     isTargetMessage,
   });
   const entering = useMessageEntrance(item.id);
+
+  useEffect(() => {
+    senderReveal.value = withTiming(senderHeld ? 1 : 0, {
+      duration: senderHeld ? 220 : 160,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [senderHeld, senderReveal]);
+
+  useEffect(
+    () => () => {
+      if (holdTimer.current) {
+        clearTimeout(holdTimer.current);
+      }
+    },
+    [],
+  );
+
+  const senderNameStyle = useAnimatedStyle(() => ({
+    opacity: senderReveal.value * 0.85,
+    transform: [{ translateY: (1 - senderReveal.value) * 6 }],
+  }));
+
+  const holdSenderName = () => {
+    if (holdTimer.current) {
+      clearTimeout(holdTimer.current);
+    }
+    holdTimer.current = setTimeout(() => setSenderHeld(true), 180);
+  };
+
+  const releaseSenderName = () => {
+    if (holdTimer.current) {
+      clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+    setSenderHeld(false);
+  };
 
   const flexOrientationClass = () => {
     const map = {
@@ -233,9 +276,7 @@ const MessageWrapper = ({
   // Only the search-target row animates, so only it needs an Animated.View.
   const BubbleContainer = isTargetMessage ? Animated.View : View;
 
-  const hasAvatar = IOS_DESIGN
-    ? shouldShowAvatar && !item.sameSenderAsBelow
-    : !shouldGroupWithPrevious && shouldShowAvatar;
+  const hasAvatar = messageShowsAvatar(item, shouldShowAvatar, shouldGroupWithPrevious);
   const isCompactAudio =
     !item.content?.trim() &&
     !!item.attachments?.some(attachment => attachment.fileType === 'audio');
@@ -251,13 +292,7 @@ const MessageWrapper = ({
           tailwind.isDark,
         )
       : messageBubbleBackgroundClass(resolvedVariant, tailwind.isDark);
-  const showNameAbove =
-    IOS_DESIGN &&
-    !item.sameSenderAsAbove &&
-    !!avatarInfo.name &&
-    ((orientation === ORIENTATION.LEFT && shouldShowAvatar) ||
-      (orientation === ORIENTATION.RIGHT && !isOwnMessage));
-  const shouldShowSenderName = !IOS_DESIGN && hasAvatar && !!avatarInfo.name;
+  const shouldShowSenderName = showSenderFooter && !!avatarInfo.name;
   const shouldShowTail = hasAvatar && !isRight && variant !== MESSAGE_VARIANTS.UNSUPPORTED;
   const metaLayout = resolveMessageMetaLayout(item, {
     email: variant === MESSAGE_VARIANTS.EMAIL,
@@ -279,36 +314,34 @@ const MessageWrapper = ({
         flexOrientationClass(),
         isIndented ? (isRight ? 'mr-8' : 'ml-8') : '',
         IOS_DESIGN
-          ? item.sameSenderAsAbove
-            ? 'mt-[2px]'
-            : 'mt-2.5'
+          ? item.sideChangedFromAbove
+            ? 'mt-4'
+            : item.sameSenderAsAbove
+              ? 'mt-[2px]'
+              : 'mt-2.5'
           : [
               'my-[1px]',
               !shouldGroupWithPrevious && !shouldGroupWithNext ? 'mb-2' : 'mb-1',
               item.private ? 'my-1' : '',
+              item.sideChangedFromAbove ? 'mt-4' : '',
             ].join(' '),
       )}>
-      {showNameAbove ? (
-        <Text
-          numberOfLines={1}
-          style={[
-            tailwind.style('mb-0.5 text-[12px] leading-[16px] font-inter-normal-20 text-gray-700'),
-            isRight ? { marginRight: hasAvatar ? 44 : 12 } : { marginLeft: hasAvatar ? 44 : 12 },
-          ]}>
-          {capitalizeWords(firstName(avatarInfo.name))}
-        </Text>
-      ) : null}
       <View style={tailwind.style('flex flex-row')}>
         {hasAvatar && !isRight ? (
-          <View style={tailwind.style('flex items-end justify-end mr-2')}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={avatarInfo.name || undefined}
+            onPressIn={holdSenderName}
+            onPressOut={releaseSenderName}
+            style={tailwind.style('flex items-end justify-end mr-2')}>
             {avatarInfo.isBot ? (
               <CaptainAvatar />
             ) : (
               <Avatar size={'md'} src={avatarInfo.src} name={avatarInfo.name || ''} />
             )}
-          </View>
+          </Pressable>
         ) : null}
-        <MessageMenu menuOptions={getMenuOptions(item)}>
+        <MessageMenu menuOptions={getMenuOptions(item)} onOpenChange={setMenuOpen}>
           <BubbleContainer style={[tailwind.style('relative'), isTargetMessage && zoomStyle]}>
             <View
               style={tailwind.style(
@@ -342,8 +375,21 @@ const MessageWrapper = ({
                   pointerEvents="none"
                 />
               )}
-              {(IOS_DESIGN || !shouldGroupWithPrevious) &&
-                metaLayout !== 'embedded' &&
+              {menuOpen ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    tailwind.style('rounded-2xl border-2 border-blue-800'),
+                    {
+                      backgroundColor: tailwind.isDark
+                        ? 'rgba(255,255,255,0.16)'
+                        : 'rgba(15, 23, 42, 0.1)',
+                    },
+                  ]}
+                />
+              ) : null}
+              {metaLayout !== 'embedded' &&
                 (metaLayout === 'inline' || metaLayout === 'overlay' ? (
                   <View
                     style={tailwind.style(
@@ -359,20 +405,25 @@ const MessageWrapper = ({
                 ) : (
                   <View
                     style={tailwind.style(
+                      'relative',
                       isCompactAudio
-                        ? 'mt-1 flex flex-row items-center'
-                        : 'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline',
-                      shouldShowSenderName ? 'justify-between' : 'justify-end',
+                        ? 'mt-1 flex flex-row items-center justify-end'
+                        : 'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline justify-end',
                     )}>
                     {shouldShowSenderName ? (
-                      <Text
+                      <Animated.Text
                         numberOfLines={1}
-                        style={tailwind.style(
-                          'flex-shrink text-xs font-inter-420-20 tracking-[0.32px] pr-10 opacity-85',
-                          variantTextMap[variant],
-                        )}>
+                        pointerEvents="none"
+                        style={[
+                          tailwind.style(
+                            'absolute left-0 bottom-0.5 text-xs font-inter-420-20 tracking-[0.32px]',
+                            variantTextMap[variant],
+                          ),
+                          { right: 72 },
+                          senderNameStyle,
+                        ]}>
                         {capitalizeWords(firstName(avatarInfo.name))}
-                      </Text>
+                      </Animated.Text>
                     ) : null}
                     <View style={tailwind.style('flex flex-row items-center')}>
                       <Text
@@ -411,13 +462,18 @@ const MessageWrapper = ({
           </BubbleContainer>
         </MessageMenu>
         {hasAvatar && isRight ? (
-          <View style={tailwind.style('flex items-end justify-end ml-2')}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={avatarInfo.name || undefined}
+            onPressIn={holdSenderName}
+            onPressOut={releaseSenderName}
+            style={tailwind.style('flex items-end justify-end ml-2')}>
             {avatarInfo.isBot ? (
               <CaptainAvatar />
             ) : (
               <Avatar size={'md'} src={avatarInfo.src} name={avatarInfo.name || ''} />
             )}
-          </View>
+          </Pressable>
         ) : null}
       </View>
       {item.status === MESSAGE_STATUS.FAILED ? (
@@ -627,20 +683,11 @@ export const MessageComponent = (props: MessageComponentProps) => {
     );
   };
 
-  const orientation = () => {
-    if (IOS_DESIGN) {
-      if (messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
-      if (messageType === MESSAGE_TYPES.OUTGOING || messageType === MESSAGE_TYPES.TEMPLATE)
-        return ORIENTATION.RIGHT;
-      if (isMyMessage()) return ORIENTATION.RIGHT;
-      return ORIENTATION.LEFT;
-    }
-    if (isMyMessage()) {
-      return ORIENTATION.RIGHT;
-    }
-    if (messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
-    return ORIENTATION.LEFT;
-  };
+  const orientation = () =>
+    resolveMessageOrientation({
+      messageType,
+      senderType: senderType ?? sender?.type,
+    });
 
   const shouldGroupWithNext = () => {
     if (status === MESSAGE_STATUS.FAILED || status === MESSAGE_STATUS.SCHEDULED) return false;
@@ -687,10 +734,14 @@ export const MessageComponent = (props: MessageComponentProps) => {
       senderTypeValue?.toLowerCase() === SENDER_TYPES.USER.toLowerCase()
     ) {
       const agent = inboxAgents.find(entry => entry.id === senderIdentifier);
-      if (agent?.thumbnail?.trim()) {
-        uri = agent.thumbnail.trim();
+      if (agent) {
+        const thumbnail =
+          'thumbnail' in agent && typeof agent.thumbnail === 'string' ? agent.thumbnail : '';
+        if (thumbnail.trim()) {
+          uri = thumbnail.trim();
+        }
+        name = name || agent.name?.trim() || '';
       }
-      name = name || agent?.name?.trim() || '';
     }
 
     return {
@@ -730,6 +781,13 @@ export const MessageComponent = (props: MessageComponentProps) => {
     const attachments = item.attachments;
     const isReplyMessage = item.contentAttributes?.inReplyTo;
     const isUnsupported = item.contentAttributes?.isUnsupported;
+    const senderFooter = showsSenderFooter({
+      senderName: avatarInfo().name,
+      isOwnMessage: isMyMessage(),
+      showAvatar: messageShowsAvatar(item, shouldShowAvatar(), shouldGroupWithPrevious()),
+      email: variant() === MESSAGE_VARIANTS.EMAIL,
+      layout: messageMetaLayout(item),
+    });
     let messageContent;
 
     if (isUnsupported) {
@@ -747,10 +805,15 @@ export const MessageComponent = (props: MessageComponentProps) => {
     // }
     else if (attachments?.length >= 1 || isReplyMessage) {
       messageContent = (
-        <ComposedBubble item={item} variant={variant()} orientation={orientation()} />
+        <ComposedBubble
+          item={item}
+          variant={variant()}
+          orientation={orientation()}
+          inlineTime={!senderFooter}
+        />
       );
     } else if (item.content) {
-      messageContent = <TextBubble item={item} variant={variant()} />;
+      messageContent = <TextBubble item={item} variant={variant()} inlineTime={!senderFooter} />;
     } else {
       return <View />;
     }
@@ -762,7 +825,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
         shouldGroupWithPrevious={shouldGroupWithPrevious()}
         shouldGroupWithNext={shouldGroupWithNext()}
         shouldShowAvatar={shouldShowAvatar()}
-        isOwnMessage={isMyMessage()}
+        showSenderFooter={senderFooter}
         avatarInfo={avatarInfo()}
         getMenuOptions={getMenuOptions}
         variant={variant()}

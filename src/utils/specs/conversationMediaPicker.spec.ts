@@ -1,7 +1,10 @@
 import type { Asset } from 'react-native-image-picker';
 
+import type { Inbox } from '@/types/Inbox';
+
 import {
   assetWithinUploadLimit,
+  attachmentUploadLimit,
   filterValidMediaAssets,
   isVideoAsset,
 } from '../conversationMediaPicker';
@@ -14,15 +17,25 @@ describe('conversationMediaPicker', () => {
   });
 
   it('rejects assets above the upload limit', () => {
-    expect(assetWithinUploadLimit({ fileSize: 25 * MB })).toBe(false);
+    expect(assetWithinUploadLimit({ fileSize: 41 * MB })).toBe(false);
   });
 
   it('filters invalid assets and keeps valid ones', () => {
     const assets: Asset[] = [
       { fileSize: 2 * MB, uri: 'file:///ok.jpg' },
-      { fileSize: 30 * MB, uri: 'file:///big.mp4' },
+      { fileSize: 45 * MB, uri: 'file:///big.mp4' },
     ];
     expect(filterValidMediaAssets(assets)).toHaveLength(1);
+  });
+
+  it('allows 40MB attachments like the platform', () => {
+    expect(attachmentUploadLimit({ channelType: 'Channel::Whatsapp' } as Inbox)).toBe(40);
+  });
+
+  it('limits twilio sms inboxes to 5MB', () => {
+    const sms = { channelType: 'Channel::TwilioSms', medium: 'sms' } as Inbox;
+    expect(attachmentUploadLimit(sms)).toBe(5);
+    expect(assetWithinUploadLimit({ fileSize: 6 * MB }, attachmentUploadLimit(sms))).toBe(false);
   });
 
   it('detects video assets by mime or extension', () => {

@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { COLOR_BRAND } from '@/theme/brandColors';
 import { useHaptic, useTabBarHeight } from '@/utils';
 
 import { cumulativeCounts, dailyCounts, periodMonth, toggleStageFilter } from './crmModel';
@@ -168,7 +167,7 @@ const CrmHomeScreen = () => {
                       tailwind.style('rounded-2xl p-3 flex-row'),
                       {
                         backgroundColor: pressed ? palette.mist : palette.canvas,
-                        borderColor: pressed ? COLOR_BRAND : 'transparent',
+                        borderColor: pressed ? palette.check : 'transparent',
                         borderWidth: 1,
                       },
                     ]}>
@@ -213,7 +212,10 @@ const CrmHomeScreen = () => {
             {selected.length ? (
               <Pressable accessibilityRole="button" onPress={() => setSelected([])}>
                 <Text
-                  style={[tailwind.style('text-sm font-inter-medium-24'), { color: COLOR_BRAND }]}>
+                  style={[
+                    tailwind.style('text-sm font-inter-medium-24'),
+                    { color: palette.check },
+                  ]}>
                   {i18n.t('CRM.CLEAR')}
                 </Text>
               </Pressable>

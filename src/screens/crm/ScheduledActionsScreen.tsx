@@ -9,7 +9,6 @@ import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 import { PageHeader } from '@/navigation/split/PageHeader';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { formatStamp } from '@/screens/chat-screen/side-panels/sidePanelLogic';
-import { COLOR_BRAND } from '@/theme/brandColors';
 import { showToast } from '@/utils/toastUtils';
 import { useTabBarHeight } from '@/utils';
 
@@ -198,7 +197,7 @@ const ScheduledActionsScreen = ({ navigation }: Props) => {
                   <Text
                     style={[
                       tailwind.style('text-sm font-inter-medium-24'),
-                      { color: COLOR_BRAND },
+                      { color: palette.check },
                     ]}>
                     {i18n.t('CRM.EXECUTE')}
                   </Text>

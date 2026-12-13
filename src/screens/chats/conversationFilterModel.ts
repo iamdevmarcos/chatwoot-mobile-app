@@ -13,10 +13,10 @@ type ChannelOption = NamedOption & { channelType?: Channel; medium?: string };
 
 export const FILTER_STATUS_OPTIONS = [
   { id: 'open', label: 'Abertas' },
+  { id: 'all', label: 'Todas' },
   { id: 'resolved', label: 'Resolvidas' },
   { id: 'pending', label: 'Pendentes' },
   { id: 'snoozed', label: 'Adiadas' },
-  { id: 'all', label: 'Todas' },
 ] as const;
 
 export const FILTER_SORT_FIELDS: { id: SortField; label: string }[] = [

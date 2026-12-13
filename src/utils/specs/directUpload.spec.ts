@@ -13,14 +13,25 @@ jest.mock('react-native-blob-util', () => ({
     stat: jest.fn(),
     hash: jest.fn(),
   },
-  fetch: jest.fn(),
-  wrap: jest.fn((uri: string) => uri),
+}));
+
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'file:///cache/',
+  copyAsync: jest.fn(),
+  deleteAsync: jest.fn(),
+  uploadAsync: jest.fn(),
+  FileSystemUploadType: { BINARY_CONTENT: 0 },
+  FileSystemSessionType: { FOREGROUND: 1 },
 }));
 
 const ReactNativeBlobUtil = jest.requireMock('react-native-blob-util') as {
   fs: { stat: jest.Mock; hash: jest.Mock };
-  fetch: jest.Mock;
-  wrap: jest.Mock;
+};
+
+const FileSystem = jest.requireMock('expo-file-system/legacy') as {
+  copyAsync: jest.Mock;
+  deleteAsync: jest.Mock;
+  uploadAsync: jest.Mock;
 };
 
 const file: AttachmentFile = {
@@ -44,6 +55,8 @@ describe('uploadFileToStorage', () => {
     jest.clearAllMocks();
     ReactNativeBlobUtil.fs.stat.mockResolvedValue({ size: 1200 });
     ReactNativeBlobUtil.fs.hash.mockResolvedValue('d41d8cd98f00b204e9800998ecf8427e');
+    FileSystem.copyAsync.mockResolvedValue(undefined);
+    FileSystem.deleteAsync.mockResolvedValue(undefined);
   });
 
   it('asks the api for an upload url and puts the file there', async () => {
@@ -56,7 +69,7 @@ describe('uploadFileToStorage', () => {
         },
       },
     });
-    ReactNativeBlobUtil.fetch.mockResolvedValue({ info: () => ({ status: 200 }) });
+    FileSystem.uploadAsync.mockResolvedValue({ status: 200 });
 
     await expect(uploadFileToStorage(4, file)).resolves.toBe('signed-id');
 
@@ -68,11 +81,37 @@ describe('uploadFileToStorage', () => {
         content_type: 'image/jpeg',
       },
     });
-    expect(ReactNativeBlobUtil.fetch).toHaveBeenCalledWith(
-      'PUT',
+    expect(FileSystem.uploadAsync).toHaveBeenCalledWith(
       'https://storage.example/upload',
-      { 'Content-MD5': '1B2M2Y8AsgTpgAmY7PhCfg==' },
       'file:///cache/photo.jpg',
+      expect.objectContaining({
+        httpMethod: 'PUT',
+        headers: { 'Content-MD5': '1B2M2Y8AsgTpgAmY7PhCfg==' },
+      }),
+    );
+  });
+
+  it('copies a content uri before uploading and removes the copy', async () => {
+    (apiService.post as jest.Mock).mockResolvedValue({
+      data: {
+        signed_id: 'signed-id',
+        direct_upload: { url: 'https://storage.example/upload', headers: {} },
+      },
+    });
+    FileSystem.uploadAsync.mockResolvedValue({ status: 200 });
+
+    await uploadFileToStorage(4, { ...file, uri: 'content://media/photo' });
+
+    expect(FileSystem.copyAsync).toHaveBeenCalledWith({
+      from: 'content://media/photo',
+      to: expect.stringMatching(/^file:\/\/\/cache\/direct-upload-\d+$/),
+    });
+    expect(ReactNativeBlobUtil.fs.stat).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/cache\/direct-upload-\d+$/),
+    );
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/^file:\/\/\/cache\/direct-upload-\d+$/),
+      { idempotent: true },
     );
   });
 
@@ -83,7 +122,7 @@ describe('uploadFileToStorage', () => {
         direct_upload: { url: 'https://storage.example/upload', headers: {} },
       },
     });
-    ReactNativeBlobUtil.fetch.mockResolvedValue({ info: () => ({ status: 403 }) });
+    FileSystem.uploadAsync.mockResolvedValue({ status: 403 });
 
     await expect(uploadFileToStorage(4, file)).rejects.toMatchObject({
       response: { data: { errors: ['Não foi possível enviar o arquivo.'] } },
@@ -97,8 +136,23 @@ describe('uploadFileToStorage', () => {
         direct_upload: { url: 'https://storage.example/upload', headers: {} },
       },
     });
-    ReactNativeBlobUtil.fetch.mockRejectedValue(new Error('offline'));
+    FileSystem.uploadAsync.mockRejectedValue(new Error('Unable to resolve host'));
 
     await expect(uploadFileToStorage(4, file)).rejects.toBeInstanceOf(axios.AxiosError);
+  });
+
+  it('does not pretend the phone is offline when the file cannot be read', async () => {
+    (apiService.post as jest.Mock).mockResolvedValue({
+      data: {
+        signed_id: 'signed-id',
+        direct_upload: { url: 'https://storage.example/upload', headers: {} },
+      },
+    });
+    FileSystem.uploadAsync.mockRejectedValue(new Error('File does not exist'));
+
+    await expect(uploadFileToStorage(4, file)).rejects.toMatchObject({
+      response: { data: { errors: ['Não foi possível enviar o arquivo.'] } },
+    });
+    await expect(uploadFileToStorage(4, file)).rejects.not.toBeInstanceOf(axios.AxiosError);
   });
 });

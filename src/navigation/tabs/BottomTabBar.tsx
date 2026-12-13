@@ -10,7 +10,7 @@ import Animated, {
 import { BlurView, BlurViewProps } from '@react-native-community/blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { RouteProp } from '@react-navigation/native';
+import { CommonActions, RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectCurrentState } from '@/store/conversation/conversationHeaderSlice';
 
@@ -241,7 +241,19 @@ export const BottomTabBar = ({ state, descriptors, navigation }: BottomTabBarPro
           canPreventDefault: true,
         });
 
-        if (!isFocused && !event.defaultPrevented) {
+        if (event.defaultPrevented) {
+          return;
+        }
+        if (route.name === 'Settings') {
+          navigation.dispatch(
+            CommonActions.navigate({
+              name: 'Settings',
+              params: { screen: 'SettingsScreen' },
+            }),
+          );
+          return;
+        }
+        if (!isFocused) {
           navigation.navigate(route.name, route.params);
         }
       };

@@ -135,7 +135,7 @@
     "TYPING": "escrevendo",
     "ALL_CONVERSATION_LOADED": "Todas as conversas carregadas",
     "ASSIGN": "Atribuir conversa",
-    "FILE_SIZE_LIMIT": "O ficheiro excede o limite de 5MB para anexos",
+    "FILE_SIZE_LIMIT": "O ficheiro excede o limite de %{size}MB para anexos",
     "SHARE": "Share conversation",
     "DETAILS": "Detalhes",
     "LABELS": "Etiquetas da conversa",
@@ -223,6 +223,15 @@
       },
       "contact": {
         "CONTENT": "Compartilhou um contacto"
+      },
+      "ig_reel": {
+        "CONTENT": "Instagram Reel"
+      },
+      "share": {
+        "CONTENT": "Publicação partilhada"
+      },
+      "story_mention": {
+        "CONTENT": "Menção num story"
       }
     },
     "LONG_PRESS_ACTIONS": {

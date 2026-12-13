@@ -7,9 +7,7 @@ import { formatRelativeTime, formatTimeToShortForm } from '@/utils/dateTimeUtils
 import { conversationIsNew } from './conversationListFilters';
 import type { ChatsListRowData } from './chatsRowTypes';
 
-import tokens from '@/theme/tokens.json';
-
-const ROW_AVATAR_COLORS = tokens.avatar.paletteLight.map(([, text]) => text);
+const ROW_AVATAR_COLORS = ['#E5484D', '#083F3A', '#6D37FF', '#228BE6', '#0E5A52', '#FF7A00'];
 
 function inboxSnapshot(inbox: Inbox | undefined): ChatsListRowData['inbox'] {
   if (!inbox?.name) {
@@ -52,7 +50,7 @@ export function conversationToChatsRow(
       currentUserId,
       assignmentUnseen: conversation.additionalAttributes?.assignmentUnseen,
     }),
-    initials: getInitials(senderName),
+    initials: getInitials(senderName) ?? '',
     avatarColor:
       ROW_AVATAR_COLORS[conversation.id % ROW_AVATAR_COLORS.length] ?? ROW_AVATAR_COLORS[0]!,
     hasStatusRing: conversation.unreadCount > 0,

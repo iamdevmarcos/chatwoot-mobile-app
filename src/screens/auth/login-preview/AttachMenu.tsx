@@ -11,7 +11,7 @@ import {
 } from './glyphs';
 
 const INK = '#0C0C0C';
-import { COLOR_BRAND } from '@/theme/brandColors';
+const FOREST = '#083F3A';
 const CANVAS = '#FFFFFF';
 const HAIRLINE = '#E4E4E4';
 const PRESSED = '#F4F4F4';
@@ -99,7 +99,7 @@ function MenuRow({
           }}>
           {label}
         </Text>
-        {selected ? <CheckGlyph color={COLOR_BRAND} /> : null}
+        {selected ? <CheckGlyph color={FOREST} /> : null}
       </Pressable>
     </View>
   );

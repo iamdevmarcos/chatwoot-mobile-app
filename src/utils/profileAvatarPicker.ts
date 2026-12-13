@@ -5,14 +5,13 @@ import {
   launchImageLibrary,
 } from 'react-native-image-picker';
 
-import { MAXIMUM_FILE_UPLOAD_SIZE } from '@/constants';
 import { findFileSize } from '@/utils/fileUtils';
 import { pickFromCamera } from '@/utils/conversationMediaPicker';
 
 const PHOTO_LIBRARY_OPTIONS: ImageLibraryOptions = {
   mediaType: 'photo',
   selectionLimit: 1,
-  quality: 0.85,
+  quality: 0.85 as ImageLibraryOptions['quality'],
   presentationStyle: 'fullScreen',
 };
 
@@ -31,12 +30,14 @@ function isPhotoAsset(asset: Asset): boolean {
   return /\.(jpe?g|png|gif|webp|heic|heif)$/.test(name);
 }
 
+const MAXIMUM_AVATAR_UPLOAD_SIZE = 20;
+
 function assetWithinUploadLimit(asset: Asset): boolean {
   const { fileSize } = asset;
   if (fileSize === undefined) {
     return true;
   }
-  return findFileSize(fileSize) <= MAXIMUM_FILE_UPLOAD_SIZE;
+  return findFileSize(fileSize) <= MAXIMUM_AVATAR_UPLOAD_SIZE;
 }
 
 function toProfileAvatarAsset(asset: Asset): ProfileAvatarAsset | null {

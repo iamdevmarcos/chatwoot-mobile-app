@@ -11,13 +11,14 @@ import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 
 export type MenuOption = {
   title: string;
-  icon: React.ReactNode | JSX.Element;
+  icon: React.ReactNode;
   handleOnPressMenuOption: () => void;
   destructive?: boolean;
 };
 
 type MessageMenuProps = {
   menuOptions: MenuOption[];
+  onOpenChange?: (open: boolean) => void;
 };
 
 const ContextMenuTrigger = ContextMenu.create<React.ComponentProps<typeof ContextMenu.Trigger>>(
@@ -96,13 +97,25 @@ const MessageActionsSheet = ({
 };
 
 export const MessageMenu = (props: PropsWithChildren<MessageMenuProps>) => {
-  const { children, menuOptions } = props;
+  const { children, menuOptions, onOpenChange } = props;
 
   const [isSheetMounted, setIsSheetMounted] = useState(false);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+
+  const openSheet = () => {
+    onOpenChangeRef.current?.(true);
+    setIsSheetMounted(true);
+  };
+
+  const closeSheet = () => {
+    onOpenChangeRef.current?.(false);
+    setIsSheetMounted(false);
+  };
 
   const longPressGesture = Gesture.LongPress()
     .minDuration(500)
-    .onStart(() => scheduleOnRN(setIsSheetMounted, true));
+    .onStart(() => scheduleOnRN(openSheet));
 
   if (menuOptions?.length === 0) {
     return <React.Fragment>{children}</React.Fragment>;
@@ -112,15 +125,13 @@ export const MessageMenu = (props: PropsWithChildren<MessageMenuProps>) => {
     return (
       <React.Fragment>
         <GestureDetector gesture={longPressGesture}>{children}</GestureDetector>
-        {isSheetMounted && (
-          <MessageActionsSheet menuOptions={menuOptions} onClose={() => setIsSheetMounted(false)} />
-        )}
+        {isSheetMounted && <MessageActionsSheet menuOptions={menuOptions} onClose={closeSheet} />}
       </React.Fragment>
     );
   }
 
   return (
-    <ContextMenu.Root>
+    <ContextMenu.Root onOpenChange={open => onOpenChange?.(open)}>
       <ContextMenuTrigger>{children}</ContextMenuTrigger>
       <ContextMenu.Content>
         {menuOptions?.map(option => {

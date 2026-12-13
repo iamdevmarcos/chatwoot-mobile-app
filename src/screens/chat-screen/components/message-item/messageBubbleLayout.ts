@@ -1,4 +1,57 @@
+import { MESSAGE_TYPES, ORIENTATION, SENDER_TYPES } from '@/constants';
+
 export type MessageMetaLayout = 'inline' | 'overlay' | 'embedded' | 'row';
+
+const BOT_SENDER_TYPES = [SENDER_TYPES.AGENT_BOT, SENDER_TYPES.CAPTAIN_ASSISTANT, 'agentbot'];
+
+export const isBotSender = (senderType?: string | null) => {
+  if (!senderType) {
+    return false;
+  }
+  const normalized = senderType.toLowerCase();
+  return BOT_SENDER_TYPES.some(type => type.toLowerCase() === normalized);
+};
+
+export const resolveMessageOrientation = (input: {
+  messageType: number;
+  senderType?: string | null;
+}) => {
+  if (input.messageType === MESSAGE_TYPES.ACTIVITY) {
+    return ORIENTATION.CENTER;
+  }
+  if (
+    input.messageType === MESSAGE_TYPES.OUTGOING ||
+    input.messageType === MESSAGE_TYPES.TEMPLATE ||
+    isBotSender(input.senderType)
+  ) {
+    return ORIENTATION.RIGHT;
+  }
+  return ORIENTATION.LEFT;
+};
+
+type OrientedMessage = {
+  messageType: number;
+  senderType?: string | null;
+  sender?: { type?: string | null } | null;
+};
+
+const orientationOf = (message: OrientedMessage) =>
+  resolveMessageOrientation({
+    messageType: message.messageType,
+    senderType: message.senderType ?? message.sender?.type,
+  });
+
+export const messageSideChanged = (current: OrientedMessage, adjacent?: OrientedMessage | null) => {
+  if (!adjacent) {
+    return false;
+  }
+  const currentSide = orientationOf(current);
+  const adjacentSide = orientationOf(adjacent);
+  if (currentSide === ORIENTATION.CENTER || adjacentSide === ORIENTATION.CENTER) {
+    return false;
+  }
+  return currentSide !== adjacentSide;
+};
 
 type MetaAttachment = {
   fileType?: string | null;
@@ -76,6 +129,21 @@ export const resolveMessageMetaLayout = (
   }
   return layout;
 };
+
+export const showsSenderFooter = (input: {
+  senderName?: string | null;
+  isOwnMessage: boolean;
+  showAvatar: boolean;
+  email: boolean;
+  layout: MessageMetaLayout;
+}) => {
+  if (!input.showAvatar || !input.senderName?.trim() || input.isOwnMessage || input.email) {
+    return false;
+  }
+  return input.layout !== 'overlay' && input.layout !== 'embedded';
+};
+
+export const HIDDEN_META_SPACER_COLOR = 'rgba(255, 255, 255, 0)';
 
 const SPACER_GAP = '\u00A0\u00A0';
 const SINGLE_LINE_GAP = '\u00A0\u00A0\u00A0\u00A0';

@@ -10,11 +10,13 @@ import { setSentryUser } from '@/utils/sentryUtils';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import {
   selectUser,
+  selectAuthHeaders,
   selectCurrentUserAccount,
   selectPubSubToken,
   selectUserId,
   selectCurrentUserAccountId,
 } from '@/store/auth/authSelectors';
+import { ensureCurrentSession } from '@/store/sessions/sessionsSlice';
 import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
 
 import { getUserPermissions } from '@/utils/permissionUtils';
@@ -26,6 +28,7 @@ import { ConversationStack, CrmStack, SettingsStack } from '../stack';
 
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import { selectFilters } from '@/store/conversation/conversationFilterSlice';
+import type { AssigneeTypes, ConversationStatus } from '@/types/common/ConversationStatus';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { settingsActions } from '@/store/settings/settingsActions';
 import { selectChatwootVersion } from '@/store/settings/settingsSelectors';
@@ -53,6 +56,7 @@ export const Tabs = () => {
   const dispatch = useAppDispatch();
   const sideTabBar = useSideTabBarLayout();
   const user = useAppSelector(selectUser);
+  const authHeaders = useAppSelector(selectAuthHeaders);
   const installationUrl = useAppSelector(selectInstallationUrl);
   const chatwootVersion = useAppSelector(selectChatwootVersion);
   const currentAccount = useAppSelector(selectCurrentUserAccount);
@@ -80,8 +84,8 @@ export const Tabs = () => {
       dispatch(authActions.getProfile());
       dispatch(
         conversationActions.fetchConversations({
-          status: filters.status,
-          assigneeType: filters.assignee_type,
+          status: filters.status as ConversationStatus,
+          assigneeType: filters.assignee_type as AssigneeTypes,
           page: 1,
           sortBy: filters.sort_by,
           inboxId: parseInt(filters.inbox_id, 10) || 0,
@@ -166,7 +170,13 @@ export const Tabs = () => {
     dispatch(accountActions.show());
     initActionCable();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountId]);
+  }, [accountId, userId]);
+
+  useEffect(() => {
+    if (user && authHeaders) {
+      dispatch(ensureCurrentSession({ user, headers: authHeaders }));
+    }
+  }, [authHeaders, dispatch, user]);
 
   useEffect(() => {
     dispatch(settingsActions.getChatwootVersion({ installationUrl: installationUrl }));

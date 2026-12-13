@@ -17,7 +17,7 @@ export type PasteImport =
 const FALLBACK_MIME = 'application/octet-stream';
 const FALLBACK_NAME = 'arquivo';
 
-export function importPastedItems(items: PasteItem[]): PasteImport {
+export function importPastedItems(items: PasteItem[], limitMb: number): PasteImport {
   const assets: Asset[] = [];
   let tooLarge = false;
 
@@ -31,7 +31,7 @@ export function importPastedItems(items: PasteItem[]): PasteImport {
       fileName: item.fileName || FALLBACK_NAME,
       fileSize: item.fileSize,
     };
-    if (!assetWithinUploadLimit(asset)) {
+    if (!assetWithinUploadLimit(asset, limitMb)) {
       tooLarge = true;
       continue;
     }

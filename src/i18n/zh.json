@@ -65,14 +65,34 @@
     "TYPING": "typing",
     "ALL_CONVERSATION_LOADED": "All conversations loaded",
     "ASSIGN": "重新打开会话",
-    "FILE_SIZE_LIMIT": "文件超过 5MB 附件限制",
+    "FILE_SIZE_LIMIT": "文件超过 %{size}MB 附件限制",
     "SHARE": "Share conversation",
     "CANCEL": "取消",
     "PRIVATE_MSG_INPUT": "此操作仅对代理人可见",
     "UN_ASSIGN": "取消分配对话",
     "MUTE_CONVERSATION": "Mute conversation",
     "UNMUTE_CONVERSATION": "Unmute conversation",
-    "CONVERSATION_NOT_FOUND": "Could not fetch conversation"
+    "CONVERSATION_NOT_FOUND": "Could not fetch conversation",
+    "ATTACHMENTS": {
+      "image": {
+        "CONTENT": "图片消息"
+      },
+      "audio": {
+        "CONTENT": "音频消息"
+      },
+      "video": {
+        "CONTENT": "视频消息"
+      },
+      "file": {
+        "CONTENT": "附件"
+      },
+      "location": {
+        "CONTENT": "位置"
+      },
+      "fallback": {
+        "CONTENT": "分享了一个网址"
+      }
+    }
   },
   "FILTER": {
     "ALL_INBOXES": "All inboxes",

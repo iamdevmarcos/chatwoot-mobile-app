@@ -30,7 +30,7 @@ import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { TAB_BAR_HEIGHT } from '@/constants';
 import { ErrorIcon } from '@/svg-icons';
-import { Button, LogoSpinner } from '@/components-next';
+import { Button, MessageListSkeleton } from '@/components-next';
 import { Pressable, View } from 'react-native';
 import i18n from '@/i18n';
 import { StackActions, useNavigation } from '@react-navigation/native';
@@ -235,11 +235,16 @@ const ChatScreen = (props: ChatScreenProps) => {
   }
 
   if (conversationFetching) {
+    const paper = chatPaperColor(tailwind.isDark);
     return (
-      <Animated.View
-        style={tailwind.style('flex-1 items-center justify-center', `pb-[${TAB_BAR_HEIGHT}px]`)}>
-        <LogoSpinner />
-      </Animated.View>
+      <View style={{ flex: 1, backgroundColor: paper }}>
+        <ChatWallpaper />
+        <SafeAreaView
+          edges={['top', 'left', 'right']}
+          style={{ flex: 1, backgroundColor: 'transparent' }}>
+          <MessageListSkeleton />
+        </SafeAreaView>
+      </View>
     );
   }
 

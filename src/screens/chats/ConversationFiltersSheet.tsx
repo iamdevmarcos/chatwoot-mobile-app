@@ -1,5 +1,21 @@
-import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -26,6 +42,12 @@ import type { FilterChannel, FilterLabel } from './conversationListFilters';
 
 const SHEET_RADIUS = 28;
 const APPLY_INK = '#0C0C0C';
+const HIDDEN_OFFSET = 900;
+const DISMISS_DISTANCE = 90;
+const DISMISS_VELOCITY = 900;
+const SHEET_MS = 280;
+const OPEN_EASING = Easing.out(Easing.cubic);
+const CLOSE_EASING = Easing.in(Easing.cubic);
 
 export type ListFilterDraft = {
   status: string;
@@ -221,6 +243,7 @@ export function ConversationFiltersSheet({
   labels,
   onClose,
   onApply,
+  onClear,
 }: {
   visible: boolean;
   draft: ListFilterDraft;
@@ -228,19 +251,23 @@ export function ConversationFiltersSheet({
   labels: readonly FilterLabel[];
   onClose: () => void;
   onApply: (next: ListFilterDraft) => void;
+  onClear: () => void;
 }) {
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [page, setPage] = useState<SheetPage>('main');
   const [local, setLocal] = useState(draft);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   useEffect(() => {
-    if (visible) {
-      setLocal(draft);
-      setPage('main');
+    if (!visible) {
+      return;
     }
-  }, [draft, visible]);
+    setLocal(draftRef.current);
+    setPage('main');
+  }, [visible]);
 
   const selection = sortSelectionFromApi(local.sortBy);
   const setField = (field: SortField) => {
@@ -263,88 +290,180 @@ export function ConversationFiltersSheet({
       view: DEFAULT_INBOX_VIEW,
     });
     setPage('main');
+    onClear();
   };
+
+  const [present, setPresent] = useState(false);
+  const reduceMotion = useSharedValue(false);
+  const translateY = useSharedValue(HIDDEN_OFFSET);
+  const backdrop = useSharedValue(0);
+
+  useEffect(() => {
+    if (visible) {
+      setPresent(true);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    const apply = (enabled: boolean) => {
+      reduceMotion.value = enabled;
+    };
+    void AccessibilityInfo.isReduceMotionEnabled().then(apply);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', apply);
+    return () => subscription.remove();
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (!present) {
+      return;
+    }
+    const duration = reduceMotion.value ? 0 : SHEET_MS;
+    if (visible) {
+      translateY.value = HIDDEN_OFFSET;
+      backdrop.value = 0;
+      translateY.value = withTiming(0, { duration, easing: OPEN_EASING });
+      backdrop.value = withTiming(1, { duration, easing: OPEN_EASING });
+      return;
+    }
+    backdrop.value = withTiming(0, { duration, easing: CLOSE_EASING });
+    translateY.value = withTiming(HIDDEN_OFFSET, { duration, easing: CLOSE_EASING }, finished => {
+      if (finished) {
+        runOnJS(setPresent)(false);
+      }
+    });
+  }, [backdrop, present, reduceMotion, translateY, visible]);
+
+  const pan = Gesture.Simultaneous(
+    Gesture.Pan()
+      .activeOffsetY(8)
+      .onUpdate(event => {
+        translateY.value = Math.max(0, event.translationY);
+      })
+      .onEnd(event => {
+        if (event.translationY > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY) {
+          runOnJS(onClose)();
+          return;
+        }
+        translateY.value = withTiming(0, {
+          duration: reduceMotion.value ? 0 : 200,
+          easing: OPEN_EASING,
+        });
+      }),
+    Gesture.Native(),
+  );
+
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: backdrop.value * (1 - Math.min(translateY.value / 480, 0.85)),
+  }));
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
 
   return (
     <Modal
-      visible={visible}
+      visible={present}
       transparent
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <GestureHandlerRootView style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(12, 12, 12, 0.56)',
+            },
+            scrimStyle,
+          ]}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Fechar filtros"
           onPress={onClose}
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            backgroundColor: 'rgba(12, 12, 12, 0.56)',
-          }}
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
-        <View
-          style={{
-            maxHeight: Math.round(height * 0.92),
-            backgroundColor: palette.canvas,
-            borderTopLeftRadius: SHEET_RADIUS,
-            borderTopRightRadius: SHEET_RADIUS,
-            overflow: 'hidden',
-            paddingBottom: insets.bottom + 12,
-          }}>
-          <View style={{ alignItems: 'center', paddingTop: 10 }}>
-            <View
-              style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: palette.handle }}
-            />
-          </View>
-          <View
-            style={{
-              minHeight: 48,
-              paddingHorizontal: 20,
-              flexDirection: 'row',
-              alignItems: 'center',
-            }}>
-            {page === 'main' ? (
-              <Text
+        <Animated.View
+          style={[
+            {
+              maxHeight: Math.round(height * 0.92),
+              backgroundColor: palette.canvas,
+              borderTopLeftRadius: SHEET_RADIUS,
+              borderTopRightRadius: SHEET_RADIUS,
+              overflow: 'hidden',
+              paddingBottom: insets.bottom + 12,
+            },
+            sheetStyle,
+          ]}>
+          <GestureDetector gesture={pan}>
+            <View>
+              <View style={{ alignItems: 'center', paddingTop: 10 }}>
+                <View
+                  style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: palette.handle }}
+                />
+              </View>
+              <View
                 style={{
-                  flex: 1,
-                  color: palette.ink,
-                  fontSize: 22,
-                  lineHeight: 28,
-                  fontFamily: 'Inter-600-20',
+                  minHeight: 48,
+                  paddingLeft: 20,
+                  paddingRight: 88,
+                  justifyContent: 'center',
                 }}>
-                Filtros
-              </Text>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Voltar"
-                onPress={() => setPage('main')}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                <Chevron color={palette.ink} direction="left" />
-                <Text
-                  style={{
-                    marginLeft: 6,
-                    color: palette.ink,
-                    fontSize: 22,
-                    lineHeight: 28,
-                    fontFamily: 'Inter-600-20',
-                  }}>
-                  {page === 'channels' ? 'Canais' : 'Etiquetas'}
-                </Text>
-              </Pressable>
-            )}
-            <Pressable accessibilityRole="button" onPress={clearDraft} hitSlop={8}>
-              <Text style={{ color: palette.check, fontSize: 16, fontFamily: 'Inter-600-20' }}>
-                Limpar
-              </Text>
-            </Pressable>
-          </View>
+                {page === 'main' ? (
+                  <Text
+                    style={{
+                      color: palette.ink,
+                      fontSize: 22,
+                      lineHeight: 28,
+                      fontFamily: 'Inter-600-20',
+                    }}>
+                    Filtros
+                  </Text>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Voltar"
+                    onPress={() => setPage('main')}
+                    style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' }}>
+                    <Chevron color={palette.ink} direction="left" />
+                    <Text
+                      style={{
+                        marginLeft: 6,
+                        color: palette.ink,
+                        fontSize: 22,
+                        lineHeight: 28,
+                        fontFamily: 'Inter-600-20',
+                      }}>
+                      {page === 'channels' ? 'Canais' : 'Etiquetas'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          </GestureDetector>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Limpar filtros"
+            onPress={clearDraft}
+            hitSlop={8}
+            style={{
+              position: 'absolute',
+              top: 14,
+              right: 20,
+              height: 48,
+              justifyContent: 'center',
+            }}>
+            <Text style={{ color: palette.check, fontSize: 16, fontFamily: 'Inter-600-20' }}>
+              Limpar
+            </Text>
+          </Pressable>
 
           <ScrollView
+            nestedScrollEnabled
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}
             showsVerticalScrollIndicator={false}>
             {page === 'main' ? (
@@ -553,8 +672,8 @@ export function ConversationFiltersSheet({
               </Text>
             </Pressable>
           </View>
-        </View>
-      </View>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

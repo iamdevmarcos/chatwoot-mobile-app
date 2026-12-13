@@ -1,6 +1,8 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import AccountsScreen from '@/screens/settings/AccountsScreen';
+import AddAccountScreen from '@/screens/settings/AddAccountScreen';
 import AppearanceScreen from '@/screens/settings/AppearanceScreen';
 import ChangePasswordScreen from '@/screens/settings/ChangePasswordScreen';
 import EditProfileScreen from '@/screens/settings/EditProfileScreen';
@@ -38,6 +40,12 @@ export const SettingsStack = () => {
         options={{ headerShown: false }}
         name="Appearance"
         component={AppearanceScreen}
+      />
+      <Stack.Screen options={{ headerShown: false }} name="Accounts" component={AccountsScreen} />
+      <Stack.Screen
+        options={{ headerShown: false }}
+        name="AddAccount"
+        component={AddAccountScreen}
       />
     </Stack.Navigator>
   );

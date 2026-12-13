@@ -23,13 +23,21 @@ interface LabelActionsProps {
   titleText?: string;
   addLabelText?: string;
   searchPlaceholderText?: string;
+  bleed?: boolean;
 }
 
 export const LabelActions = (props: LabelActionsProps) => {
   const tailwind = useTailwind();
   const isInPane = useIsInDetailPane() || IOS_DESIGN;
-  const { labels, onLabelsUpdate, sheetRef, titleText, addLabelText, searchPlaceholderText } =
-    props;
+  const {
+    labels,
+    onLabelsUpdate,
+    sheetRef,
+    titleText,
+    addLabelText,
+    searchPlaceholderText,
+    bleed = false,
+  } = props;
   const [searchTerm, setSearchTerm] = useState('');
 
   const [selectedLabels, setSelectedLabels] = useState(labels);
@@ -77,7 +85,7 @@ export const LabelActions = (props: LabelActionsProps) => {
   };
   return (
     <Animated.View>
-      <Animated.View style={tailwind.style('pl-4')}>
+      <Animated.View style={tailwind.style(bleed ? 'px-4' : 'pl-4')}>
         <Animated.Text
           style={tailwind.style(
             'text-sm font-inter-medium-24 leading-[16px] tracking-[0.32px] text-gray-700',
@@ -85,7 +93,7 @@ export const LabelActions = (props: LabelActionsProps) => {
           {titleText}
         </Animated.Text>
       </Animated.View>
-      <Animated.View style={tailwind.style('flex flex-row flex-wrap pl-4')}>
+      <Animated.View style={tailwind.style('flex flex-row flex-wrap', bleed ? 'px-4' : 'pl-4')}>
         {selectedLabelItems.map((label, index) => (
           <LabelItem key={index} index={index} item={label} />
         ))}

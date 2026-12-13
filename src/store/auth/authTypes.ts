@@ -4,10 +4,18 @@ export interface AuthHeaders {
   'access-token': string;
   uid: string;
   client: string;
+  expiry?: string;
 }
 export interface LoginPayload {
   email: string;
   password: string;
+  keepSession?: boolean;
+  confirmSessionReplacement?: boolean;
+}
+
+export interface SessionConflictResponse {
+  session_conflict: true;
+  disconnects_web: boolean;
 }
 export interface LoginResponse {
   user: User;

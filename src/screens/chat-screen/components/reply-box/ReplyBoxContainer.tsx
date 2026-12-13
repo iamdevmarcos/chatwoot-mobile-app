@@ -75,6 +75,7 @@ import { selectTypingUsersByConversationId } from '@/store/conversation/conversa
 import { Agent, CannedResponse, Conversation } from '@/types';
 import AnalyticsHelper from '@/utils/analyticsUtils';
 import { importPastedItems } from '@/utils/composerPaste';
+import { attachmentUploadLimit } from '@/utils/conversationMediaPicker';
 import { subscribeComposerPaste } from '@/utils/composerPasteNative';
 import { showToast } from '@/utils/toastUtils';
 import i18n from '@/i18n';
@@ -88,6 +89,7 @@ import { ReplyEmailHead } from './ReplyEmailHead';
 import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSelectors';
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
+import type { VoiceContainer } from '../audio-recorder/androidRecordPlan';
 import { VoiceRecordButton } from './buttons/VoiceRecordButton';
 import { ReplyGlassCircle } from './buttons/ReplyGlassCircle';
 import { ReplySendOrMicButton } from './buttons/ReplySendOrMicButton';
@@ -187,27 +189,28 @@ const BottomSheetContent = () => {
     };
   }, [conversationId, dispatch, setIsCopilotMenuOpen, toneSelectionSheetRef]);
 
+  const conversation = useAppSelector(state => selectConversationById(state, conversationId));
+  const { inboxId, canReply } = conversation || {};
+  const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
+
   const ownsPaste = screenFocused && (isComposer || !isComposeColumnOpen);
+  const uploadLimit = attachmentUploadLimit(inbox);
 
   useEffect(() => {
     if (!ownsPaste) {
       return undefined;
     }
     return subscribeComposerPaste(items => {
-      const result = importPastedItems(items);
+      const result = importPastedItems(items, uploadLimit);
       if (result.status === 'too-large') {
-        showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+        showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT', { size: uploadLimit }) });
         return;
       }
       if (result.status === 'accepted') {
         dispatch(updateAttachments(result.assets));
       }
     });
-  }, [ownsPaste, dispatch]);
-
-  const conversation = useAppSelector(state => selectConversationById(state, conversationId));
-  const { inboxId, canReply } = conversation || {};
-  const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
+  }, [ownsPaste, dispatch, uploadLimit]);
 
   const selectAgents = useAppSelector(selectAssignableParticipantsByInboxId);
   const agents = inboxId ? selectAgents(inboxId, '') : [];
@@ -543,7 +546,7 @@ const BottomSheetContent = () => {
     return MESSAGE_MAX_LENGTH.GENERAL;
   };
 
-  const audioFormat = (): 'audio/m4a' | 'audio/wav' => {
+  const audioFormat = (): VoiceContainer => {
     if (isAWhatsAppChannel(inbox) || isATelegramChannel(inbox) || isAnInstagramChannel(inbox)) {
       return 'audio/m4a';
     }

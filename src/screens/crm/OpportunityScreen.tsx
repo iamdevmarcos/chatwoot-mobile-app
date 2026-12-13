@@ -23,7 +23,6 @@ import {
 } from '@/screens/chat-screen/side-panels/sidePanelApi';
 import type { LossReason, SaleFieldKey } from '@/screens/chat-screen/side-panels/sidePanelTypes';
 import { selectCurrentUserAccount, selectUser } from '@/store/auth/authSelectors';
-import { COLOR_BRAND } from '@/theme/brandColors';
 import { showToast } from '@/utils/toastUtils';
 import { useTabBarHeight } from '@/utils';
 
@@ -345,7 +344,7 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
           <Text
             style={[
               tailwind.style('text-sm font-inter-medium-24'),
-              { color: opportunity.stage.color || COLOR_BRAND },
+              { color: opportunity.stage.color || palette.check },
             ]}>
             {opportunity.stage.name}
             {money ? ` · ${money}` : ''}
@@ -367,7 +366,10 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
               }
               style={tailwind.style('mt-4')}>
               <Text
-                style={[tailwind.style('text-base font-inter-medium-24'), { color: COLOR_BRAND }]}>
+                style={[
+                  tailwind.style('text-base font-inter-medium-24'),
+                  { color: palette.check },
+                ]}>
                 {i18n.t('CRM.CONVERSATION')}
               </Text>
             </Pressable>

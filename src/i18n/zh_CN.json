@@ -123,7 +123,7 @@
     "TYPING": "正在输入",
     "ALL_CONVERSATION_LOADED": "已加载所有会话",
     "ASSIGN": "重新打开会话",
-    "FILE_SIZE_LIMIT": "文件超过 5MB 附件限制",
+    "FILE_SIZE_LIMIT": "文件超过 %{size}MB 附件限制",
     "SHARE": "分享会话",
     "DETAILS": "详情",
     "LABELS": "会话标签",
@@ -211,6 +211,9 @@
       },
       "contact": {
         "CONTENT": "分享了一个联系人"
+      },
+      "ig_reel": {
+        "CONTENT": "Instagram 短视频"
       }
     },
     "LONG_PRESS_ACTIONS": {

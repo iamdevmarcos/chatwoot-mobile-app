@@ -1,3 +1,5 @@
+import type { Theme } from '@/types/common/Theme';
+
 export interface NotificationFlag {
   id: string;
   name: string;
@@ -33,8 +35,11 @@ export interface SettingsState extends InstallationUrls {
     isUpdating: boolean;
     isLocaleSet: boolean;
   };
-  notificationSettings: NotificationSettings | null;
+  notificationSettings: NotificationSettings;
   localeValue: string;
+  theme: Theme;
+  version: string;
+  pushToken: string;
 }
 
 export interface VoipPushPayload {

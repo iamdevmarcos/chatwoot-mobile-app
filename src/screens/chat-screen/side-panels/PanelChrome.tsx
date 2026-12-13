@@ -67,10 +67,17 @@ type AccordionCardProps = {
   title: string;
   open: boolean;
   onToggle: () => void;
+  bleed?: boolean;
   children?: React.ReactNode;
 };
 
-export const AccordionCard = ({ title, open, onToggle, children }: AccordionCardProps) => {
+export const AccordionCard = ({
+  title,
+  open,
+  onToggle,
+  bleed = false,
+  children,
+}: AccordionCardProps) => {
   const tailwind = useTailwind();
   return (
     <View style={tailwind.style('bg-gray-100 rounded-2xl overflow-hidden')}>
@@ -82,7 +89,7 @@ export const AccordionCard = ({ title, open, onToggle, children }: AccordionCard
           {open ? '−' : '+'}
         </Text>
       </Pressable>
-      {open ? <View style={tailwind.style('px-3 pb-3')}>{children}</View> : null}
+      {open ? <View style={tailwind.style(bleed ? 'pb-3' : 'px-3 pb-3')}>{children}</View> : null}
     </View>
   );
 };

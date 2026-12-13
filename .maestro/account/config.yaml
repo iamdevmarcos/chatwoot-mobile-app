@@ -4,3 +4,4 @@ flows:
   - settings.yaml
   - crm-dashboard.yaml
   - crm-kanban.yaml
+  - accounts.yaml

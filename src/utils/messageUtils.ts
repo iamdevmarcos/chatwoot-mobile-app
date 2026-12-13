@@ -117,22 +117,35 @@ export const buildCreatePayload = (data: PendingMessage): MessageBuilderPayload 
     toEmails,
     fileSignedId,
   } = data;
-  if (file || fileSignedId) {
+  if (fileSignedId) {
+    const { inReplyTo, ...restAttributes } = contentAttributes || {};
+    return {
+      content: message,
+      private: isPrivate,
+      echo_id: echoId,
+      content_attributes: {
+        ...restAttributes,
+        ...(inReplyTo ? { in_reply_to: inReplyTo } : {}),
+      },
+      cc_emails: ccEmails,
+      bcc_emails: bccEmails,
+      to_emails: toEmails,
+      template_params: templateParams,
+      attachments: [fileSignedId],
+    };
+  }
+  if (file) {
     payload = new FormData();
     if (message) {
       payload.append('content', message);
     }
-    if (fileSignedId) {
-      payload.append('attachments[]', fileSignedId);
-    } else if (file) {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-expect-error
-      payload.append('attachments[]', {
-        uri: file.uri,
-        name: file.fileName,
-        type: file.type,
-      });
-    }
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    // @ts-expect-error
+    payload.append('attachments[]', {
+      uri: file.uri,
+      name: file.fileName,
+      type: file.type,
+    });
     payload.append('private', isPrivate.toString());
     payload.append('echo_id', echoId);
     payload.append('cc_emails', ccEmails || '');

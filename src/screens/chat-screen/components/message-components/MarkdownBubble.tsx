@@ -8,7 +8,11 @@ import i18n from '@/i18n';
 
 import { MESSAGE_VARIANTS } from '@/constants';
 import { appFont } from '@/theme/appFont';
-import { lastTextGroupKey, MarkdownTreeNode } from '../message-item/messageBubbleLayout';
+import {
+  HIDDEN_META_SPACER_COLOR,
+  lastTextGroupKey,
+  MarkdownTreeNode,
+} from '../message-item/messageBubbleLayout';
 import { COLLAPSED_MESSAGE_MAX_HEIGHT, messageShouldCollapse } from './messageCollapse';
 
 // Shared parser instance; the options are static.
@@ -22,7 +26,7 @@ type MarkdownBubbleProps = {
 };
 
 const spacerStyle = {
-  color: 'transparent',
+  color: HIDDEN_META_SPACER_COLOR,
   fontSize: 11,
   letterSpacing: 0,
   lineHeight: 14,

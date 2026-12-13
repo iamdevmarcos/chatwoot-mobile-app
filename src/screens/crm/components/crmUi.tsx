@@ -6,7 +6,6 @@ import Svg, { Polyline } from 'react-native-svg';
 import { LogoSpinner } from '@/components-next';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { COLOR_BRAND } from '@/theme/brandColors';
 
 import { chartPolyline } from '../crmModel';
 
@@ -56,7 +55,8 @@ export const CrmMessage = ({
           accessibilityRole="button"
           onPress={onAction}
           style={tailwind.style('mt-4 px-4 py-2')}>
-          <Text style={[tailwind.style('text-base font-inter-medium-24'), { color: COLOR_BRAND }]}>
+          <Text
+            style={[tailwind.style('text-base font-inter-medium-24'), { color: palette.check }]}>
             {action}
           </Text>
         </Pressable>
@@ -187,7 +187,7 @@ export const StageChart = ({ values }: { values: number[] }) => {
           <Polyline
             points={points}
             fill="none"
-            stroke={COLOR_BRAND}
+            stroke={palette.check}
             strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"

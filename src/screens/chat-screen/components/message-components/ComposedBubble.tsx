@@ -24,6 +24,7 @@ type ComposedBubbleProps = {
   item: Message;
   variant: string;
   orientation?: string;
+  inlineTime?: boolean;
 };
 
 export const ComposedBubble = (props: ComposedBubbleProps) => {
@@ -51,7 +52,7 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
   const metaLayout = messageMetaLayout(props.item);
   const flushMedia = metaLayout === 'overlay';
   const metaSpacers =
-    metaLayout === 'inline' && content
+    props.inlineTime !== false && metaLayout === 'inline' && content
       ? inlineMessageMetaSpacers(
           content,
           unixTimestampToReadableTime(props.item.createdAt),
@@ -100,10 +101,7 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
           {showUploadOverlay ? (
             <Animated.View
               pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFillObject,
-                tailwind.style('items-center justify-center'),
-              ]}>
+              style={[StyleSheet.absoluteFill, tailwind.style('items-center justify-center')]}>
               <Animated.View
                 style={tailwind.style(
                   'h-8 w-8 items-center justify-center rounded-full bg-blackA-A8',

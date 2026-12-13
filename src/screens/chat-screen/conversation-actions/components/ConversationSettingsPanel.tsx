@@ -17,6 +17,7 @@ type ConversationSettingsPanelProps = {
   onChangeAssignee: () => void;
   onChangeTeamAssignee: () => void;
   onChangePriority: () => void;
+  bleed?: boolean;
 };
 
 export const ConversationSettingsPanel = ({
@@ -26,12 +27,16 @@ export const ConversationSettingsPanel = ({
   onChangeAssignee,
   onChangeTeamAssignee,
   onChangePriority,
+  bleed = false,
 }: ConversationSettingsPanelProps) => {
   const tailwind = useTailwind();
   const isInPane = useIsInDetailPane() || IOS_DESIGN;
   return (
     <Animated.View
-      style={[tailwind.style('rounded-[13px] mx-4 bg-white'), isInPane ? null : styles.listShadow]}>
+      style={[
+        tailwind.style(bleed ? 'bg-white' : 'rounded-[13px] mx-4 bg-white'),
+        isInPane || bleed ? null : styles.listShadow,
+      ]}>
       <AssigneePanel assignee={assignee} onPress={onChangeAssignee} />
       <TeamPanel team={team} onPress={onChangeTeamAssignee} />
       <PriorityPanel priority={priority} onPress={onChangePriority} />

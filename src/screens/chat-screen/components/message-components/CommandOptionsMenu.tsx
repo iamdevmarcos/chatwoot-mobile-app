@@ -29,6 +29,7 @@ import i18n from '@/i18n';
 import { showToast } from '@/utils/toastUtils';
 import {
   assetWithinUploadLimit,
+  attachmentUploadLimit,
   pickFromCamera,
   pickFromGallery,
   pickPhotosAndVideos,
@@ -36,28 +37,28 @@ import {
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 
-export const handleOpenPhotosLibrary = async (dispatch: AppDispatch) => {
+export const handleOpenPhotosLibrary = async (dispatch: AppDispatch, limitMb: number) => {
   const assets = await pickFromGallery();
   if (assets.length > 0) {
-    validateFileAndSetAttachments(dispatch, assets[0]);
+    validateFileAndSetAttachments(dispatch, assets[0], limitMb);
   }
 };
 
-export const handleLaunchCamera = async (dispatch: AppDispatch) => {
+export const handleLaunchCamera = async (dispatch: AppDispatch, limitMb: number) => {
   const assets = await pickFromCamera();
   if (assets.length > 0) {
-    validateFileAndSetAttachments(dispatch, assets[0]);
+    validateFileAndSetAttachments(dispatch, assets[0], limitMb);
   }
 };
 
-export const handlePickPhotosAndVideos = async (dispatch: AppDispatch) => {
+export const handlePickPhotosAndVideos = async (dispatch: AppDispatch, limitMb: number) => {
   const assets = await pickPhotosAndVideos();
   const accepted: Asset[] = [];
   for (const asset of assets) {
-    if (assetWithinUploadLimit(asset)) {
+    if (assetWithinUploadLimit(asset, limitMb)) {
       accepted.push(asset);
     } else {
-      showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+      showFileSizeLimit(limitMb);
     }
   }
   if (accepted.length) {
@@ -84,7 +85,7 @@ const mapObject = (originalObject: DocumentPickerResponse): Asset[] => {
   ];
 };
 
-export const handleAttachFile = async (dispatch: AppDispatch) => {
+export const handleAttachFile = async (dispatch: AppDispatch, limitMb: number) => {
   try {
     const result = await pick({
       type: [
@@ -106,7 +107,7 @@ export const handleAttachFile = async (dispatch: AppDispatch) => {
     });
     // TODO: Support multiple files
     const file = mapObject(result[0])[0];
-    validateFileAndSetAttachments(dispatch, file);
+    validateFileAndSetAttachments(dispatch, file, limitMb);
   } catch (err) {
     if (isErrorWithCode(err) && err.code === documentPickerErrorCodes.OPERATION_CANCELED) {
       // User cancelled the picker
@@ -150,22 +151,30 @@ const TEMPLATES_MENU_OPTION = {
   handlePress: () => {},
 };
 
-export const validateFileAndSetAttachments = async (dispatch: AppDispatch, attachment: Asset) => {
-  if (assetWithinUploadLimit(attachment)) {
+const showFileSizeLimit = (limitMb: number) =>
+  showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT', { size: limitMb }) });
+
+export const validateFileAndSetAttachments = async (
+  dispatch: AppDispatch,
+  attachment: Asset,
+  limitMb: number,
+) => {
+  if (assetWithinUploadLimit(attachment, limitMb)) {
     dispatch(updateAttachments([attachment]));
   } else {
-    showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+    showFileSizeLimit(limitMb);
   }
 };
 
 type MenuOptionProps = {
   index: number;
   menuOption: (typeof ADD_MENU_OPTIONS)[0];
+  uploadLimit: number;
 };
 
 const MenuOption = (props: MenuOptionProps) => {
   const tailwind = useTailwind();
-  const { index, menuOption } = props;
+  const { index, menuOption, uploadLimit } = props;
   const dispatch = useAppDispatch();
   const { macrosListSheetRef, whatsAppTemplatesSheetRef } = useRefsContext();
   const splitView = useSplitView();
@@ -175,7 +184,7 @@ const MenuOption = (props: MenuOptionProps) => {
 
   const handlePress = () => {
     hapticSelection?.();
-    menuOption?.handlePress(dispatch);
+    menuOption?.handlePress(dispatch, uploadLimit);
     if (menuOption.id === 'macros') {
       if (splitView) splitView.openMacros();
       else macrosListSheetRef.current?.present();
@@ -229,7 +238,13 @@ export const CommandOptionsMenu = () => {
       exiting={SlideOutDown.springify().mass(1).damping(29).stiffness(140)}
       style={tailwind.style('mx-1 pt-2 items-start', `h-[${containerHeight}px]`)}>
       {menuOptions.map((menuOption, index) => {
-        return <MenuOption key={menuOption.id} {...{ menuOption, index }} />;
+        return (
+          <MenuOption
+            key={menuOption.id}
+            {...{ menuOption, index }}
+            uploadLimit={attachmentUploadLimit(inbox)}
+          />
+        );
       })}
     </Animated.View>
   );
