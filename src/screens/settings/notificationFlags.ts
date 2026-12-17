@@ -1,4 +1,7 @@
-import type { NotificationPreferenceAccount } from '@/store/settings/settingsTypes';
+import type {
+  NotificationInboxPreferenceChange,
+  NotificationPreferenceAccount,
+} from '@/store/settings/settingsTypes';
 
 export const SETTINGS_PUSH_FLAGS = {
   newConversation: 'push_conversation_creation',
@@ -47,11 +50,11 @@ export function accountPushSummary(input: {
   return 'on';
 }
 
-export function setInboxMuted(
+export function setInboxPreference(
   accounts: NotificationPreferenceAccount[],
   accountId: number,
   inboxId: number,
-  muted: boolean,
+  change: NotificationInboxPreferenceChange,
 ): NotificationPreferenceAccount[] {
   return accounts.map(account => {
     if (account.id !== accountId) {
@@ -60,10 +63,14 @@ export function setInboxMuted(
     return {
       ...account,
       inboxes: account.inboxes.map(inbox =>
-        inbox.id === inboxId ? { ...inbox, push_muted: muted } : inbox,
+        inbox.id === inboxId ? { ...inbox, ...change } : inbox,
       ),
     };
   });
+}
+
+export function followsUnownedConversations(account: NotificationPreferenceAccount): boolean {
+  return account.inboxes.some(inbox => inbox.push_unowned);
 }
 
 export function applyAccountPush(

@@ -2,7 +2,8 @@ import axios from 'axios';
 import { apiService, type AccountScopedRequestConfig } from '@/services/APIService';
 import { apiRoutes, routeConfig } from '@/api/routes';
 import type {
-  NotificationInboxMuteResult,
+  NotificationInboxPreferenceChange,
+  NotificationInboxPreferenceResult,
   NotificationPreferences,
   NotificationSettings,
   NotificationSettingsPayload,
@@ -10,6 +11,16 @@ import type {
   VoipPushPayload,
   RemoveDevicePayload,
 } from './settingsTypes';
+import {
+  mockGetNotificationPreferences,
+  mockSetInboxPreferences,
+  mockUpdateAccountNotificationSettings,
+} from './notificationPreferencesMock';
+
+export const NOTIFICATION_PREFERENCES_MOCK_ENABLED =
+  __DEV__ &&
+  !process.env.JEST_WORKER_ID &&
+  process.env.EXPO_PUBLIC_NOTIFICATION_PREFERENCES_MOCK !== 'false';
 
 export class SettingsService {
   static async verifyInstallationUrl(url: string): Promise<boolean> {
@@ -34,6 +45,9 @@ export class SettingsService {
   }
 
   static async getNotificationPreferences(): Promise<NotificationPreferences> {
+    if (NOTIFICATION_PREFERENCES_MOCK_ENABLED) {
+      return mockGetNotificationPreferences();
+    }
     const route = apiRoutes.notificationPreferences.show;
     const response = await apiService.get<NotificationPreferences>(
       route.path,
@@ -42,17 +56,20 @@ export class SettingsService {
     return response.data;
   }
 
-  static async setInboxPushMuted({
+  static async setInboxPreferences({
     inboxId,
-    muted,
+    change,
   }: {
     inboxId: number;
-    muted: boolean;
-  }): Promise<NotificationInboxMuteResult> {
+    change: NotificationInboxPreferenceChange;
+  }): Promise<NotificationInboxPreferenceResult> {
+    if (NOTIFICATION_PREFERENCES_MOCK_ENABLED) {
+      return mockSetInboxPreferences({ inboxId, change });
+    }
     const path = `notification_preferences/inboxes/${inboxId}`;
-    const response = await apiService.patch<NotificationInboxMuteResult>(
+    const response = await apiService.patch<NotificationInboxPreferenceResult>(
       path,
-      { push_muted: muted },
+      change,
       routeConfig({ path, scope: 'profile' }, { silent: true }),
     );
     return response.data;
@@ -65,6 +82,9 @@ export class SettingsService {
     accountId: number;
     payload: NotificationSettingsPayload;
   }): Promise<NotificationSettings> {
+    if (NOTIFICATION_PREFERENCES_MOCK_ENABLED) {
+      return mockUpdateAccountNotificationSettings({ accountId, payload });
+    }
     const path = `api/v1/accounts/${accountId}/notification_settings`;
     const config: AccountScopedRequestConfig = {
       ...routeConfig({ path, scope: 'root' }, { silent: true }),

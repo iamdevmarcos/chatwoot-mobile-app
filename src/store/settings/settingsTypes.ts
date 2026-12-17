@@ -20,6 +20,7 @@ export interface NotificationPreferenceInbox {
   name: string;
   channel_type: string;
   push_muted: boolean;
+  push_unowned: boolean;
 }
 
 export interface NotificationPreferenceAccount {
@@ -27,6 +28,7 @@ export interface NotificationPreferenceAccount {
   name: string;
   role: string;
   push_enabled: boolean;
+  unowned_visible: boolean;
   all_push_flags: string[];
   selected_push_flags: string[];
   inboxes: NotificationPreferenceInbox[];
@@ -36,9 +38,15 @@ export interface NotificationPreferences {
   accounts: NotificationPreferenceAccount[];
 }
 
-export interface NotificationInboxMuteResult {
+export interface NotificationInboxPreferenceResult {
   id: number;
   push_muted: boolean;
+  push_unowned: boolean;
+}
+
+export interface NotificationInboxPreferenceChange {
+  push_muted?: boolean;
+  push_unowned?: boolean;
 }
 
 export interface NotificationSettingsPayload {

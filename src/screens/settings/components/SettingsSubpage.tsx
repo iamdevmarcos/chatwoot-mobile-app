@@ -12,9 +12,15 @@ const PAGE_BOTTOM_GAP = 24;
 export const SettingsSubpage = ({
   title,
   children,
+  scrollRef,
+  scrollEnabled = true,
+  overlay,
 }: {
   title: string;
   children: React.ReactNode;
+  scrollRef?: React.RefObject<ScrollView | null>;
+  scrollEnabled?: boolean;
+  overlay?: React.ReactNode;
 }) => {
   const tailwind = useTailwind();
   const navigation = useNavigation();
@@ -28,6 +34,8 @@ export const SettingsSubpage = ({
         style={tailwind.style('flex-1')}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
+          ref={scrollRef}
+          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tailwind.style(
@@ -37,6 +45,7 @@ export const SettingsSubpage = ({
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
+      {overlay}
     </SafeAreaView>
   );
 };

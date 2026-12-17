@@ -1,5 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
+import { Alert, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -15,6 +16,9 @@ import { SettingsSubpage } from './components/SettingsSubpage';
 import { SystemNotificationNote } from './components/SystemNotificationNote';
 import { useNotificationPreferences } from './hooks/useNotificationPreferences';
 import { SETTINGS_PUSH_FLAGS } from './notificationFlags';
+import { NotificationTourOverlay } from './notification-tour/NotificationTourOverlay';
+import { buildTourSteps } from './notification-tour/notificationTour';
+import { useNotificationTour } from './notification-tour/useNotificationTour';
 
 type Preferences = ReturnType<typeof useNotificationPreferences>;
 
@@ -24,11 +28,6 @@ function eventRows(
 ): SettingsMenuRow[] {
   const disabled = !account.push_enabled;
   const flags = [
-    {
-      key: 'new-conversation',
-      title: i18n.t('SETTINGS.NOTIFICATION_NEW_CONVERSATION'),
-      flag: SETTINGS_PUSH_FLAGS.newConversation,
-    },
     {
       key: 'assigned',
       title: i18n.t('SETTINGS.NOTIFICATION_ASSIGNED'),
@@ -40,14 +39,19 @@ function eventRows(
       flag: SETTINGS_PUSH_FLAGS.assignedMessage,
     },
     {
-      key: 'participating-message',
-      title: i18n.t('SETTINGS.NOTIFICATION_PARTICIPATING_MESSAGE'),
-      flag: SETTINGS_PUSH_FLAGS.participatingMessage,
-    },
-    {
       key: 'mentions',
       title: i18n.t('SETTINGS.NOTIFICATION_MENTION'),
       flag: SETTINGS_PUSH_FLAGS.mentions,
+    },
+    {
+      key: 'new-conversation',
+      title: i18n.t('SETTINGS.NOTIFICATION_NEW_CONVERSATION'),
+      flag: SETTINGS_PUSH_FLAGS.newConversation,
+    },
+    {
+      key: 'participating-message',
+      title: i18n.t('SETTINGS.NOTIFICATION_PARTICIPATING_MESSAGE'),
+      flag: SETTINGS_PUSH_FLAGS.participatingMessage,
     },
   ];
 
@@ -73,17 +77,72 @@ function inboxRows(
   }));
 }
 
+function confirmFollowingUnowned(inboxName: string, onConfirm: () => void) {
+  Alert.alert(
+    i18n.t('SETTINGS.NOTIFICATIONS_UNOWNED_CONFIRM_TITLE', { inbox: inboxName }),
+    i18n.t('SETTINGS.NOTIFICATIONS_UNOWNED_CONFIRM_BODY'),
+    [
+      { text: i18n.t('SETTINGS.NOTIFICATIONS_UNOWNED_CONFIRM_CANCEL'), style: 'cancel' },
+      { text: i18n.t('SETTINGS.NOTIFICATIONS_UNOWNED_CONFIRM_ACTION'), onPress: onConfirm },
+    ],
+  );
+}
+
+function unownedRows(
+  account: NotificationPreferenceAccount,
+  preferences: Preferences,
+): SettingsMenuRow[] {
+  return account.inboxes.map(inbox => ({
+    key: `unowned-${inbox.id}`,
+    title: inbox.name,
+    checked: inbox.push_unowned,
+    disabled: !account.push_enabled || inbox.push_muted,
+    onToggle: () => {
+      if (inbox.push_unowned) {
+        preferences.toggleUnowned(account.id, inbox.id);
+        return;
+      }
+      confirmFollowingUnowned(inbox.name, () => preferences.toggleUnowned(account.id, inbox.id));
+    },
+  }));
+}
+
+const SectionNote = ({ text }: { text: string }) => {
+  const tailwind = useTailwind();
+  return (
+    <Animated.Text style={tailwind.style('px-5 pt-2 text-sm leading-[20px] text-gray-700')}>
+      {text}
+    </Animated.Text>
+  );
+};
+
 const NotificationAccountScreen = () => {
   const tailwind = useTailwind();
   const route = useRoute<RouteProp<SettingsStackParamList, 'NotificationAccount'>>();
   const user = useSelector(selectUser);
   const preferences = useNotificationPreferences();
+  const scrollRef = useRef<ScrollView>(null);
   const account = preferences.accounts.find(item => item.id === route.params.accountId);
   const fallbackName = user?.accounts?.find(item => item.id === route.params.accountId)?.name;
   const title = account?.name ?? fallbackName ?? i18n.t('SETTINGS.NOTIFICATIONS');
+  const hasInboxes = (account?.inboxes.length ?? 0) > 0;
+  const unownedVisible = account?.unowned_visible ?? false;
+  const steps = useMemo(
+    () => buildTourSteps({ hasInboxes, unownedVisible }),
+    [hasInboxes, unownedVisible],
+  );
+  const tour = useNotificationTour({
+    steps,
+    ready: preferences.ready && Boolean(account),
+    scrollRef,
+  });
 
   return (
-    <SettingsSubpage title={title}>
+    <SettingsSubpage
+      title={title}
+      scrollRef={scrollRef}
+      scrollEnabled={!tour.active}
+      overlay={<NotificationTourOverlay tour={tour} />}>
       <SystemNotificationNote />
       {!preferences.ready ? (
         <Animated.View style={tailwind.style('pt-2')}>
@@ -98,25 +157,52 @@ const NotificationAccountScreen = () => {
       {account ? (
         <>
           <SettingsSection
-            title={i18n.t('SETTINGS.NOTIFICATIONS_ACCOUNT_TITLE')}
             rows={[
               {
-                key: 'push-enabled',
-                title: i18n.t('SETTINGS.NOTIFICATIONS'),
-                checked: account.push_enabled,
-                onToggle: () => preferences.toggleAccountPush(account.id),
+                key: 'tour',
+                title: i18n.t('SETTINGS.NOTIFICATION_TOUR.REPLAY'),
+                onPress: tour.start,
               },
             ]}
           />
-          <SettingsSection
-            title={i18n.t('SETTINGS.NOTIFICATIONS_WHEN_TITLE')}
-            rows={eventRows(account, preferences)}
-          />
-          <SettingsSection
-            title={i18n.t('SETTINGS.NOTIFICATIONS_INBOXES_TITLE')}
-            emptyLabel={i18n.t('SETTINGS.NOTIFICATIONS_INBOXES_EMPTY')}
-            rows={inboxRows(account, preferences)}
-          />
+          <View {...tour.targetProps('account')}>
+            <SettingsSection
+              title={i18n.t('SETTINGS.NOTIFICATIONS_ACCOUNT_TITLE')}
+              rows={[
+                {
+                  key: 'push-enabled',
+                  title: i18n.t('SETTINGS.NOTIFICATIONS'),
+                  checked: account.push_enabled,
+                  onToggle: () => preferences.toggleAccountPush(account.id),
+                },
+              ]}
+            />
+          </View>
+          <View {...tour.targetProps('events')}>
+            <SettingsSection
+              title={i18n.t('SETTINGS.NOTIFICATIONS_WHEN_TITLE')}
+              rows={eventRows(account, preferences)}
+            />
+          </View>
+          <View {...tour.targetProps('inboxes')}>
+            <SettingsSection
+              title={i18n.t('SETTINGS.NOTIFICATIONS_INBOXES_TITLE')}
+              emptyLabel={i18n.t('SETTINGS.NOTIFICATIONS_INBOXES_EMPTY')}
+              rows={inboxRows(account, preferences)}
+            />
+            {hasInboxes ? (
+              <SectionNote text={i18n.t('SETTINGS.NOTIFICATIONS_INBOXES_NOTE')} />
+            ) : null}
+          </View>
+          {account.unowned_visible && hasInboxes ? (
+            <View {...tour.targetProps('unowned')}>
+              <SettingsSection
+                title={i18n.t('SETTINGS.NOTIFICATIONS_UNOWNED_TITLE')}
+                rows={unownedRows(account, preferences)}
+              />
+              <SectionNote text={i18n.t('SETTINGS.NOTIFICATIONS_UNOWNED_NOTE')} />
+            </View>
+          ) : null}
         </>
       ) : null}
     </SettingsSubpage>

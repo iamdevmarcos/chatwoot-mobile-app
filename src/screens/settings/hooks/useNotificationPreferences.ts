@@ -3,7 +3,11 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import i18n from 'i18n';
 import { SettingsService } from '@/store/settings/settingsService';
-import type { NotificationPreferenceAccount } from '@/store/settings/settingsTypes';
+import type {
+  NotificationInboxPreferenceChange,
+  NotificationPreferenceAccount,
+  NotificationPreferenceInbox,
+} from '@/store/settings/settingsTypes';
 import { showToast } from '@/utils/toastUtils';
 
 import {
@@ -12,7 +16,7 @@ import {
   applySelectedPushFlags,
   keepPreviousOnFailure,
   orderedPreferenceAccounts,
-  setInboxMuted,
+  setInboxPreference,
   toggleFlag,
 } from '../notificationFlags';
 
@@ -93,23 +97,49 @@ export function useNotificationPreferences() {
     [accounts, ready],
   );
 
-  const toggleInbox = useCallback(
-    (accountId: number, inboxId: number) => {
+  const changeInbox = useCallback(
+    (
+      accountId: number,
+      inboxId: number,
+      build: (inbox: NotificationPreferenceInbox) => NotificationInboxPreferenceChange,
+    ) => {
       const account = accounts.find(item => item.id === accountId);
       const inbox = account?.inboxes.find(item => item.id === inboxId);
       if (!ready || !account || !account.push_enabled || !inbox) {
         return;
       }
       const previous = accounts;
-      const muted = !inbox.push_muted;
-      setAccounts(setInboxMuted(previous, accountId, inboxId, muted));
+      const change = build(inbox);
+      setAccounts(setInboxPreference(previous, accountId, inboxId, change));
       void keepPreviousOnFailure(previous, async () => {
-        const saved = await SettingsService.setInboxPushMuted({ inboxId, muted });
-        return setInboxMuted(previous, accountId, inboxId, saved.push_muted);
+        const saved = await SettingsService.setInboxPreferences({ inboxId, change });
+        return setInboxPreference(previous, accountId, inboxId, {
+          push_muted: saved.push_muted,
+          push_unowned: saved.push_unowned,
+        });
       }).then(resolved => replaceAccounts(resolved, previous, setAccounts));
     },
     [accounts, ready],
   );
 
-  return { accounts, ready, toggleAccountPush, toggleFlag: toggleFlagForAccount, toggleInbox };
+  const toggleInbox = useCallback(
+    (accountId: number, inboxId: number) =>
+      changeInbox(accountId, inboxId, inbox => ({ push_muted: !inbox.push_muted })),
+    [changeInbox],
+  );
+
+  const toggleUnowned = useCallback(
+    (accountId: number, inboxId: number) =>
+      changeInbox(accountId, inboxId, inbox => ({ push_unowned: !inbox.push_unowned })),
+    [changeInbox],
+  );
+
+  return {
+    accounts,
+    ready,
+    toggleAccountPush,
+    toggleFlag: toggleFlagForAccount,
+    toggleInbox,
+    toggleUnowned,
+  };
 }

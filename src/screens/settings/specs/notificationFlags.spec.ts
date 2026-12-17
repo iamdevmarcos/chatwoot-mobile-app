@@ -6,7 +6,8 @@ import {
   keepPreviousOnFailure,
   opensAccountDirectly,
   orderedPreferenceAccounts,
-  setInboxMuted,
+  followsUnownedConversations,
+  setInboxPreference,
   systemNotificationsNeedSettings,
   toggleFlag,
 } from '../notificationFlags';
@@ -19,6 +20,7 @@ function preferenceAccount(
     name: 'Loja',
     role: 'agent',
     push_enabled: true,
+    unowned_visible: true,
     all_push_flags: [],
     selected_push_flags: [],
     inboxes: [],
@@ -68,29 +70,62 @@ describe('accountPushSummary', () => {
   });
 });
 
-describe('setInboxMuted', () => {
-  it('mutes only the chosen inbox and leaves the original list untouched', () => {
+describe('setInboxPreference', () => {
+  const inbox = (id: number, name: string) => ({
+    id,
+    name,
+    channel_type: 'Channel::Whatsapp',
+    push_muted: false,
+    push_unowned: false,
+  });
+
+  it('changes only the chosen inbox and leaves the original list untouched', () => {
     const original = [
-      preferenceAccount({
-        id: 1,
-        inboxes: [
-          { id: 10, name: 'WhatsApp', channel_type: 'Channel::Whatsapp', push_muted: false },
-          { id: 11, name: 'Email', channel_type: 'Channel::Email', push_muted: false },
-        ],
-      }),
-      preferenceAccount({
-        id: 2,
-        name: 'Outra',
-        inboxes: [{ id: 20, name: 'Site', channel_type: 'Channel::WebWidget', push_muted: false }],
-      }),
+      preferenceAccount({ id: 1, inboxes: [inbox(10, 'WhatsApp'), inbox(11, 'Email')] }),
+      preferenceAccount({ id: 2, name: 'Outra', inboxes: [inbox(20, 'Site')] }),
     ];
 
-    const next = setInboxMuted(original, 1, 10, true);
+    const next = setInboxPreference(original, 1, 10, { push_muted: true });
 
     expect(next[0]?.inboxes[0]?.push_muted).toBe(true);
     expect(next[0]?.inboxes[1]?.push_muted).toBe(false);
     expect(next[1]?.inboxes[0]?.push_muted).toBe(false);
     expect(original[0]?.inboxes[0]?.push_muted).toBe(false);
+  });
+
+  it('keeps the other preference when only one changes', () => {
+    const original = [
+      preferenceAccount({
+        inboxes: [{ ...inbox(10, 'WhatsApp'), push_muted: true }],
+      }),
+    ];
+
+    const next = setInboxPreference(original, 1, 10, { push_unowned: true });
+
+    expect(next[0]?.inboxes[0]).toMatchObject({ push_muted: true, push_unowned: true });
+  });
+
+  it('ignores an inbox that does not exist', () => {
+    const original = [preferenceAccount({ inboxes: [inbox(10, 'WhatsApp')] })];
+
+    expect(setInboxPreference(original, 1, 999, { push_muted: true })).toEqual(original);
+  });
+});
+
+describe('followsUnownedConversations', () => {
+  it('is true when any inbox follows unowned conversations', () => {
+    const account = preferenceAccount({
+      inboxes: [
+        { id: 1, name: 'A', channel_type: 'x', push_muted: false, push_unowned: false },
+        { id: 2, name: 'B', channel_type: 'x', push_muted: false, push_unowned: true },
+      ],
+    });
+
+    expect(followsUnownedConversations(account)).toBe(true);
+  });
+
+  it('is false when no inbox follows unowned conversations', () => {
+    expect(followsUnownedConversations(preferenceAccount())).toBe(false);
   });
 });
 
@@ -101,8 +136,20 @@ describe('orderedPreferenceAccounts', () => {
         id: 2,
         name: 'Beta',
         inboxes: [
-          { id: 2, name: 'Zap', channel_type: 'Channel::Whatsapp', push_muted: false },
-          { id: 1, name: 'Email', channel_type: 'Channel::Email', push_muted: true },
+          {
+            id: 2,
+            name: 'Zap',
+            channel_type: 'Channel::Whatsapp',
+            push_muted: false,
+            push_unowned: false,
+          },
+          {
+            id: 1,
+            name: 'Email',
+            channel_type: 'Channel::Email',
+            push_muted: true,
+            push_unowned: false,
+          },
         ],
       }),
       preferenceAccount({ id: 1, name: 'Alpha' }),
