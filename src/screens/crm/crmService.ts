@@ -36,9 +36,14 @@ const fail = (error: unknown, fallback: string): never => {
   throw new Error(readApiError(error, fallback));
 };
 
-export const fetchCrmDashboard = async (): Promise<CrmDashboard> => {
+export const fetchCrmDashboard = async (
+  params?: Record<string, string | number>,
+): Promise<CrmDashboard> => {
   try {
-    const response = await apiService.get<{ data: unknown }>('kanban/dashboard', quiet);
+    const response = await apiService.get<{ data: unknown }>('kanban/dashboard', {
+      ...quiet,
+      params,
+    });
     return normalizeDashboard(camel(response.data.data));
   } catch (error) {
     return fail(error, i18n.t('CRM.LOAD_ERROR'));
@@ -102,6 +107,28 @@ export const fetchOpportunity = async (opportunityId: number): Promise<CrmOpport
     return normalizeOpportunity(camel(response.data.data));
   } catch (error) {
     return fail(error, i18n.t('CRM.LOAD_ERROR'));
+  }
+};
+
+export const updateOpportunityDetails = async (
+  opportunityId: number,
+  input: { product: string; service: string; value: number | null },
+) => {
+  try {
+    const response = await apiService.patch<{ data: unknown }>(
+      `kanban/opportunities/${opportunityId}`,
+      {
+        sales_opportunity: {
+          product: input.product.trim(),
+          service: input.service.trim(),
+          value: input.value,
+        },
+      },
+      quiet,
+    );
+    return normalizeOpportunity(camel(response.data.data));
+  } catch (error) {
+    return fail(error, i18n.t('CRM.SAVE_ERROR'));
   }
 };
 

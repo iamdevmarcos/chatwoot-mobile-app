@@ -29,7 +29,9 @@ import { useTabBarHeight } from '@/utils';
 import { CrmField, CrmMessage, CrmSpinner, FilterChip } from './components/crmUi';
 import {
   columnStage,
+  commercialAmount,
   formatMoney,
+  listedConversations,
   lostDraftIssue,
   primaryConversation,
   resolveMove,
@@ -42,6 +44,7 @@ import {
   fetchOpportunity,
   moveOpportunity,
   restoreOpportunity,
+  updateOpportunityDetails,
 } from './crmService';
 import type { CrmOpportunity, KanbanBoard } from './crmTypes';
 
@@ -77,6 +80,9 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [title, setTitle] = useState('');
+  const [product, setProduct] = useState('');
+  const [service, setService] = useState('');
+  const [amountText, setAmountText] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [targetId, setTargetId] = useState<number | null>(targetStageId ?? null);
@@ -94,6 +100,9 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
       const next = await fetchOpportunity(opportunityId);
       setOpportunity(next);
       setTitle(next.title);
+      setProduct(next.product);
+      setService(next.service);
+      setAmountText(next.value === null ? '' : String(next.value));
       if (next.inboxId) {
         const boards = await fetchInboxBoards(next.inboxId);
         setBoard(boards.find(item => item.id === next.stage.boardId) ?? boards[0] ?? null);
@@ -111,6 +120,7 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
 
   const target = board?.columns.find(column => column.id === targetId) ?? null;
   const conversation = opportunity ? primaryConversation(opportunity) : undefined;
+  const conversations = opportunity ? listedConversations(opportunity) : [];
   const locale = i18n.locale.replace('_', '-');
 
   const chooseStage = (columnId: number) => {
@@ -194,6 +204,47 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
       showToast({
         message: saveError instanceof Error ? saveError.message : i18n.t('CRM.MOVE_ERROR'),
       });
+    }
+  };
+
+  const saveDetails = async () => {
+    if (!opportunity) return;
+    const amount = commercialAmount(amountText);
+    if (amount === undefined) {
+      showToast({ message: i18n.t('CRM.VALUE_INVALID') });
+      return;
+    }
+    if (
+      product.trim() === opportunity.product &&
+      service.trim() === opportunity.service &&
+      amount === opportunity.value
+    ) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await updateOpportunityDetails(opportunity.id, {
+        product,
+        service,
+        value: amount,
+      });
+      setOpportunity(current => {
+        if (!current) return saved;
+        return {
+          ...saved,
+          events: saved.events.length > 0 ? saved.events : current.events,
+        };
+      });
+      setProduct(saved.product);
+      setService(saved.service);
+      setAmountText(saved.value === null ? '' : String(saved.value));
+      showToast({ message: i18n.t('CRM.SAVED') });
+    } catch (saveError) {
+      showToast({
+        message: saveError instanceof Error ? saveError.message : i18n.t('CRM.SAVE_ERROR'),
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -355,32 +406,73 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
             variant="secondary"
             handlePress={() => void saveTitle()}
           />
+          <CrmField label={i18n.t('CRM.PRODUCT')} value={product} onChangeText={setProduct} />
+          <CrmField label={i18n.t('CRM.SERVICE')} value={service} onChangeText={setService} />
+          <CrmField
+            label={i18n.t('CRM.VALUE')}
+            value={amountText}
+            keyboardType="decimal-pad"
+            onChangeText={setAmountText}
+          />
+          <Text
+            style={[tailwind.style('text-xs font-inter-medium-24 mb-1'), { color: palette.muted }]}>
+            {i18n.t('CRM.ASSIGNEE')}
+          </Text>
+          <Text
+            style={[tailwind.style('text-base font-inter-normal-20 mb-3'), { color: palette.ink }]}>
+            {opportunity.assigneeName || i18n.t('CRM.NO_ASSIGNEE')}
+          </Text>
+          <Button
+            text={i18n.t('CRM.SAVE')}
+            variant="secondary"
+            isLoading={saving}
+            handlePress={() => void saveDetails()}
+          />
 
-          {conversation?.displayId ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                navigation.dispatch(
-                  StackActions.push('ChatScreen', { conversationId: conversation.displayId }),
-                )
-              }
-              style={tailwind.style('mt-4')}>
-              <Text
-                style={[
-                  tailwind.style('text-base font-inter-medium-24'),
-                  { color: palette.check },
-                ]}>
-                {i18n.t('CRM.CONVERSATION')}
-              </Text>
-            </Pressable>
-          ) : (
+          <Text
+            style={[
+              tailwind.style('text-base font-inter-medium-24 mt-6 mb-2'),
+              { color: palette.ink },
+            ]}>
+            {i18n.t('CRM.CONVERSATIONS')}
+          </Text>
+          {conversations.length === 0 ? (
             <Text
-              style={[
-                tailwind.style('text-sm font-inter-normal-20 mt-4'),
-                { color: palette.muted },
-              ]}>
+              style={[tailwind.style('text-sm font-inter-normal-20'), { color: palette.muted }]}>
               {i18n.t('CRM.NO_CONVERSATION')}
             </Text>
+          ) : (
+            conversations.map(item => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t('CRM.OPEN_CONVERSATION', {
+                  inbox: item.inboxName || i18n.t('CRM.CONVERSATION'),
+                })}
+                onPress={() =>
+                  navigation.dispatch(
+                    StackActions.push('ChatScreen', { conversationId: item.displayId }),
+                  )
+                }
+                style={tailwind.style('mb-3')}>
+                <Text
+                  style={[
+                    tailwind.style('text-base font-inter-medium-24'),
+                    { color: palette.check },
+                  ]}>
+                  {item.inboxName || i18n.t('CRM.CONVERSATION')}
+                </Text>
+                {item.primary ? (
+                  <Text
+                    style={[
+                      tailwind.style('text-xs font-inter-normal-20'),
+                      { color: palette.muted },
+                    ]}>
+                    {i18n.t('CRM.PRIMARY')}
+                  </Text>
+                ) : null}
+              </Pressable>
+            ))
           )}
 
           <Text

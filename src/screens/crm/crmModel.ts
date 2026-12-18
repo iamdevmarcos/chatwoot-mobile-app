@@ -13,6 +13,7 @@ import type {
   CrmOpportunity,
   DailyOpportunity,
   DashboardInbox,
+  DashboardPeriod,
   DashboardStage,
   KanbanBoard,
   KanbanColumn,
@@ -47,6 +48,15 @@ const DEFAULT_STAGE_COLOR = '#1F93FF';
 const SCHEDULE_LOOKBACK_DAYS = 7;
 const SCHEDULE_LOOKAHEAD_DAYS = 30;
 const DAY_MS = 86_400_000;
+const MINUTES_PER_OFFSET_HOUR = -60;
+const ISO_DATE_LENGTH = 10;
+const GIA_ENTRY_ACTION = 'gia_campaign';
+const CRM_ADMIN_ROLES = ['administrator', 'ai_manager'];
+const PERIOD_DAYS: Record<Exclude<DashboardPeriod, 'month'>, number> = {
+  last_7: 7,
+  last_30: 30,
+  last_90: 90,
+};
 
 const SORT_QUERY: Record<LeadSort, { sortBy?: string; sortDirection?: string }> = {
   awaiting_reply: { sortBy: 'awaiting_reply_since', sortDirection: 'asc' },
@@ -145,6 +155,9 @@ const conversationsOf = (value: unknown): OpportunityConversation[] =>
       primary: conversation.primary === true,
       inboxName: text(inbox.name),
       awaitingReplySince: text(conversation.awaitingReplySince) || null,
+      assigneeName: text(record(conversation.assignee).name),
+      teamName: text(record(conversation.team).name),
+      botName: text(record(conversation.lastReplyAgentBot).name),
     };
   });
 
@@ -186,6 +199,9 @@ export const normalizeOpportunity = (value: unknown): CrmOpportunity => {
     position: integer(info.kanbanPosition),
     phone: text(opportunity.phoneNumber),
     email: text(opportunity.email),
+    assigneeName: text(record(opportunity.assignee).name),
+    contactDeleted: opportunity.contactDeleted === true,
+    reimported: list(opportunity.externalRecords).some(item => record(item).reimported === true),
     conversations: conversationsOf(opportunity.conversations),
     events: eventsOf(opportunity.events),
   };
@@ -211,6 +227,11 @@ export const normalizeDashboard = (value: unknown): CrmDashboard => {
       id: integer(inbox.id),
       name: text(inbox.name),
       total: integer(inbox.total),
+      kanbanEnabled: inbox.kanbanEnabled !== false,
+      boards: list(inbox.boards).map(entry => {
+        const board = record(entry);
+        return { id: integer(board.id), name: text(board.name) };
+      }),
       stages: stagesOf(inbox.stages),
     };
   });
@@ -331,6 +352,60 @@ export const chartPolyline = (values: number[], width: number, height: number) =
     .join(' ');
 };
 
+export const chartArea = (points: string, height: number) => {
+  const pairs = points.split(' ').filter(Boolean);
+  if (pairs.length < 2) return '';
+  const firstX = pairs[0].split(',')[0];
+  const lastX = pairs[pairs.length - 1].split(',')[0];
+  const bottom = height - CHART_PADDING;
+  return `M${firstX},${bottom} L${pairs.join(' L')} L${lastX},${bottom} Z`;
+};
+
+const isoDay = (date: Date) => {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * MS_PER_MINUTE);
+  return local.toISOString().slice(0, ISO_DATE_LENGTH);
+};
+
+export const dashboardQuery = (period: DashboardPeriod, now: Date) => {
+  const from =
+    period === 'month'
+      ? new Date(now.getFullYear(), now.getMonth(), 1)
+      : new Date(now.getTime() - (PERIOD_DAYS[period] - 1) * DAY_MS);
+  return {
+    from: isoDay(from),
+    to: isoDay(now),
+    timezone_offset: now.getTimezoneOffset() / MINUTES_PER_OFFSET_HOUR,
+  };
+};
+
+export const hasCrmAdminAccess = (role?: string, userType?: string) =>
+  userType === 'SuperAdmin' || CRM_ADMIN_ROLES.includes(role ?? '');
+
+export const isGiaColumn = (column: Pick<KanbanColumn, 'settings'>) =>
+  column.settings.entryAction?.type === GIA_ENTRY_ACTION && column.settings.entryAction.enabled;
+
+export const leadsValue = (leads: Pick<CrmOpportunity, 'value'>[]) =>
+  leads.reduce((total, lead) => total + (lead.value ?? 0), 0);
+
+export const stageMoveOptions = (
+  opportunity: Pick<CrmOpportunity, 'status' | 'stage' | 'archivedAt'>,
+  board: KanbanBoard,
+  isAdmin: boolean,
+) =>
+  board.columns.map(column => {
+    const stage = columnStage(column, board);
+    return { column, stage, decision: resolveMove(opportunity, stage, isAdmin) };
+  });
+
+export const shiftColumnCounts = (shift: Record<number, number>, fromId: number, toId?: number) => {
+  const next = { ...shift, [fromId]: (shift[fromId] ?? 0) - 1 };
+  if (toId) next[toId] = (next[toId] ?? 0) + 1;
+  return next;
+};
+
+export const columnCount = (column: KanbanColumn, shift: Record<number, number>) =>
+  Math.max(0, column.leadsCount + (shift[column.id] ?? 0));
+
 export const periodMonth = (start: string, locale: string) => {
   const date = new Date(start);
   if (!start || Number.isNaN(date.getTime())) return '';
@@ -350,6 +425,16 @@ export const columnStage = (
 export const primaryConversation = (opportunity: CrmOpportunity) =>
   opportunity.conversations.find(conversation => conversation.primary) ??
   opportunity.conversations[0];
+
+export const listedConversations = (opportunity: Pick<CrmOpportunity, 'conversations'>) =>
+  opportunity.conversations
+    .filter(conversation => conversation.displayId > 0)
+    .sort((left, right) => Number(right.primary) - Number(left.primary));
+
+export const kanbanOpenable = (
+  inboxId: number,
+  inboxes: { id: number; kanbanEnabled?: boolean }[],
+) => inboxes.find(inbox => inbox.id === inboxId)?.kanbanEnabled !== false;
 
 export const waitingClock = (opportunity: CrmOpportunity, now: Date): WaitingClock | null => {
   const conversation = primaryConversation(opportunity);
@@ -442,6 +527,13 @@ export const parseOpportunityValue = (value: string) => {
   const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+export const commercialAmount = (value: string): number | null | undefined => {
+  const raw = value.trim();
+  if (!raw) return null;
+  const parsed = parseOpportunityValue(raw);
+  return parsed === undefined ? undefined : parsed;
 };
 
 export const createOpportunityIssue = (

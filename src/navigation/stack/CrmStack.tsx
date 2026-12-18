@@ -10,7 +10,7 @@ import ScheduledActionsScreen from '@/screens/crm/ScheduledActionsScreen';
 
 export type CrmStackParamList = {
   CrmHome: undefined;
-  Kanban: { inboxId: number; inboxName: string; stageId?: number };
+  Kanban: { inboxId: number; inboxName: string; stageId?: number; boardId?: number };
   Opportunity: { opportunityId: number; targetStageId?: number };
   CreateOpportunity: { columnId: number; columnName: string; inboxName: string };
   Archived: { boardId: number; inboxName: string };

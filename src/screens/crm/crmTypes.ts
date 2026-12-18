@@ -7,12 +7,21 @@ export type DashboardStage = {
   count: number;
 };
 
+export type DashboardBoard = {
+  id: number;
+  name: string;
+};
+
 export type DashboardInbox = {
   id: number;
   name: string;
   total: number;
+  kanbanEnabled: boolean;
+  boards: DashboardBoard[];
   stages: DashboardStage[];
 };
+
+export type DashboardPeriod = 'month' | 'last_7' | 'last_30' | 'last_90';
 
 export type DailyOpportunity = {
   date: string;
@@ -56,6 +65,9 @@ export type OpportunityConversation = {
   primary: boolean;
   inboxName: string;
   awaitingReplySince: string | null;
+  assigneeName: string;
+  teamName: string;
+  botName: string;
 };
 
 export type OpportunityEvent = {
@@ -85,6 +97,9 @@ export type CrmOpportunity = {
   position: number;
   phone: string;
   email: string;
+  assigneeName: string;
+  contactDeleted: boolean;
+  reimported: boolean;
   conversations: OpportunityConversation[];
   events: OpportunityEvent[];
 };

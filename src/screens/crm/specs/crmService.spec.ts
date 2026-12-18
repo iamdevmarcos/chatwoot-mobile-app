@@ -1,6 +1,11 @@
 import { apiService } from '@/services/APIService';
 
-import { fetchCrmDashboard, fetchOpportunity, moveOpportunity } from '../crmService';
+import {
+  fetchCrmDashboard,
+  fetchOpportunity,
+  moveOpportunity,
+  updateOpportunityDetails,
+} from '../crmService';
 
 jest.mock('@/services/APIService', () => ({
   apiService: {
@@ -66,6 +71,43 @@ describe('crmService', () => {
     );
     expect(moved.stage.name).toBe('Perdida');
     expect(moved.status).toBe('lost');
+  });
+
+  it('saves product, service and value without the contact', async () => {
+    (apiService.patch as jest.Mock).mockResolvedValueOnce({
+      data: {
+        data: {
+          id: 8,
+          product: 'CG 160',
+          service: 'Revisão',
+          value: 1500.5,
+          assignee: { id: 4, name: 'Lia' },
+          kanban_info: { column_id: 2, column_name: 'Novo', board_id: 1, board_name: 'Funil' },
+        },
+      },
+    });
+
+    const saved = await updateOpportunityDetails(8, {
+      product: ' CG 160 ',
+      service: 'Revisão',
+      value: 1500.5,
+    });
+    expect(apiService.patch).toHaveBeenCalledWith(
+      'kanban/opportunities/8',
+      {
+        sales_opportunity: { product: 'CG 160', service: 'Revisão', value: 1500.5 },
+      },
+      expect.objectContaining({ silent: true }),
+    );
+    expect(saved.product).toBe('CG 160');
+    expect(saved.assigneeName).toBe('Lia');
+  });
+
+  it('uses the fallback when an opportunity cannot be saved', async () => {
+    (apiService.patch as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await expect(
+      updateOpportunityDetails(8, { product: 'CG', service: '', value: null }),
+    ).rejects.toThrow('CRM.SAVE_ERROR');
   });
 
   it('uses the fallback when an opportunity cannot be loaded', async () => {

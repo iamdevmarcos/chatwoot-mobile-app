@@ -88,6 +88,10 @@ type TabBarBackgroundProps = BlurViewProps &
 
 const FLOATING_BAR_HEIGHT = 60;
 const FLOATING_TAB_WIDTH = 76;
+const PAIRED_ROUTE_COUNT = 2;
+
+const tabBarInset = (routeCount: number) =>
+  routeCount > PAIRED_ROUTE_COUNT ? 'px-6' : 'pl-[72px] pr-[71px]';
 
 const useLiquidGlass = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
@@ -229,6 +233,7 @@ export const BottomTabBar = ({ state, descriptors, navigation }: BottomTabBarPro
   const { bottom } = useSafeAreaInsets();
   const sideTabBar = useSideTabBarLayout();
   const floating = IOS_DESIGN && !sideTabBar;
+  const insetClass = tabBarInset(state.routes.length);
 
   // Memoize press handlers using useCallback
   const createPressHandler = React.useCallback(
@@ -307,13 +312,13 @@ export const BottomTabBar = ({ state, descriptors, navigation }: BottomTabBarPro
                 ]
               : [
                   tailwind.style(
-                    'flex flex-row absolute w-full bottom-0 pl-[72px] pr-[71px] pt-[11px] pb-8 bg-[#00000009]',
+                    `flex flex-row absolute w-full bottom-0 ${insetClass} pt-[11px] pb-8 bg-[#00000009]`,
                     `h-[${tabBarHeight}px]`,
                   ),
                 ],
           android: [
             tailwind.style(
-              'flex flex-row absolute w-full bottom-0 pl-[72px] pr-[71px] pt-[11px] bg-white',
+              `flex flex-row absolute w-full bottom-0 ${insetClass} pt-[11px] bg-white`,
               `h-[${tabBarHeight}px] pb-[${bottom + 11}px]`,
             ),
           ],
