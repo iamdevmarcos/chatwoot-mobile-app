@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LayoutChangeEvent, ScrollView, View } from 'react-native';
 import { BackHandler } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  SCROLL_TOP_GAP,
   SECTION_TOP_INSET,
   SPOTLIGHT_PADDING,
   nextStepIndex,
   relativeToContainer,
+  scrollGapForCard,
   scrollOffsetForTarget,
   spotlightRect,
   trimTopInset,
@@ -39,6 +40,8 @@ export function useNotificationTour({ steps, ready, scrollRef }: UseNotification
   const [index, setIndex] = useState(0);
   const [spotlight, setSpotlight] = useState<TourRect | null>(null);
   const [container, setContainer] = useState<TourSize>({ width: 0, height: 0 });
+  const [cardHeight, setCardHeight] = useState(0);
+  const { top: topInset } = useSafeAreaInsets();
   const overlayRef = useRef<View>(null);
   const targetViews = useRef<Partial<Record<TourTarget, View | null>>>({});
   const targetOffsets = useRef<Partial<Record<TourTarget, number>>>({});
@@ -97,7 +100,7 @@ export function useNotificationTour({ steps, ready, scrollRef }: UseNotification
     }
     const offset = targetOffsets.current[target] ?? 0;
     scrollRef.current?.scrollTo({
-      y: scrollOffsetForTarget(offset, SCROLL_TOP_GAP),
+      y: scrollOffsetForTarget(offset, scrollGapForCard(cardHeight, topInset)),
       animated: false,
     });
     let cancelled = false;
@@ -122,7 +125,7 @@ export function useNotificationTour({ steps, ready, scrollRef }: UseNotification
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, scrollRef, step]);
+  }, [active, cardHeight, scrollRef, step, topInset]);
 
   useEffect(() => {
     if (!active) {
@@ -153,6 +156,10 @@ export function useNotificationTour({ steps, ready, scrollRef }: UseNotification
     setContainer({ width, height });
   }, []);
 
+  const onCardLayout = useCallback((event: LayoutChangeEvent) => {
+    setCardHeight(event.nativeEvent.layout.height);
+  }, []);
+
   return {
     active,
     step,
@@ -162,6 +169,7 @@ export function useNotificationTour({ steps, ready, scrollRef }: UseNotification
     container,
     overlayRef,
     onOverlayLayout,
+    onCardLayout,
     targetProps,
     start,
     next,

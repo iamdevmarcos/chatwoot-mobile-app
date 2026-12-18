@@ -24,6 +24,8 @@ export type TooltipPlacement = 'center' | 'above' | 'below';
 export const SPOTLIGHT_PADDING = 6;
 export const SCROLL_TOP_GAP = 24;
 export const SECTION_TOP_INSET = 24;
+export const CARD_GAP = 12;
+export const SCREEN_MARGIN = 16;
 
 export function buildTourSteps(input: {
   hasInboxes: boolean;
@@ -80,6 +82,10 @@ export function tooltipPlacement(
 
 export function scrollOffsetForTarget(targetY: number, topGap: number): number {
   return Math.max(0, targetY - topGap);
+}
+
+export function scrollGapForCard(cardHeight: number, topInset: number): number {
+  return Math.max(SCROLL_TOP_GAP, cardHeight + CARD_GAP + SCREEN_MARGIN + topInset);
 }
 
 export function nextStepIndex(current: number, stepCount: number): number | null {

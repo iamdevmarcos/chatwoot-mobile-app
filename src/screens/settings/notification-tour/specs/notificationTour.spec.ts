@@ -2,6 +2,7 @@ import {
   buildTourSteps,
   nextStepIndex,
   relativeToContainer,
+  scrollGapForCard,
   scrollOffsetForTarget,
   spotlightRect,
   tooltipPlacement,
@@ -117,5 +118,15 @@ describe('scrollOffsetForTarget', () => {
 
   it('does not scroll past the top', () => {
     expect(scrollOffsetForTarget(10, 24)).toBe(0);
+  });
+});
+
+describe('scrollGapForCard', () => {
+  it('reserves room above the target for the card and the status bar', () => {
+    expect(scrollGapForCard(200, 47)).toBe(275);
+  });
+
+  it('keeps the minimum gap before the card is measured', () => {
+    expect(scrollGapForCard(0, 0)).toBe(28);
   });
 });

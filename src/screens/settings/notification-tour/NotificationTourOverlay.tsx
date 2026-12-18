@@ -6,15 +6,13 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import i18n from 'i18n';
 import { Button } from '@/components-next/button/Button';
 
-import { tooltipPlacement } from './notificationTour';
+import { CARD_GAP, SCREEN_MARGIN, tooltipPlacement } from './notificationTour';
 import type { useNotificationTour } from './useNotificationTour';
 
 const SCRIM = 'rgba(12, 12, 12, 0.56)';
 const NEON = '#70F250';
 const HIGHLIGHT_RADIUS = 14;
 const HIGHLIGHT_BORDER = 2;
-const CARD_GAP = 12;
-const SCREEN_MARGIN = 16;
 const FADE_MS = 180;
 
 type Tour = ReturnType<typeof useNotificationTour>;
@@ -101,7 +99,9 @@ function TourCard({ tour }: { tour: Tour }) {
       accessibilityLiveRegion="polite"
       style={[styles.cardWrapper, tooltipPosition(tour)]}
       pointerEvents="box-none">
-      <Animated.View style={tailwind.style('rounded-[20px] bg-white p-5 gap-3')}>
+      <Animated.View
+        onLayout={tour.onCardLayout}
+        style={tailwind.style('rounded-[20px] bg-white p-5 gap-3')}>
         {!isFirst && !isLast ? (
           <Animated.Text style={tailwind.style('text-[13px] leading-[18px] text-gray-700')}>
             {i18n.t('SETTINGS.NOTIFICATION_TOUR.PROGRESS', { current: index, total: count - 2 })}
