@@ -9,6 +9,7 @@ export type NotificationType =
   | 'conversation_assignment'
   | 'assigned_conversation_new_message'
   | 'conversation_mention'
+  | 'unowned_conversation_creation'
   | 'participating_conversation_new_message';
 
 export type PrimaryActorType = 'Conversation' | 'Message';

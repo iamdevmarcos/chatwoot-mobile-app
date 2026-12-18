@@ -256,6 +256,7 @@ export const NOTIFICATION_TYPES = [
   'conversation_assignment',
   'assigned_conversation_new_message',
   'conversation_mention',
+  'unowned_conversation_creation',
   'participating_conversation_new_message',
   'sla_missed_first_response',
   'sla_missed_next_response',

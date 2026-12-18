@@ -100,6 +100,24 @@ describe('findConversationLinkFromPush', () => {
     );
   });
 
+  it('should return conversation link if notification_type is unowned_conversation_creation', () => {
+    const notification = {
+      id: 8688,
+      notificationType: 'unowned_conversation_creation',
+      primaryActorId: 14902,
+      primaryActorType: 'Conversation',
+      primaryActor: { id: 14902 },
+    };
+    const result = findConversationLinkFromPush({
+      notification: transformNotification(notification),
+      installationUrl: 'https://app.chatwoot.com',
+      currentAccountId: 1,
+    });
+    expect(result).toBe(
+      'https://app.chatwoot.com/app/accounts/1/conversations/14902/14902/Conversation',
+    );
+  });
+
   it('should return conversation link if notification_type is assigned_conversation_new_message', () => {
     const notification = {
       id: 8694,

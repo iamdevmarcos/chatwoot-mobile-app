@@ -30,7 +30,7 @@ const ALL_PUSH_FLAGS = [
   'push_sla_missed_first_response',
   'push_sla_missed_next_response',
   'push_sla_missed_resolution',
-  'push_unowned_conversation_new_message',
+  'push_unowned_conversation_creation',
 ];
 
 const FALLBACK_ACCOUNTS = [{ id: 1, name: 'Loja Centro', role: 'administrator' }];

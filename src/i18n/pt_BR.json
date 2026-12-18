@@ -552,9 +552,9 @@
     "NOTIFICATIONS_SAVE_ERROR": "Não foi possível salvar as notificações.",
     "NOTIFICATIONS_INBOXES_NOTE": "Desligue um inbox para não receber avisos dele.",
     "NOTIFICATIONS_UNOWNED_TITLE": "Conversas sem dono",
-    "NOTIFICATIONS_UNOWNED_NOTE": "Normalmente a IA cuida dessas conversas. Ligue só nos inboxes que você quer acompanhar: você vai receber um aviso a cada mensagem.",
+    "NOTIFICATIONS_UNOWNED_NOTE": "Normalmente a IA cuida dessas conversas. Ligue só nos inboxes que você quer acompanhar: você vai receber um aviso a cada conversa nova sem responsável.",
     "NOTIFICATIONS_UNOWNED_CONFIRM_TITLE": "Ouvir conversas sem dono em %{inbox}?",
-    "NOTIFICATIONS_UNOWNED_CONFIRM_BODY": "Você vai receber um aviso a cada mensagem dessas conversas, inclusive o vai e vem entre o cliente e a IA. Dá para desligar quando quiser.",
+    "NOTIFICATIONS_UNOWNED_CONFIRM_BODY": "Você vai receber um aviso quando uma conversa nova chegar sem responsável, inclusive as que a IA está atendendo. As mensagens seguintes não geram novos avisos. Dá para desligar quando quiser.",
     "NOTIFICATIONS_UNOWNED_CONFIRM_CANCEL": "Cancelar",
     "NOTIFICATIONS_UNOWNED_CONFIRM_ACTION": "Ligar",
     "NOTIFICATION_TOUR": {
@@ -575,7 +575,7 @@
       "INBOXES_TITLE": "Silenciar por inbox",
       "INBOXES_BODY": "Desligue um inbox para não receber nenhum aviso dele, sem mexer nos outros.",
       "UNOWNED_TITLE": "Conversas sem dono",
-      "UNOWNED_BODY": "Normalmente a IA cuida dessas conversas, por isso vêm desligadas. Se ligar, você recebe um aviso a cada mensagem. Use só onde precisa.",
+      "UNOWNED_BODY": "Normalmente a IA cuida dessas conversas, por isso vêm desligadas. Se ligar, você recebe um aviso a cada conversa nova sem responsável. Use só onde precisa.",
       "DONE_TITLE": "Tudo pronto",
       "DONE_BODY": "Para rever este guia, toque em “Como funcionam as notificações”. O aviso geral do celular fica nos ajustes do sistema."
     }

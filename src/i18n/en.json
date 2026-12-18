@@ -738,9 +738,9 @@
     "NOTIFICATIONS_SAVE_ERROR": "Couldn't save notifications.",
     "NOTIFICATIONS_INBOXES_NOTE": "Turn an inbox off to stop its notifications.",
     "NOTIFICATIONS_UNOWNED_TITLE": "Unassigned conversations",
-    "NOTIFICATIONS_UNOWNED_NOTE": "The AI usually handles these conversations. Turn this on only for inboxes you want to follow: you'll get a notification for every message.",
+    "NOTIFICATIONS_UNOWNED_NOTE": "The AI usually handles these conversations. Turn this on only for inboxes you want to follow: you'll get a notification for every new unassigned conversation.",
     "NOTIFICATIONS_UNOWNED_CONFIRM_TITLE": "Follow unassigned conversations in %{inbox}?",
-    "NOTIFICATIONS_UNOWNED_CONFIRM_BODY": "You'll get a notification for every message in these conversations, including the back and forth between the customer and the AI. You can turn it off anytime.",
+    "NOTIFICATIONS_UNOWNED_CONFIRM_BODY": "You'll get a notification when a new conversation arrives without an assignee, including ones the AI is handling. Later messages don't trigger new notifications. You can turn it off anytime.",
     "NOTIFICATIONS_UNOWNED_CONFIRM_CANCEL": "Cancel",
     "NOTIFICATIONS_UNOWNED_CONFIRM_ACTION": "Turn on",
     "NOTIFICATION_TOUR": {
@@ -761,7 +761,7 @@
       "INBOXES_TITLE": "Silence by inbox",
       "INBOXES_BODY": "Turn an inbox off to get no notifications from it, without touching the others.",
       "UNOWNED_TITLE": "Unassigned conversations",
-      "UNOWNED_BODY": "The AI usually handles these conversations, so they start off. If you turn it on, you get a notification for every message. Use it only where you need it.",
+      "UNOWNED_BODY": "The AI usually handles these conversations, so they start off. If you turn it on, you get a notification for every new unassigned conversation. Use it only where you need it.",
       "DONE_TITLE": "All set",
       "DONE_BODY": "To see this guide again, tap “How notifications work”. The phone-wide switch lives in your system settings."
     }
