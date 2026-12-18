@@ -50,7 +50,7 @@ export function conversationToChatsRow(
       currentUserId,
       assignmentUnseen: conversation.additionalAttributes?.assignmentUnseen,
     }),
-    initials: getInitials(senderName),
+    initials: getInitials(senderName) ?? '',
     avatarColor:
       ROW_AVATAR_COLORS[conversation.id % ROW_AVATAR_COLORS.length] ?? ROW_AVATAR_COLORS[0]!,
     hasStatusRing: conversation.unreadCount > 0,

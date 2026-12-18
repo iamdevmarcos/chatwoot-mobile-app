@@ -1,0 +1,126 @@
+appId: com.criachat.app
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: tab-crm
+- extendedWaitUntil:
+    visible:
+      id: crm-scheduled
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: crm-inbox
+    commands:
+      - tapOn:
+          id: crm-inbox
+          index: 0
+      - extendedWaitUntil:
+          visible:
+            id: crm-search
+          timeout: 30000
+      - assertVisible: Esperando
+      - assertVisible: Recentes
+      - assertVisible: Hoje
+      - tapOn: Recentes
+      - tapOn: Hoje
+      - tapOn: Tudo
+      - tapOn:
+          id: crm-search
+      - inputText: zzzzmaestroxyz
+      - hideKeyboard
+      - extendedWaitUntil:
+          visible: 'Nenhuma oportunidade nesta etapa|Não foi possível carregar o CRM'
+          timeout: 20000
+      - tapOn:
+          id: crm-search
+      - eraseText: 40
+      - hideKeyboard
+      - runFlow:
+          when:
+            visible:
+              id: crm-opportunity
+          commands:
+            - tapOn:
+                id: crm-opportunity
+                index: 0
+            - extendedWaitUntil:
+                visible: Etapa
+                timeout: 20000
+            - assertVisible: Nota
+            - assertVisible: Histórico
+            - assertVisible: Agendar
+            - tapOn: Voltar
+            - extendedWaitUntil:
+                visible:
+                  id: crm-search
+                timeout: 15000
+      - tapOn:
+          id: crm-archived
+      - extendedWaitUntil:
+          visible:
+            id: crm-archived-search
+          timeout: 20000
+      - tapOn:
+          id: crm-archived-search
+      - inputText: zzzzmaestroxyz
+      - hideKeyboard
+      - extendedWaitUntil:
+          visible: 'Nenhuma oportunidade arquivada|Não foi possível carregar o CRM'
+          timeout: 20000
+      - tapOn: Voltar
+      - extendedWaitUntil:
+          visible:
+            id: crm-create
+          timeout: 15000
+      - tapOn:
+          id: crm-create
+      - extendedWaitUntil:
+          visible:
+            id: crm-name
+          timeout: 15000
+      - tapOn:
+          id: crm-submit
+      - extendedWaitUntil:
+          visible: Informe o nome
+          timeout: 8000
+      - tapOn:
+          id: crm-name
+      - inputText: Maestro CRM
+      - tapOn:
+          id: crm-phone
+      - inputText: '123'
+      - hideKeyboard
+      - tapOn:
+          id: crm-submit
+      - extendedWaitUntil:
+          visible: Informe um telefone válido
+          timeout: 8000
+      - tapOn:
+          id: crm-phone
+      - eraseText: 20
+      - inputText: '11988887777'
+      - tapOn:
+          id: crm-email
+      - inputText: invalido
+      - hideKeyboard
+      - tapOn:
+          id: crm-submit
+      - extendedWaitUntil:
+          visible: E-mail inválido
+          timeout: 8000
+      - tapOn:
+          id: crm-email
+      - eraseText: 20
+      - hideKeyboard
+      - tapOn: Voltar
+      - assertVisible:
+          id: crm-search
+- runFlow:
+    when:
+      notVisible:
+        id: crm-inbox
+    commands:
+      - assertVisible: 'Nenhuma oportunidade neste mês|Tentar de novo'
+      - assertNotVisible:
+          id: crm-create

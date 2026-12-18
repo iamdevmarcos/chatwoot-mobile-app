@@ -141,7 +141,9 @@ describe('conversation filter model', () => {
     expect(channelSummary({ kind: 'channel', id: '4' }, channels)).toBe('Auth cria.chat');
     expect(channelSummary({ kind: 'conversations', id: 'all' }, channels)).toBe('Todos');
     expect(refineSummary({ kind: 'label', id: 'cliente' }, labels)).toBe('cliente');
-    expect(refineSummary({ kind: 'conversations', id: 'unattended' }, labels)).toBe('Não atendidas');
+    expect(refineSummary({ kind: 'conversations', id: 'unattended' }, labels)).toBe(
+      'Não atendidas',
+    );
     expect(refineSummary({ kind: 'conversations', id: 'all' }, labels)).toBe('Etiqueta');
   });
 });

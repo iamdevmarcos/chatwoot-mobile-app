@@ -24,10 +24,11 @@ import { useSideTabBarLayout } from '@/utils';
 import { SideToolbarProvider } from '@/context';
 import { CONVERSATION_PERMISSIONS } from 'constants/permissions';
 
-import { ConversationStack, SettingsStack } from '../stack';
+import { ConversationStack, CrmStack, SettingsStack } from '../stack';
 
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import { selectFilters } from '@/store/conversation/conversationFilterSlice';
+import type { AssigneeTypes, ConversationStatus } from '@/types/common/ConversationStatus';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { settingsActions } from '@/store/settings/settingsActions';
 import { selectChatwootVersion } from '@/store/settings/settingsSelectors';
@@ -83,8 +84,8 @@ export const Tabs = () => {
       dispatch(authActions.getProfile());
       dispatch(
         conversationActions.fetchConversations({
-          status: filters.status,
-          assigneeType: filters.assignee_type,
+          status: filters.status as ConversationStatus,
+          assigneeType: filters.assignee_type as AssigneeTypes,
           page: 1,
           sortBy: filters.sort_by,
           inboxId: parseInt(filters.inbox_id, 10) || 0,
@@ -241,6 +242,15 @@ export const Tabs = () => {
             component={ConversationStack}
           />
         )}
+        <Tab.Screen
+          name="Crm"
+          options={{
+            headerShown: false,
+            tabBarAccessibilityLabel: i18n.t('FOOTER.CRM'),
+            tabBarTestID: 'tab-crm',
+          }}
+          component={CrmStack}
+        />
         <Tab.Screen
           name="Settings"
           options={{

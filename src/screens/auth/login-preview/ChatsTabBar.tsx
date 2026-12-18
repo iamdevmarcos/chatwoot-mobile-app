@@ -118,7 +118,7 @@ export function ChatsTabBar({ activeTab, onChange, bottomInset }: ChatsTabBarPro
               onPress={() => {
                 slideIndex.value = withSpring(index, SLIDE_SPRING);
                 onChange(tab.id);
-                tick();
+                tick?.();
               }}
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ alignItems: 'center' }}>

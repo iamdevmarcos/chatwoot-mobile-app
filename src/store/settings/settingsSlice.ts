@@ -1,24 +1,8 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { settingsActions } from './settingsActions';
 import * as RootNavigation from '@/utils/navigationUtils';
-import { NotificationSettings } from './settingsTypes';
-import { Theme } from '@/types/common/Theme';
-
-interface SettingsState {
-  baseUrl: string;
-  installationUrl: string;
-  uiFlags: {
-    isSettingUrl: boolean;
-    isUpdating: boolean;
-    isLocaleSet: boolean;
-  };
-  notificationSettings: NotificationSettings;
-  localeValue: string;
-  webSocketUrl: string;
-  theme: Theme;
-  version: string;
-  pushToken: string;
-}
+import type { SettingsState } from './settingsTypes';
+import type { Theme } from '@/types/common/Theme';
 const initialState: SettingsState = {
   baseUrl: 'app.chatwoot.com',
   installationUrl: 'https://app.chatwoot.com/',

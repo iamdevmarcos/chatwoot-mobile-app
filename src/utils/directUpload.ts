@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
 import * as FileSystem from 'expo-file-system/legacy';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 
@@ -78,11 +78,11 @@ async function fileForUpload(uri: string): Promise<{ uri: string; temporary: boo
   return { uri: destination, temporary: true };
 }
 
-function transportError(error: unknown): axios.AxiosError | null {
-  if (axios.isAxiosError(error)) return error.response ? null : error;
+function transportError(error: unknown): AxiosError | null {
+  if (isAxiosError(error)) return error.response ? null : error;
   const message = error instanceof Error ? error.message : '';
   if (!TRANSPORT_FAILURE.test(message)) return null;
-  return new axios.AxiosError(message);
+  return new AxiosError(message);
 }
 
 function stringHeaders(headers: Record<string, string> | undefined): Record<string, string> {

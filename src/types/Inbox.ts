@@ -20,5 +20,6 @@ export type Inbox = {
   lockToSingleConversation?: boolean;
   email?: string;
   hasSalesMethods?: boolean;
+  kanbanEnabled?: boolean;
   aiStatus?: string | null;
 };

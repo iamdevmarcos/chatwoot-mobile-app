@@ -376,7 +376,7 @@ const ChatPreviewScreen = () => {
       { id: `${now.getTime()}`, kind: 'text', mine: true, text, time },
     ]);
     setDraft('');
-    tap();
+    tap?.();
   }, [draft, tap]);
 
   const appendMedia = useCallback(
@@ -413,7 +413,7 @@ const ChatPreviewScreen = () => {
         ...current,
         { id: `${now.getTime()}`, kind: 'audio', mine: true, uri: file.uri, time },
       ]);
-      tap();
+      tap?.();
     },
     [tap],
   );

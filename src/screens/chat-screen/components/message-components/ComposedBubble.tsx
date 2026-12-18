@@ -101,10 +101,7 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
           {showUploadOverlay ? (
             <Animated.View
               pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFillObject,
-                tailwind.style('items-center justify-center'),
-              ]}>
+              style={[StyleSheet.absoluteFill, tailwind.style('items-center justify-center')]}>
               <Animated.View
                 style={tailwind.style(
                   'h-8 w-8 items-center justify-center rounded-full bg-blackA-A8',

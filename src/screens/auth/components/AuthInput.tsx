@@ -1,13 +1,5 @@
 import React, { forwardRef, useState } from 'react';
-import {
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  type NativeSyntheticEvent,
-  type TextInputFocusEventData,
-  type TextInputProps,
-} from 'react-native';
+import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Icon } from '@/components-next';
 import { tailwind } from '@/theme';
@@ -38,12 +30,12 @@ export const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInpu
 ) {
   const [isFocused, setIsFocused] = useState(false);
 
-  const handleFocus = (event: NativeSyntheticEvent<TextInputFocusEventData>) => {
+  const handleFocus: NonNullable<TextInputProps['onFocus']> = event => {
     setIsFocused(true);
     onFocus?.(event);
   };
 
-  const handleBlur = (event: NativeSyntheticEvent<TextInputFocusEventData>) => {
+  const handleBlur: NonNullable<TextInputProps['onBlur']> = event => {
     setIsFocused(false);
     onBlur?.(event);
   };

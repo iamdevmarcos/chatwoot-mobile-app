@@ -11,7 +11,7 @@ import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 
 export type MenuOption = {
   title: string;
-  icon: React.ReactNode | JSX.Element;
+  icon: React.ReactNode;
   handleOnPressMenuOption: () => void;
   destructive?: boolean;
 };

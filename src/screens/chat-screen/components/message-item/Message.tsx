@@ -379,7 +379,7 @@ const MessageWrapper = ({
                 <View
                   pointerEvents="none"
                   style={[
-                    StyleSheet.absoluteFillObject,
+                    StyleSheet.absoluteFill,
                     tailwind.style('rounded-2xl border-2 border-blue-800'),
                     {
                       backgroundColor: tailwind.isDark
@@ -734,10 +734,14 @@ export const MessageComponent = (props: MessageComponentProps) => {
       senderTypeValue?.toLowerCase() === SENDER_TYPES.USER.toLowerCase()
     ) {
       const agent = inboxAgents.find(entry => entry.id === senderIdentifier);
-      if (agent?.thumbnail?.trim()) {
-        uri = agent.thumbnail.trim();
+      if (agent) {
+        const thumbnail =
+          'thumbnail' in agent && typeof agent.thumbnail === 'string' ? agent.thumbnail : '';
+        if (thumbnail.trim()) {
+          uri = thumbnail.trim();
+        }
+        name = name || agent.name?.trim() || '';
       }
-      name = name || agent?.name?.trim() || '';
     }
 
     return {

@@ -11,7 +11,7 @@ import { pickFromCamera } from '@/utils/conversationMediaPicker';
 const PHOTO_LIBRARY_OPTIONS: ImageLibraryOptions = {
   mediaType: 'photo',
   selectionLimit: 1,
-  quality: 0.85,
+  quality: 0.85 as ImageLibraryOptions['quality'],
   presentationStyle: 'fullScreen',
 };
 

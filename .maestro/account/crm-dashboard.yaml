@@ -1,0 +1,57 @@
+appId: com.criachat.app
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: tab-crm
+- extendedWaitUntil:
+    visible:
+      id: crm-scheduled
+    timeout: 30000
+- assertVisible: 'O que está marcado para os próximos dias'
+- runFlow:
+    when:
+      visible:
+        id: crm-stage
+    commands:
+      - tapOn:
+          id: crm-stage
+          index: 0
+      - assertVisible: Limpar filtro
+      - tapOn: Limpar filtro
+      - assertNotVisible: Limpar filtro
+- runFlow:
+    when:
+      notVisible:
+        id: crm-inbox
+    commands:
+      - assertVisible: 'Nenhuma oportunidade neste mês|Tentar de novo'
+- tapOn:
+    id: crm-scheduled
+- extendedWaitUntil:
+    visible:
+      id: crm-filter-window
+    timeout: 20000
+- assertVisible:
+    id: crm-filter-overdue
+- assertVisible:
+    id: crm-filter-pending
+- assertVisible:
+    id: crm-filter-failed
+- tapOn:
+    id: crm-filter-overdue
+- tapOn:
+    id: crm-filter-failed
+- tapOn:
+    id: crm-filter-window
+- tapOn:
+    id: crm-schedule-search
+- inputText: zzzzmaestroxyz
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Nenhuma ação agendada|Não foi possível carregar o CRM'
+    timeout: 20000
+- tapOn: Voltar
+- extendedWaitUntil:
+    visible:
+      id: crm-scheduled
+    timeout: 15000
