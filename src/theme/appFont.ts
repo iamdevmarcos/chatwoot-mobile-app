@@ -1,9 +1,11 @@
 import { Platform, TextStyle } from 'react-native';
 
-// TRIAL: system font on iOS.
+import { USE_PLATFORM_FONTS } from './fontPreset';
+
+// TRIAL: system font on iOS. Turned off while the platform-font test is on.
 export const USE_SYSTEM_FONT_ON_IOS = true;
 
-export const useSystemFont = Platform.OS === 'ios' && USE_SYSTEM_FONT_ON_IOS;
+export const useSystemFont = Platform.OS === 'ios' && USE_SYSTEM_FONT_ON_IOS && !USE_PLATFORM_FONTS;
 
 const INTER_TO_SYSTEM_WEIGHT: Record<string, TextStyle['fontWeight']> = {
   'Inter-400-20': '400',
