@@ -14,6 +14,7 @@ import {
   cumulativeCounts,
   dailyCounts,
   advancedFilterCount,
+  customRangeIssue,
   dashboardQuery,
   emptyAdvancedFilters,
   hasCrmAdminAccess,
@@ -136,9 +137,11 @@ describe('crm dashboard', () => {
     expect(isOfficialWhatsappInbox(dashboard.inboxes[0].provider)).toBe(true);
     expect(isOfficialWhatsappInbox(dashboard.inboxes[1].provider)).toBe(false);
     expect(isOfficialWhatsappInbox('')).toBe(false);
-    expect(periodRangeLabel(dashboard.period.start, dashboard.period.end, 'pt-BR')).toMatch(
-      /1.*19.*dez.*2026/i,
+    expect(periodRangeLabel(dashboard.period.start, dashboard.period.end, 'pt-BR')).toBe(
+      '1º de dezembro até 19 de dezembro',
     );
+    expect(periodRangeLabel('2026-12-19', '2026-12-19', 'pt-BR')).toBe('19 de dezembro');
+    expect(periodRangeLabel('2026-11-28', '2026-12-19', 'en')).toBe('November 28 – December 19');
     expect(periodRangeLabel('', '2026-12-19', 'pt-BR')).toBe('');
     expect(periodRangeLabel('2026-12-01', 'nope', 'pt-BR')).toBe('');
   });
@@ -457,6 +460,19 @@ describe('crm layout helpers', () => {
     const now = new Date(2026, 11, 18, 10);
     expect(dashboardQuery('month', now)).toMatchObject({ from: '2026-12-01', to: '2026-12-18' });
     expect(dashboardQuery('last_7', now)).toMatchObject({ from: '2026-12-12', to: '2026-12-18' });
+    expect(dashboardQuery('custom', now, { from: '2026-01-02', to: '2026-02-10' })).toMatchObject({
+      from: '2026-01-02',
+      to: '2026-02-10',
+    });
+    expect(dashboardQuery('custom', now, null)).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-18',
+    });
+    expect(customRangeIssue('2026-12-01', '2026-12-19')).toBeNull();
+    expect(customRangeIssue('2025-12-19', '2026-12-19')).toBeNull();
+    expect(customRangeIssue('2026-12-19', '2026-12-01')).toBe('order');
+    expect(customRangeIssue('2025-12-19', '2026-12-20')).toBe('span');
+    expect(customRangeIssue('2026-02-31', '2026-03-01')).toBe('order');
   });
 
   it('closes the chart line into an area', () => {

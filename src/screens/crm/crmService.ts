@@ -1,3 +1,4 @@
+import axios from 'axios';
 import camelcaseKeys from 'camelcase-keys';
 
 import { apiService, type AccountScopedRequestConfig } from '@/services/APIService';
@@ -42,16 +43,22 @@ const fail = (error: unknown, fallback: string): never => {
   throw new Error(readApiError(error, fallback));
 };
 
+export const isCanceledRequest = (error: unknown) =>
+  axios.isCancel(error) || (error instanceof Error && error.name === 'CanceledError');
+
 export const fetchCrmDashboard = async (
   params?: Record<string, string | number>,
+  accountId?: number,
 ): Promise<CrmDashboard> => {
   try {
     const response = await apiService.get<{ data: unknown }>('kanban/dashboard', {
       ...quiet,
+      ...(accountId != null ? { accountId } : {}),
       params,
     });
     return normalizeDashboard(camel(response.data.data));
   } catch (error) {
+    if (isCanceledRequest(error)) throw error;
     return fail(error, i18n.t('CRM.LOAD_ERROR'));
   }
 };

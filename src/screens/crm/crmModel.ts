@@ -14,6 +14,7 @@ import type {
   DailyOpportunity,
   DashboardInbox,
   DashboardPeriod,
+  DashboardRange,
   DashboardStage,
   KanbanBoard,
   KanbanColumn,
@@ -54,11 +55,12 @@ const ISO_DATE_LENGTH = 10;
 const GIA_ENTRY_ACTION = 'gia_campaign';
 const WHATSAPP_CLOUD_PROVIDER = 'whatsapp_cloud';
 const CRM_ADMIN_ROLES = ['administrator', 'ai_manager'];
-const PERIOD_DAYS: Record<Exclude<DashboardPeriod, 'month'>, number> = {
+const PERIOD_DAYS: Record<Exclude<DashboardPeriod, 'month' | 'custom'>, number> = {
   last_7: 7,
   last_30: 30,
   last_90: 90,
 };
+const MAX_DASHBOARD_SPAN_DAYS = 365;
 
 const SORT_QUERY: Record<LeadSort, { sortBy?: string; sortDirection?: string }> = {
   awaiting_reply: { sortBy: 'awaiting_reply_since', sortDirection: 'asc' },
@@ -415,16 +417,56 @@ const isoDay = (date: Date) => {
   return local.toISOString().slice(0, ISO_DATE_LENGTH);
 };
 
-export const dashboardQuery = (period: DashboardPeriod, now: Date) => {
+export const dashboardQuery = (
+  period: DashboardPeriod,
+  now: Date,
+  custom?: DashboardRange | null,
+) => {
+  const timezoneOffset = now.getTimezoneOffset() / MINUTES_PER_OFFSET_HOUR;
+  if (period === 'custom' && custom?.from && custom?.to) {
+    return { from: custom.from, to: custom.to, timezone_offset: timezoneOffset };
+  }
   const from =
-    period === 'month'
+    period === 'month' || period === 'custom'
       ? new Date(now.getFullYear(), now.getMonth(), 1)
       : new Date(now.getTime() - (PERIOD_DAYS[period] - 1) * DAY_MS);
   return {
     from: isoDay(from),
     to: isoDay(now),
-    timezone_offset: now.getTimezoneOffset() / MINUTES_PER_OFFSET_HOUR,
+    timezone_offset: timezoneOffset,
   };
+};
+
+const utcDay = (value: string) => {
+  const day = value.slice(0, ISO_DATE_LENGTH);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, ISO_DATE_LENGTH) !== day) {
+    return null;
+  }
+  return date;
+};
+
+export const isoDayFromDate = (date: Date) => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+export const dateFromIsoDay = (value: string) => {
+  const parsed = utcDay(value);
+  if (!parsed) return null;
+  return new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
+};
+
+export const customRangeIssue = (from: string, to: string): 'order' | 'span' | null => {
+  const start = utcDay(from);
+  const end = utcDay(to);
+  if (!start || !end) return 'order';
+  const span = Math.round((end.getTime() - start.getTime()) / DAY_MS);
+  if (span < 0) return 'order';
+  if (span > MAX_DASHBOARD_SPAN_DAYS) return 'span';
+  return null;
 };
 
 export const hasCrmAdminAccess = (role?: string, userType?: string) =>
@@ -457,17 +499,40 @@ export const columnCount = (column: KanbanColumn, shift: Record<number, number>)
 
 export const isOfficialWhatsappInbox = (provider: string) => provider === WHATSAPP_CLOUD_PROVIDER;
 
-export const periodRangeLabel = (start: string, end: string, locale: string) => {
-  const from = new Date(start);
-  const to = new Date(end);
-  if (!start || !end || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return '';
-  const format = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
+const portuguese = (locale: string) => locale.toLowerCase().startsWith('pt');
+
+const dayMonthLabel = (date: Date, locale: string) => {
+  if (portuguese(locale)) {
+    const day = date.getUTCDate();
+    const month = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
+    return `${day === 1 ? '1º' : String(day)} de ${month}`;
+  }
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
     timeZone: 'UTC',
-  });
-  return typeof format.formatRange === 'function'
-    ? format.formatRange(from, to)
-    : `${format.format(from)} – ${format.format(to)}`;
+  }).format(date);
+};
+
+export const periodDateLabel = (value: string, locale: string) => {
+  const date = utcDay(value);
+  if (!date) return '';
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+};
+
+export const periodRangeLabel = (start: string, end: string, locale: string) => {
+  const from = utcDay(start);
+  const to = utcDay(end);
+  if (!from || !to) return '';
+  const fromLabel = dayMonthLabel(from, locale);
+  const toLabel = dayMonthLabel(to, locale);
+  if (from.toISOString() === to.toISOString()) return fromLabel;
+  return `${fromLabel} ${portuguese(locale) ? 'até' : '–'} ${toLabel}`;
 };
 
 export const columnStage = (

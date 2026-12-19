@@ -1,7 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +30,7 @@ import { showToast } from '@/utils/toastUtils';
 import {
   chartStageFilter,
   cumulativeCounts,
+  customRangeIssue,
   dashboardQuery,
   hasCrmAdminAccess,
   inboxesForFilter,
@@ -38,7 +39,7 @@ import {
   scopedDailyCounts,
   toggleStageFilter,
 } from './crmModel';
-import { fetchCrmDashboard } from './crmService';
+import { fetchCrmDashboard, isCanceledRequest } from './crmService';
 import {
   CRM_TONES,
   CrmMessage,
@@ -47,15 +48,20 @@ import {
   SectionTitle,
   StageChart,
 } from './components/crmUi';
+import { KanbanPickerSheet, PeriodRangeSheet } from './components/DashboardFilters';
 import { PeriodSegment } from './components/PeriodSegment';
-import { CheckIcon, ChevronRightIcon } from './components/crmIcons';
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from './components/crmIcons';
 import { hexTint } from './colorModel';
-import type { CrmDashboard, DashboardInbox, DashboardPeriod } from './crmTypes';
+import type {
+  CrmDashboard,
+  DashboardInbox,
+  DashboardPeriod,
+  DashboardPreset,
+  DashboardRange,
+} from './crmTypes';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 
-const PERIODS: DashboardPeriod[] = ['month', 'last_7', 'last_30', 'last_90'];
-
-const periodLabel = (period: DashboardPeriod) => i18n.t(`CRM.PERIOD_${period.toUpperCase()}`);
+const PERIODS: DashboardPreset[] = ['last_7', 'last_30', 'month', 'last_90'];
 
 const CrmHomeScreen = () => {
   const tailwind = useTailwind();
@@ -71,44 +77,62 @@ const CrmHomeScreen = () => {
   const isAdmin = hasCrmAdminAccess(account?.role, user?.type);
   const navigation = useNavigation<NativeStackNavigationProp<CrmStackParamList>>();
   const accountSheet = useRef<SheetRef>(null);
+  const kanbanSheet = useRef<SheetRef>(null);
+  const rangeSheet = useRef<SheetRef>(null);
   const { active, activeExpired } = useAccountSessions();
   const [dashboard, setDashboard] = useState<CrmDashboard | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [period, setPeriod] = useState<DashboardPeriod>('month');
+  const [customRange, setCustomRange] = useState<DashboardRange | null>(null);
+  const [rangeDraft, setRangeDraft] = useState(0);
   const [inboxId, setInboxId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [scopedAccountId, setScopedAccountId] = useState(accountId);
   const request = useRef(0);
 
-  const load = useCallback(async (target: DashboardPeriod) => {
-    const token = ++request.current;
-    try {
-      const result = await fetchCrmDashboard(dashboardQuery(target, new Date()));
-      if (token !== request.current) return;
-      setDashboard(result);
-      setError('');
-    } catch (loadError) {
-      if (token !== request.current) return;
-      setError(loadError instanceof Error ? loadError.message : i18n.t('CRM.LOAD_ERROR'));
-    } finally {
-      if (token === request.current) {
-        setLoading(false);
-        setRefreshing(false);
+  if (scopedAccountId !== accountId) {
+    request.current += 1;
+    setScopedAccountId(accountId);
+    setDashboard(null);
+    setLoading(true);
+    setRefreshing(false);
+    setError('');
+    setInboxId(null);
+    setSelected([]);
+  }
+
+  const load = useCallback(
+    async (target: DashboardPeriod, range: DashboardRange | null) => {
+      const token = ++request.current;
+      setLoading(true);
+      try {
+        const result = await fetchCrmDashboard(
+          dashboardQuery(target, new Date(), range),
+          accountId,
+        );
+        if (token !== request.current) return;
+        setDashboard(result);
+        setError('');
+      } catch (loadError) {
+        if (token !== request.current || isCanceledRequest(loadError)) return;
+        setError(loadError instanceof Error ? loadError.message : i18n.t('CRM.LOAD_ERROR'));
+      } finally {
+        if (token === request.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
-    }
-  }, []);
+    },
+    [accountId],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      void load(period);
-    }, [load, period]),
+      void load(period, customRange);
+    }, [load, period, customRange]),
   );
-
-  useEffect(() => {
-    setInboxId(null);
-    setSelected([]);
-  }, [accountId]);
 
   const locale = i18n.locale.replace('_', '-');
   const activeInboxId =
@@ -122,17 +146,17 @@ const CrmHomeScreen = () => {
   const counts = dashboard
     ? scopedDailyCounts(dashboard.newOpportunities, chartFilter.stageIds, chartFilter.scoped)
     : [];
-  const range = dashboard
-    ? periodRangeLabel(dashboard.period.start, dashboard.period.end, locale)
-    : '';
-  const scope = range || periodLabel(period).toLowerCase();
+  const query = dashboardQuery(period, new Date(), customRange);
+  const range = periodRangeLabel(
+    dashboard?.period.start || query.from,
+    dashboard?.period.end || query.to,
+    locale,
+  );
 
   const accountName = account?.name || i18n.t('SETTINGS.ACCOUNTS');
-  const inboxLabel =
-    visibleInboxes.length === 1
-      ? visibleInboxes[0].name
-      : (visibleInboxes.find(inbox => inbox.id === activeInboxId)?.name ??
-        i18n.t('CRM.INBOX_ALL_HINT'));
+  const kanbanLabel =
+    dashboard?.inboxes.find(inbox => inbox.id === activeInboxId)?.name ??
+    i18n.t('CRM.INBOX_ALL_HINT');
 
   const openAccountScreen = (screen: 'Accounts' | 'AddAccount', params?: { email: string }) => {
     accountSheet.current?.dismiss();
@@ -170,54 +194,99 @@ const CrmHomeScreen = () => {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              void load(period);
+              void load(period, customRange);
             }}
             tintColor={palette.ink}
           />
         }>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={i18n.t('SETTINGS.ACCOUNTS')}
-          testID="crm-account-switcher"
-          onPress={() => {
-            haptic?.();
-            accountSheet.current?.present();
-          }}
+        <View
           style={{
-            alignSelf: 'flex-start',
             marginTop: 8,
             marginHorizontal: 16,
             flexDirection: 'row',
             alignItems: 'center',
-            paddingVertical: 4,
-            paddingRight: 6,
+            justifyContent: 'space-between',
+            gap: 12,
           }}>
-          <AccountMark
-            name={accountName}
-            expired={activeExpired}
-            size={28}
-            fill={palette.field}
-            ink={palette.ink}
-            ring={palette.canvas}
-          />
-          <View style={{ marginLeft: 8, maxWidth: 240 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t('SETTINGS.ACCOUNTS')}
+            testID="crm-account-switcher"
+            onPress={() => {
+              haptic?.();
+              accountSheet.current?.present();
+            }}
+            style={{
+              flexShrink: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: 4,
+              paddingRight: 6,
+            }}>
+            <AccountMark
+              name={accountName}
+              expired={activeExpired}
+              size={28}
+              fill={palette.field}
+              ink={palette.ink}
+              ring={palette.canvas}
+            />
             <Text
               numberOfLines={1}
-              style={{ color: palette.ink, fontSize: 15, fontFamily: 'Inter-500-24' }}>
+              style={{
+                flexShrink: 1,
+                marginLeft: 8,
+                color: palette.ink,
+                fontSize: 15,
+                lineHeight: 20,
+                fontFamily: 'Inter-500-24',
+                includeFontPadding: false,
+                textAlignVertical: 'center',
+              }}>
               {accountName}
             </Text>
-            <Text
-              numberOfLines={1}
-              style={{ color: palette.muted, fontSize: 13, fontFamily: 'Inter-400-20' }}>
-              {inboxLabel}
-            </Text>
-          </View>
-          <Icon
-            icon={<CaretBottomSmall fill={palette.muted} />}
-            size={10}
-            style={{ marginLeft: 6 }}
-          />
-        </Pressable>
+            <Icon
+              icon={<CaretBottomSmall fill={palette.muted} />}
+              size={10}
+              style={{ marginLeft: 6 }}
+            />
+          </Pressable>
+          {dashboard && dashboard.inboxes.length > 0 ? (
+            <Pressable
+              testID="crm-kanban-filter"
+              accessibilityRole="button"
+              accessibilityLabel={kanbanLabel}
+              onPress={() => {
+                haptic?.();
+                kanbanSheet.current?.present();
+              }}
+              style={{
+                flexShrink: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                height: 36,
+                paddingHorizontal: 12,
+                borderRadius: 18,
+                backgroundColor: palette.field,
+              }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  flexShrink: 1,
+                  color: palette.ink,
+                  fontSize: 14,
+                  lineHeight: 18,
+                  fontFamily: 'Inter-500-24',
+                  includeFontPadding: false,
+                  textAlignVertical: 'center',
+                }}>
+                {kanbanLabel}
+              </Text>
+              <ChevronDownIcon color={palette.ink} size={16} />
+            </Pressable>
+          ) : null}
+        </View>
         {activeExpired ? (
           <Pressable
             accessibilityRole="button"
@@ -255,17 +324,30 @@ const CrmHomeScreen = () => {
               tailwind.style('text-sm font-inter-normal-20 mt-0.5'),
               { color: palette.muted },
             ]}>
-            {i18n.t(isAdmin ? 'CRM.SCOPE_ALL' : 'CRM.SCOPE_MINE', { period: scope })}
+            {i18n.t(isAdmin ? 'CRM.SCOPE_ALL' : 'CRM.SCOPE_MINE')}
           </Text>
+          {range ? (
+            <Text
+              style={[tailwind.style('text-sm font-inter-normal-20'), { color: palette.muted }]}>
+              {range}
+            </Text>
+          ) : null}
         </View>
 
         <PeriodSegment
           periods={PERIODS}
           value={period}
+          customActive={period === 'custom'}
           onChange={item => {
             if (item === period) return;
             haptic?.();
+            setCustomRange(null);
             setPeriod(item);
+          }}
+          onCustom={() => {
+            haptic?.();
+            setRangeDraft(current => current + 1);
+            rangeSheet.current?.present();
           }}
         />
 
@@ -282,7 +364,7 @@ const CrmHomeScreen = () => {
             action={i18n.t('CRM.RETRY')}
             onAction={() => {
               setLoading(true);
-              void load(period);
+              void load(period, customRange);
             }}
           />
         ) : null}
@@ -352,17 +434,34 @@ const CrmHomeScreen = () => {
         activeAccountId={accountId}
         onPick={onPickWorkspace}
         onManage={() => openAccountScreen('Accounts')}
+      />
+      <KanbanPickerSheet
+        sheetRef={kanbanSheet}
         inboxes={(dashboard?.inboxes ?? []).map(inbox => ({
           id: inbox.id,
           name: inbox.name,
           official: isOfficialWhatsappInbox(inbox.provider),
         }))}
         activeInboxId={activeInboxId}
-        onPickInbox={nextId => {
+        onPick={nextId => {
           haptic?.();
           setSelected([]);
           setInboxId(nextId);
-          accountSheet.current?.dismiss();
+          kanbanSheet.current?.dismiss();
+        }}
+      />
+      <PeriodRangeSheet
+        sheetRef={rangeSheet}
+        draft={rangeDraft}
+        initialFrom={dashboard?.period.start || query.from}
+        initialTo={dashboard?.period.end || query.to}
+        locale={locale}
+        onApply={range => {
+          if (customRangeIssue(range.from, range.to)) return;
+          haptic?.();
+          setCustomRange(range);
+          setPeriod('custom');
+          rangeSheet.current?.dismiss();
         }}
       />
     </View>

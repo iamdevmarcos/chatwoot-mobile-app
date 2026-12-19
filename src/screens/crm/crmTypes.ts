@@ -22,7 +22,14 @@ export type DashboardInbox = {
   stages: DashboardStage[];
 };
 
-export type DashboardPeriod = 'month' | 'last_7' | 'last_30' | 'last_90';
+export type DashboardPeriod = 'month' | 'last_7' | 'last_30' | 'last_90' | 'custom';
+
+export type DashboardPreset = Exclude<DashboardPeriod, 'custom'>;
+
+export type DashboardRange = {
+  from: string;
+  to: string;
+};
 
 export type DailyOpportunity = {
   date: string;
