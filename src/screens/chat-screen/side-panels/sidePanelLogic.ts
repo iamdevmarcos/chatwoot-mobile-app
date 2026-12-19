@@ -1,3 +1,5 @@
+import { connectivityMessage, isConnectivityError } from '@/utils/requestError';
+
 import type {
   ChecklistStep,
   CommercialSidebar,
@@ -196,6 +198,7 @@ export const customerMessageOutsideWindow = ({
 };
 
 export const readApiError = (error: unknown, fallback: string) => {
+  if (isConnectivityError(error)) return connectivityMessage();
   if (!error || typeof error !== 'object' || !('response' in error)) return fallback;
   const data = (error as { response?: { data?: unknown } }).response?.data;
   if (!data || typeof data !== 'object') return fallback;

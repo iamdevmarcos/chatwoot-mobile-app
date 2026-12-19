@@ -13,6 +13,7 @@ import type { ApiScope } from '@/api/routes';
 import type { AuthHeaders } from '@/store/auth/authTypes';
 import { getStore } from '@/store/storeAccessor';
 import I18n from '@/i18n';
+import { connectivityMessage, isConnectivityError } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
 // True when a request was made for an account other than the one now active (e.g. it was
@@ -47,6 +48,7 @@ export type AccountScopedRequestConfig = AxiosRequestConfig & {
   quietStatuses?: number[];
   apiScope?: ApiScope;
   silent?: boolean;
+  fromApiService?: boolean;
   skipAuth?: boolean;
   preserveSession?: boolean;
   authHeaders?: AuthHeaders;
@@ -100,11 +102,12 @@ class APIService {
   private setupInterceptors() {
     this.api.interceptors.request.use(
       async (config: AxiosRequestConfig): Promise<InternalAxiosRequestConfig> => {
-        const headers = this.getHeaders(config as AccountScopedRequestConfig);
+        const scoped = config as AccountScopedRequestConfig;
+        scoped.fromApiService = true;
+        const headers = this.getHeaders(scoped);
         const store = getStore();
         const state = store.getState();
         config.baseURL = state.settings?.installationUrl;
-        const scoped = config as AccountScopedRequestConfig;
         const accountId = scoped.accountId ?? state.auth.user?.account_id;
         config.url = resolveRequestUrl({
           url: config.url,
@@ -142,6 +145,12 @@ class APIService {
           return Promise.reject(new axios.CanceledError('Ignoring error for a previous account'));
         }
         const scoped = error.config as AccountScopedRequestConfig | undefined;
+        if (isConnectivityError(error)) {
+          if (!scoped?.silent) {
+            showToast({ message: connectivityMessage() });
+          }
+          return Promise.reject(error);
+        }
         if (error.response?.status === 401) {
           const store = getStore();
           const client = readHeader(error.config?.headers, 'client');

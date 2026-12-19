@@ -21,6 +21,7 @@ import { EyeIcon, EyeSlash } from '@/svg-icons';
 
 import { AccountMark } from './account-switcher/AccountMark';
 import { clearScopedData, ongoingCallAccountId } from '@/utils/accountUtils';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import { showMfaSetupRequiredAlert } from '@/screens/auth/utils/mfaSetupRequiredAlert';
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
@@ -182,9 +183,9 @@ const AddAccountScreen = () => {
       setPassword('');
       setShowPassword(false);
       navigation.goBack();
-    } catch {
+    } catch (failure) {
       restorePush();
-      showToast({ message: i18n.t('SETTINGS.ACCOUNTS_LOGIN_FAILED') });
+      showRequestFailure(failure, i18n.t('SETTINGS.ACCOUNTS_LOGIN_FAILED'));
     } finally {
       setSubmitting(false);
     }

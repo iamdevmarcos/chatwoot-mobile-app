@@ -32,6 +32,7 @@ import {
   MessageError,
   ScheduledMessageNotice,
 } from '../message-components';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import {
   // ATTACHMENT_TYPES,
@@ -577,8 +578,8 @@ export const MessageComponent = (props: MessageComponentProps) => {
     hapticSelection?.();
     try {
       await dispatch(conversationActions.retryMessage(item)).unwrap();
-    } catch {
-      showToast({ message: i18n.t('CONVERSATION.RETRY_MESSAGE_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('CONVERSATION.RETRY_MESSAGE_ERROR'));
     }
   };
 
@@ -590,8 +591,8 @@ export const MessageComponent = (props: MessageComponentProps) => {
         conversationActions.translateMessage({ conversationId, messageId, targetLanguage }),
       ).unwrap();
       showToast({ message: i18n.t('CONVERSATION.TRANSLATE_SUCCESS') });
-    } catch {
-      showToast({ message: i18n.t('CONVERSATION.TRANSLATE_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('CONVERSATION.TRANSLATE_ERROR'));
     }
   };
 

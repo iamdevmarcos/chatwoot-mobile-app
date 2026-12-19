@@ -1,3 +1,5 @@
+import { AxiosError } from 'axios';
+
 import { apiService } from '@/services/APIService';
 
 import {
@@ -113,5 +115,10 @@ describe('crmService', () => {
   it('uses the fallback when an opportunity cannot be loaded', async () => {
     (apiService.get as jest.Mock).mockRejectedValueOnce(new Error('offline'));
     await expect(fetchOpportunity(3)).rejects.toThrow('CRM.LOAD_ERROR');
+  });
+
+  it('says the phone is offline when the dashboard request never connects', async () => {
+    (apiService.get as jest.Mock).mockRejectedValueOnce(new AxiosError('Network Error'));
+    await expect(fetchCrmDashboard()).rejects.toThrow('ERRORS.NETWORK');
   });
 });

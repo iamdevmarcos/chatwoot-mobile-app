@@ -22,6 +22,7 @@ import { conversationActions } from '@/store/conversation/conversationActions';
 import { macroActions } from '@/store/macro/macroActions';
 import { selectRequiredConversationAttributes } from '@/store/account/accountSlice';
 import { IOS_DESIGN } from '@/utils';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import { toCustomAttributeKey } from '@/utils/camelCaseKeys';
 import {
@@ -85,7 +86,7 @@ const ResolveAttributesScreen = () => {
       dispatch(macroActions.executeMacro({ macroId, conversationIds: [conversationId] }))
         .unwrap()
         .then(() => showToast({ message: i18n.t('MACRO.EXECUTED_WITHOUT_RESOLVING') }))
-        .catch(() => showToast({ message: i18n.t('MACRO.EXECUTION_ERROR') }));
+        .catch(error => showRequestFailure(error, i18n.t('MACRO.EXECUTION_ERROR')));
     };
   }, [conversationId, dispatch, macroId]);
 
@@ -150,8 +151,8 @@ const ResolveAttributesScreen = () => {
           macroActions.executeMacro({ macroId, conversationIds: [conversationId] }),
         ).unwrap();
         showToast({ message: i18n.t('MACRO.EXECUTION_SUCCESS') });
-      } catch {
-        showToast({ message: i18n.t('MACRO.EXECUTION_ERROR') });
+      } catch (error) {
+        showRequestFailure(error, i18n.t('MACRO.EXECUTION_ERROR'));
       }
       return;
     }
@@ -163,8 +164,8 @@ const ResolveAttributesScreen = () => {
         }),
       ).unwrap();
       showToast({ message: i18n.t('CONVERSATION.STATUS_CHANGE') });
-    } catch {
-      showToast({ message: i18n.t('CONVERSATION.REQUIRED_ATTRIBUTES.RESOLVE_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('CONVERSATION.REQUIRED_ATTRIBUTES.RESOLVE_ERROR'));
     }
   };
 
@@ -186,8 +187,8 @@ const ResolveAttributesScreen = () => {
           ),
         }),
       ).unwrap();
-    } catch {
-      showToast({ message: i18n.t('CONVERSATION.REQUIRED_ATTRIBUTES.SAVE_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('CONVERSATION.REQUIRED_ATTRIBUTES.SAVE_ERROR'));
       setIsSaving(false);
       return;
     }

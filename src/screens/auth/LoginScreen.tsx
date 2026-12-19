@@ -38,6 +38,7 @@ import {
 } from '@/store/auth/authSelectors';
 import { settingsActions } from '@/store/settings/settingsActions';
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
+import { isConnectivityError } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import { openURL } from '@/utils/urlUtils';
 
@@ -140,7 +141,9 @@ const LoginScreen = () => {
   const isFormValid =
     EMAIL_REGEX.test(emailValue?.trim() ?? '') && (passwordValue?.length ?? 0) >= 6;
 
-  const showCredentialsError = phase === 'idle' && (loginSubmitError || Boolean(authError));
+  const networkFailure = phase === 'idle' && isConnectivityError(authError);
+  const showCredentialsError =
+    phase === 'idle' && !networkFailure && (loginSubmitError || Boolean(authError));
 
   const shakeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: shakeX.value }],
@@ -454,9 +457,10 @@ const LoginScreen = () => {
                         handleEnterPress();
                       }
                     }}
-                    hasError={Boolean(errors.password) || showCredentialsError}
+                    hasError={Boolean(errors.password) || showCredentialsError || networkFailure}
                     errorMessage={
                       errors.password?.message ??
+                      (networkFailure ? i18n.t('ERRORS.NETWORK') : undefined) ??
                       (showCredentialsError ? i18n.t('LOGIN.LOGIN_ERROR') : undefined)
                     }
                     leftIcon={<LockKeyholeIcon stroke={AUTH_INPUT_ICON_COLOR} />}

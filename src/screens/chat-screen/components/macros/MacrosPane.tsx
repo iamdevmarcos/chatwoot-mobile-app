@@ -18,6 +18,7 @@ import { ChevronLeft } from '@/svg-icons';
 import { Macro } from '@/types';
 import { useHaptic } from '@/utils';
 import { resolvesConversation } from '@/utils/macroUtils';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
 import { MacroList } from './MacroList';
@@ -60,8 +61,8 @@ export const MacrosPane = ({
       ).unwrap();
       showToast({ message: i18n.t('MACRO.EXECUTION_SUCCESS') });
       close();
-    } catch {
-      showToast({ message: i18n.t('MACRO.EXECUTION_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('MACRO.EXECUTION_ERROR'));
     } finally {
       setRunningId(null);
     }

@@ -18,10 +18,19 @@ import { selectSingleConversation } from '@/store/conversation/conversationSelec
 import { selectCurrentUserAccount } from '@/store/auth/authSelectors';
 import { useRequiredAttributes } from '@/screens/resolve-attributes/useRequiredAttributes';
 import { selectConversationsState } from '@/store/conversation/conversationSelectors';
-import { AddParticipant, CaretRight, MailIcon, PinIcon, TagGlyph, Trash, WarningIcon } from '@/svg-icons';
+import {
+  AddParticipant,
+  CaretRight,
+  MailIcon,
+  PinIcon,
+  TagGlyph,
+  Trash,
+  WarningIcon,
+} from '@/svg-icons';
 import type { ConversationStatus } from '@/types/common/ConversationStatus';
 import { useTailwind } from '@/theme/useTailwind';
 import { getStatusTypeIcon, useHaptic } from '@/utils';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
 import {
@@ -155,8 +164,8 @@ export const ConversationContextMenuSheet = ({
                 conversationActions.deleteConversation({ conversationId: conversation.id }),
               ).unwrap();
               showToast({ message: i18n.t('CONVERSATION.DELETE.SUCCESS') });
-            } catch {
-              showToast({ message: i18n.t('CONVERSATION.DELETE.ERROR') });
+            } catch (error) {
+              showRequestFailure(error, i18n.t('CONVERSATION.DELETE.ERROR'));
             }
           },
         },
@@ -171,7 +180,9 @@ export const ConversationContextMenuSheet = ({
 
       switch (key) {
         case 'mark_unread':
-          await dispatch(conversationActions.markMessagesUnread({ conversationId: conversation.id }));
+          await dispatch(
+            conversationActions.markMessagesUnread({ conversationId: conversation.id }),
+          );
           dismissMenu();
           return;
         case 'mark_read':
@@ -180,15 +191,19 @@ export const ConversationContextMenuSheet = ({
           return;
         case 'pin':
           try {
-            await dispatch(conversationActions.pinConversation({ conversationId: conversation.id })).unwrap();
+            await dispatch(
+              conversationActions.pinConversation({ conversationId: conversation.id }),
+            ).unwrap();
             showToast({ message: i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.PIN.SUCCESS') });
             dismissMenu();
           } catch (error) {
             const pinError = (error as { error?: string })?.error;
             if (pinError === 'PIN_LIMIT_REACHED') {
-              showToast({ message: i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.PIN.LIMIT_REACHED') });
+              showToast({
+                message: i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.PIN.LIMIT_REACHED'),
+              });
             } else {
-              showToast({ message: i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.PIN.FAILED') });
+              showRequestFailure(error, i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.PIN.FAILED'));
             }
           }
           return;
@@ -199,8 +214,8 @@ export const ConversationContextMenuSheet = ({
             ).unwrap();
             showToast({ message: i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.UNPIN.SUCCESS') });
             dismissMenu();
-          } catch {
-            showToast({ message: i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.UNPIN.FAILED') });
+          } catch (error) {
+            showRequestFailure(error, i18n.t('CONVERSATION.CARD_CONTEXT_MENU.API.UNPIN.FAILED'));
           }
           return;
         case 'resolved':
@@ -234,7 +249,15 @@ export const ConversationContextMenuSheet = ({
           return;
       }
     },
-    [changeStatus, conversation, deleteConversation, dispatch, dismissMenu, haptic, openSubmenuSheet],
+    [
+      changeStatus,
+      conversation,
+      deleteConversation,
+      dispatch,
+      dismissMenu,
+      haptic,
+      openSubmenuSheet,
+    ],
   );
 
   const handleDismiss = () => {
@@ -251,49 +274,49 @@ export const ConversationContextMenuSheet = ({
       <Sheet ref={sheetRef} autoSize onDismiss={handleDismiss}>
         <BottomSheetHeader headerText={headerText} />
         {conversation ? (
-        <View style={tailwind.style('py-1 pl-3')}>
-          {menuItems.map((item, index) => {
-            const icon = menuIcon(item.key);
-            const showDivider =
-              contextMenuSectionBreakAfter[item.key] && index !== menuItems.length - 1;
-            return (
-              <React.Fragment key={item.key}>
-                <Pressable
-                  onPress={() => void handleMenuPress(item.key)}
-                  style={tailwind.style('flex flex-row items-center')}>
-                  {icon ? (
-                    <Animated.View style={tailwind.style('w-6 items-center')}>
-                      <Icon icon={icon} size={24} />
-                    </Animated.View>
-                  ) : (
-                    <Animated.View style={tailwind.style('w-6')} />
-                  )}
-                  <Animated.View
-                    style={tailwind.style(
-                      'flex-1 ml-3 flex-row items-center justify-between py-[11px] pr-3',
-                      !showDivider && index !== menuItems.length - 1
-                        ? 'border-b-[1px] border-blackA-A3'
-                        : '',
-                    )}>
-                    <Animated.Text
+          <View style={tailwind.style('py-1 pl-3')}>
+            {menuItems.map((item, index) => {
+              const icon = menuIcon(item.key);
+              const showDivider =
+                contextMenuSectionBreakAfter[item.key] && index !== menuItems.length - 1;
+              return (
+                <React.Fragment key={item.key}>
+                  <Pressable
+                    onPress={() => void handleMenuPress(item.key)}
+                    style={tailwind.style('flex flex-row items-center')}>
+                    {icon ? (
+                      <Animated.View style={tailwind.style('w-6 items-center')}>
+                        <Icon icon={icon} size={24} />
+                      </Animated.View>
+                    ) : (
+                      <Animated.View style={tailwind.style('w-6')} />
+                    )}
+                    <Animated.View
                       style={tailwind.style(
-                        'text-base font-inter-420-20 leading-[21px] tracking-[0.16px]',
-                        item.destructive ? 'text-ruby-800' : 'text-gray-950',
+                        'flex-1 ml-3 flex-row items-center justify-between py-[11px] pr-3',
+                        !showDivider && index !== menuItems.length - 1
+                          ? 'border-b-[1px] border-blackA-A3'
+                          : '',
                       )}>
-                      {i18n.t(contextMenuI18nKey(item.key))}
-                    </Animated.Text>
-                    {item.hasSubmenu ? (
-                      <Icon icon={<CaretRight stroke="#858585" />} size={16} />
-                    ) : null}
-                  </Animated.View>
-                </Pressable>
-                {showDivider ? (
-                  <Animated.View style={tailwind.style('mx-3 my-1 border-b border-blackA-A3')} />
-                ) : null}
-              </React.Fragment>
-            );
-          })}
-        </View>
+                      <Animated.Text
+                        style={tailwind.style(
+                          'text-base font-inter-420-20 leading-[21px] tracking-[0.16px]',
+                          item.destructive ? 'text-ruby-800' : 'text-gray-950',
+                        )}>
+                        {i18n.t(contextMenuI18nKey(item.key))}
+                      </Animated.Text>
+                      {item.hasSubmenu ? (
+                        <Icon icon={<CaretRight stroke="#858585" />} size={16} />
+                      ) : null}
+                    </Animated.View>
+                  </Pressable>
+                  {showDivider ? (
+                    <Animated.View style={tailwind.style('mx-3 my-1 border-b border-blackA-A3')} />
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
+          </View>
         ) : null}
       </Sheet>
       <SnoozeOptionsSheet

@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon, LogoSpinner } from '@/components-next';
 import { ChevronLeft, CloseIcon, Overflow } from '@/svg-icons';
 import i18n from '@/i18n';
+import { connectivityMessage, isConnectivityError } from '@/utils/requestError';
 
 import { ChecklistGlyph, CommercialGlyph, ContactGlyph, ScriptsGlyph } from './sidePanelIcons';
 import type { SidePanelId } from './sidePanelTypes';
@@ -12,6 +13,7 @@ import type { SidePanelId } from './sidePanelTypes';
 const CODE_PATTERN = /^[A-Z0-9_]+$/;
 
 export const panelErrorText = (error: unknown, fallback: string) => {
+  if (isConnectivityError(error)) return connectivityMessage();
   if (error instanceof Error && error.message && !CODE_PATTERN.test(error.message)) {
     return error.message;
   }

@@ -9,6 +9,7 @@ import {
   pickProfilePhotoFromCamera,
   pickProfilePhotoFromLibrary,
 } from '@/utils/profileAvatarPicker';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
 type ProfileAvatarOptions = {
@@ -45,7 +46,7 @@ export function useProfileAvatar(avatarUrl?: string, options?: ProfileAvatarOpti
         return;
       }
       setLocalPreviewUri(null);
-      showToast({ message: i18n.t('SETTINGS.PROFILE_PICTURE_ERROR') });
+      showRequestFailure(result.payload, i18n.t('SETTINGS.PROFILE_PICTURE_ERROR'));
     },
     [deferUpload, dispatch],
   );
@@ -66,7 +67,7 @@ export function useProfileAvatar(avatarUrl?: string, options?: ProfileAvatarOpti
       showToast({ message: i18n.t('SETTINGS.PROFILE_PICTURE_REMOVE_SUCCESS') });
       return;
     }
-    showToast({ message: i18n.t('SETTINGS.PROFILE_PICTURE_ERROR') });
+    showRequestFailure(result.payload, i18n.t('SETTINGS.PROFILE_PICTURE_ERROR'));
   }, [discardStagedPhoto, dispatch, stagedAvatar]);
 
   const confirmRemovePhoto = useCallback(() => {

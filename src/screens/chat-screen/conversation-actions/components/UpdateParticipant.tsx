@@ -13,6 +13,7 @@ import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/
 import { selectSelectedConversation } from '@/store/conversation/conversationSelectedSlice';
 import { isAssignableAgentFetching } from '@/store/assignable-agent/assignableAgentSelectors';
 import { isConversationParticipantsFetching } from '@/store/conversation-participant/conversationParticipantSelectors';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import i18n from '@/i18n';
 import { CONVERSATION_EVENTS } from '@/constants/analyticsEvents';
@@ -103,8 +104,8 @@ const ParticipantStack = ({
         showToast({
           message: i18n.t('CONVERSATION.PARTICIPANT_CHANGE'),
         });
-      } catch {
-        showToast({ message: i18n.t('ERRORS.COMMON_ERROR') });
+      } catch (error) {
+        showRequestFailure(error, i18n.t('ERRORS.COMMON_ERROR'));
       }
     }
   };

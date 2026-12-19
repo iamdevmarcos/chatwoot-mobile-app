@@ -9,6 +9,7 @@ import { Agent } from '@/types';
 import i18n from '@/i18n';
 import { useAppDispatch } from '@/hooks';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import AnalyticsHelper from '@/utils/analyticsUtils';
 import { CONVERSATION_EVENTS } from '@/constants/analyticsEvents';
@@ -111,8 +112,8 @@ export const AddParticipantList = (props: AddParticipantListProps) => {
       await dispatch(conversationParticipantActions.update({ conversationId, userIds })).unwrap();
       AnalyticsHelper.track(CONVERSATION_EVENTS.PARTICIPANT_CHANGED);
       showToast({ message: i18n.t('CONVERSATION.PARTICIPANT_CHANGE') });
-    } catch {
-      showToast({ message: i18n.t('ERRORS.COMMON_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('ERRORS.COMMON_ERROR'));
     } finally {
       isRemovingParticipantRef.current = false;
       setIsRemovingParticipant(false);

@@ -1,3 +1,6 @@
+import { AxiosError } from 'axios';
+
+import i18n from '@/i18n';
 import {
   checklistHasDetails,
   completedChecklistCount,
@@ -157,6 +160,9 @@ describe('side panel logic', () => {
     );
     expect(readApiError({ response: { data: { message: 'Negado' } } }, 'FALLBACK')).toBe('Negado');
     expect(readApiError(new Error('offline'), 'FALLBACK')).toBe('FALLBACK');
+    expect(readApiError(new AxiosError('Network Error'), 'FALLBACK')).toBe(
+      i18n.t('ERRORS.NETWORK'),
+    );
     expect(readApiError({ response: { data: null } }, 'FALLBACK')).toBe('FALLBACK');
   });
 });

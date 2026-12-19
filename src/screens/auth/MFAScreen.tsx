@@ -18,6 +18,7 @@ import { resetAuth, clearAuthError } from '@/store/auth/authSlice';
 import { selectInstallationUrl } from '@/store/settings/settingsSelectors';
 import i18n from '@/i18n';
 import { useLoginTransition } from './login-transition/LoginTransition';
+import { isConnectivityError } from '@/utils/requestError';
 import { showMfaSetupRequiredAlert } from './utils/mfaSetupRequiredAlert';
 
 const MFAScreen = () => {
@@ -119,7 +120,8 @@ const MFAScreen = () => {
         showMfaSetupRequiredAlert(installationUrl);
         navigation.goBack();
       }
-    } catch {
+    } catch (failure) {
+      if (isConnectivityError(failure)) return;
       verificationStatus.value = 'wrong';
       setIsCodeWrong(true);
       shake();

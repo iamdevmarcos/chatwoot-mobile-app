@@ -11,6 +11,7 @@ import { addContact } from '@/store/contact/contactSlice';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import type { ImageMetadata, Message } from '@/types';
 import { unixTimestampToReadableTime } from '@/utils';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
 import { DeliveryStatus } from './DeliveryStatus';
@@ -51,8 +52,8 @@ export const ContactBubble = ({ attachment, item, showMeta }: ContactBubbleProps
         showToast({ message: i18n.t('CONVERSATION.SAVE_CONTACT_SUCCESS') });
       }
       navigation.dispatch(StackActions.push('ContactDetails', { contactId: result.contact.id }));
-    } catch {
-      showToast({ message: i18n.t('CONVERSATION.SAVE_CONTACT_ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('CONVERSATION.SAVE_CONTACT_ERROR'));
     } finally {
       setSaving(false);
     }

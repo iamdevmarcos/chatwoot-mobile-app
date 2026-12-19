@@ -31,6 +31,7 @@ import { IOS_DESIGN, useHaptic, useSideTabBarLayout, useTabBarHeight } from '@/u
 import AnalyticsHelper from '@/utils/analyticsUtils';
 import { PROFILE_EVENTS } from '@/constants/analyticsEvents';
 import { openURL } from '@/utils/urlUtils';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
 import { BRAND_LINKS, storeListingUrl } from './brandLinks';
@@ -120,7 +121,7 @@ const SettingsScreen = () => {
       }),
     )
       .unwrap()
-      .catch(() => showToast({ message: i18n.t('SETTINGS.AVAILABILITY_ERROR') }))
+      .catch(error => showRequestFailure(error, i18n.t('SETTINGS.AVAILABILITY_ERROR')))
       .finally(() => setPendingAvailability(null));
   };
 

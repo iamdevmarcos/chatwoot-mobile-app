@@ -22,7 +22,7 @@ import type {
   SsoAuthResponse,
 } from './authTypes';
 import { handleApiError, localizeProfileError, readApiMessage } from './authUtils';
-import { showToast } from '@/utils/toastUtils';
+import { showRequestFailure } from '@/utils/requestError';
 import I18n from '@/i18n';
 
 const createAuthThunk = <TResponse, TPayload>(
@@ -78,11 +78,10 @@ export const authActions = {
       try {
         return await AuthService.updateProfile(payload);
       } catch (error) {
-        const message = localizeProfileError(
-          readApiMessage(error),
-          I18n.t('SETTINGS.PROFILE_UPDATE_ERROR'),
+        const message = showRequestFailure(
+          error,
+          localizeProfileError(readApiMessage(error), I18n.t('SETTINGS.PROFILE_UPDATE_ERROR')),
         );
-        showToast({ message });
         return rejectWithValue({ success: false, errors: [message] });
       }
     },
@@ -94,11 +93,10 @@ export const authActions = {
       try {
         return await AuthService.updatePassword(payload);
       } catch (error) {
-        const message = localizeProfileError(
-          readApiMessage(error),
-          I18n.t('SETTINGS.PASSWORD_UPDATE_ERROR'),
+        const message = showRequestFailure(
+          error,
+          localizeProfileError(readApiMessage(error), I18n.t('SETTINGS.PASSWORD_UPDATE_ERROR')),
         );
-        showToast({ message });
         return rejectWithValue({ success: false, errors: [message] });
       }
     },

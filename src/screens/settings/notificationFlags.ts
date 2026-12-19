@@ -2,6 +2,7 @@ import type {
   NotificationInboxPreferenceChange,
   NotificationPreferenceAccount,
 } from '@/store/settings/settingsTypes';
+import { isConnectivityError } from '@/utils/requestError';
 
 export const SETTINGS_PUSH_FLAGS = {
   newConversation: 'push_conversation_creation',
@@ -127,7 +128,8 @@ export function orderedPreferenceAccounts(
 export async function keepPreviousOnFailure<T>(previous: T, request: () => Promise<T>): Promise<T> {
   try {
     return await request();
-  } catch {
+  } catch (error) {
+    if (isConnectivityError(error)) throw error;
     return previous;
   }
 }

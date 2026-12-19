@@ -77,6 +77,7 @@ import AnalyticsHelper from '@/utils/analyticsUtils';
 import { importPastedItems } from '@/utils/composerPaste';
 import { attachmentUploadLimit } from '@/utils/conversationMediaPicker';
 import { subscribeComposerPaste } from '@/utils/composerPasteNative';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import i18n from '@/i18n';
 import { CONVERSATION_EVENTS } from '@/constants/analyticsEvents';
@@ -348,7 +349,7 @@ const BottomSheetContent = () => {
     copilotAbortRef.current = promise;
     promise.unwrap().catch((err: { name?: string }) => {
       if (err?.name === 'AbortError') return;
-      showToast({ message: i18n.t('COPILOT.GENERATION_FAILED') });
+      showRequestFailure(err, i18n.t('COPILOT.GENERATION_FAILED'));
     });
   };
 
@@ -366,7 +367,7 @@ const BottomSheetContent = () => {
     copilotAbortRef.current = promise;
     promise.unwrap().catch((err: { name?: string }) => {
       if (err?.name === 'AbortError') return;
-      showToast({ message: i18n.t('COPILOT.GENERATION_FAILED') });
+      showRequestFailure(err, i18n.t('COPILOT.GENERATION_FAILED'));
     });
   };
 
@@ -388,7 +389,7 @@ const BottomSheetContent = () => {
       copilotAbortRef.current = promise;
       promise.unwrap().catch((err: { name?: string }) => {
         if (err?.name === 'AbortError') return;
-        showToast({ message: i18n.t('COPILOT.FOLLOW_UP_FAILED') });
+        showRequestFailure(err, i18n.t('COPILOT.FOLLOW_UP_FAILED'));
       });
       setCopilotFollowUpText('');
     }

@@ -1,3 +1,5 @@
+import { AxiosError } from 'axios';
+
 import type { NotificationPreferenceAccount } from '@/store/settings/settingsTypes';
 
 import {
@@ -205,5 +207,15 @@ describe('keepPreviousOnFailure', () => {
         throw new Error('offline');
       }),
     ).resolves.toBe(previous);
+  });
+
+  it('rejects when the phone cannot reach the server', async () => {
+    const previous = preferenceAccount({ push_enabled: true });
+
+    await expect(
+      keepPreviousOnFailure(previous, async () => {
+        throw new AxiosError('Network Error');
+      }),
+    ).rejects.toBeInstanceOf(AxiosError);
   });
 });

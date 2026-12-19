@@ -1,11 +1,11 @@
-import { showToast } from '@/utils/toastUtils';
+import { showRequestFailure } from '@/utils/requestError';
 import I18n from '@/i18n';
 import { URL_TYPE } from '@/constants/url';
 
 export const handleApiError = (error: unknown, customErrorMsg?: string) => {
-  const errorMessage = error instanceof Error ? error.message : I18n.t('CONFIGURE_URL.ERROR');
-  showToast({ message: errorMessage });
-  return errorMessage;
+  const fallback =
+    error instanceof Error ? error.message : customErrorMsg || I18n.t('CONFIGURE_URL.ERROR');
+  return showRequestFailure(error, fallback);
 };
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;

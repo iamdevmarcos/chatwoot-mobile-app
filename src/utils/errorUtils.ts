@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/react-native';
 import { Alert } from 'react-native';
 
 import i18n from '../i18n';
+import { connectivityMessage, isConnectivityError } from './requestError';
 
 interface ErrorHandler {
   (e: Error, isFatal: boolean): void;
@@ -16,6 +17,7 @@ interface ErrorHandler {
  * message crashes the process.
  */
 export const errorMessage = (error: unknown): string => {
+  if (isConnectivityError(error)) return connectivityMessage();
   if (error instanceof Error) {
     return error.message;
   }

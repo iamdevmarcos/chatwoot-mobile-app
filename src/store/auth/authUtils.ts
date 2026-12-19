@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import { showToast } from '@/utils/toastUtils';
+import { connectivityMessage, isConnectivityError, showRequestFailure } from '@/utils/requestError';
 import I18n from '@/i18n';
 import type { ApiErrorResponse } from './authTypes';
 
@@ -23,6 +24,11 @@ export function localizeProfileError(serverMessage: string | undefined, fallback
 }
 
 export const handleApiError = (error: unknown, customErrorMsg?: string) => {
+  if (isConnectivityError(error)) {
+    const message = showRequestFailure(error, connectivityMessage());
+    return { success: false, errors: [message] };
+  }
+
   const { response } = error as AxiosError<ApiErrorResponse>;
 
   // Handle specific error responses (401, 400, etc.)

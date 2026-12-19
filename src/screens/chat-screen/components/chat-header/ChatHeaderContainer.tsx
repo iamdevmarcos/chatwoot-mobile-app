@@ -3,6 +3,7 @@ import { Alert, ImageSourcePropType } from 'react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import { useChatWindowContext } from '@/context';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import i18n from '@/i18n';
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -174,8 +175,8 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
               await dispatch(conversationActions.deleteConversation({ conversationId })).unwrap();
               showToast({ message: i18n.t('CONVERSATION.DELETE.SUCCESS') });
               handleBackPress();
-            } catch {
-              showToast({ message: i18n.t('CONVERSATION.DELETE.ERROR') });
+            } catch (error) {
+              showRequestFailure(error, i18n.t('CONVERSATION.DELETE.ERROR'));
             }
           },
         },

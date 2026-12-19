@@ -8,6 +8,7 @@ import { useAppDispatch } from '@/hooks';
 import i18n from '@/i18n';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import type { Conversation } from '@/types';
+import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 import { useTailwind } from '@/theme/useTailwind';
 
@@ -67,8 +68,8 @@ export const TranscriptSheet = ({ conversation, visible, onClose }: TranscriptSh
       ).unwrap();
       showToast({ message: i18n.t('CONVERSATION.TRANSCRIPT.SUCCESS') });
       onClose();
-    } catch {
-      showToast({ message: i18n.t('CONVERSATION.TRANSCRIPT.ERROR') });
+    } catch (error) {
+      showRequestFailure(error, i18n.t('CONVERSATION.TRANSCRIPT.ERROR'));
     } finally {
       setSubmitting(false);
     }
