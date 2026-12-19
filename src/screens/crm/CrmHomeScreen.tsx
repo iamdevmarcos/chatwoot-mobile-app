@@ -1,35 +1,55 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAppSelector } from '@/hooks';
+import { Icon } from '@/components-next';
+import { type SheetRef } from '@/components-next/common/sheet/Sheet';
+import { useAppDispatch, useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { selectCurrentUserAccount, selectUser } from '@/store/auth/authSelectors';
+import { AccountMark } from '@/screens/settings/account-switcher/AccountMark';
+import { AccountSwitcherSheet } from '@/screens/settings/account-switcher/AccountSwitcherSheet';
+import { useAccountSessions } from '@/screens/settings/account-switcher/useAccountSessions';
+import {
+  selectAccounts,
+  selectCurrentUserAccount,
+  selectCurrentUserAccountId,
+  selectUser,
+} from '@/store/auth/authSelectors';
+import { workspaceIsOpen } from '@/store/sessions/sessionRegistry';
+import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
+import { CaretBottomSmall } from '@/svg-icons';
+import type { Account } from '@/types/Account';
 import { useHaptic, useTabBarHeight } from '@/utils';
+import { switchAccount } from '@/utils/accountUtils';
+import { showToast } from '@/utils/toastUtils';
 
 import {
+  chartStageFilter,
   cumulativeCounts,
-  dailyCounts,
   dashboardQuery,
   hasCrmAdminAccess,
-  periodMonth,
+  inboxesForFilter,
+  isOfficialWhatsappInbox,
+  periodRangeLabel,
+  scopedDailyCounts,
   toggleStageFilter,
 } from './crmModel';
 import { fetchCrmDashboard } from './crmService';
-import { ChevronRightIcon } from './components/crmIcons';
 import {
   CRM_TONES,
   CrmMessage,
   DashboardSkeleton,
-  FilterChip,
   ScalePressable,
   SectionTitle,
   StageChart,
 } from './components/crmUi';
+import { PeriodSegment } from './components/PeriodSegment';
+import { CheckIcon, ChevronRightIcon } from './components/crmIcons';
+import { hexTint } from './colorModel';
 import type { CrmDashboard, DashboardInbox, DashboardPeriod } from './crmTypes';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 
@@ -43,13 +63,19 @@ const CrmHomeScreen = () => {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
   const haptic = useHaptic();
+  const dispatch = useAppDispatch();
   const account = useAppSelector(selectCurrentUserAccount);
+  const accountId = useAppSelector(selectCurrentUserAccountId);
+  const workspaces = useAppSelector(selectAccounts) ?? [];
   const user = useAppSelector(selectUser);
   const isAdmin = hasCrmAdminAccess(account?.role, user?.type);
   const navigation = useNavigation<NativeStackNavigationProp<CrmStackParamList>>();
+  const accountSheet = useRef<SheetRef>(null);
+  const { active, activeExpired } = useAccountSessions();
   const [dashboard, setDashboard] = useState<CrmDashboard | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [period, setPeriod] = useState<DashboardPeriod>('month');
+  const [inboxId, setInboxId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -79,12 +105,49 @@ const CrmHomeScreen = () => {
     }, [load, period]),
   );
 
+  useEffect(() => {
+    setInboxId(null);
+    setSelected([]);
+  }, [accountId]);
+
   const locale = i18n.locale.replace('_', '-');
-  const counts = dashboard ? dailyCounts(dashboard.newOpportunities, selected) : [];
-  const scope =
-    period === 'month' && dashboard
-      ? periodMonth(dashboard.period.start, locale)
-      : periodLabel(period).toLowerCase();
+  const activeInboxId =
+    dashboard && inboxId != null && dashboard.inboxes.some(inbox => inbox.id === inboxId)
+      ? inboxId
+      : null;
+  const visibleInboxes = dashboard ? inboxesForFilter(dashboard.inboxes, activeInboxId) : [];
+  const chartFilter = dashboard
+    ? chartStageFilter(dashboard.inboxes, activeInboxId, selected)
+    : { stageIds: selected, scoped: false };
+  const counts = dashboard
+    ? scopedDailyCounts(dashboard.newOpportunities, chartFilter.stageIds, chartFilter.scoped)
+    : [];
+  const range = dashboard
+    ? periodRangeLabel(dashboard.period.start, dashboard.period.end, locale)
+    : '';
+  const scope = range || periodLabel(period).toLowerCase();
+
+  const accountName = account?.name || i18n.t('SETTINGS.ACCOUNTS');
+  const inboxLabel =
+    visibleInboxes.length === 1
+      ? visibleInboxes[0].name
+      : (visibleInboxes.find(inbox => inbox.id === activeInboxId)?.name ??
+        i18n.t('CRM.INBOX_ALL_HINT'));
+
+  const openAccountScreen = (screen: 'Accounts' | 'AddAccount', params?: { email: string }) => {
+    accountSheet.current?.dismiss();
+    navigation.getParent()?.navigate('Settings', { screen, params });
+  };
+
+  const onPickWorkspace = (workspace: Account) => {
+    if (!workspaceIsOpen(workspace)) {
+      showToast({ message: i18n.t('SETTINGS.ACCOUNTS_WORKSPACE_SUSPENDED') });
+      return;
+    }
+    if (Number(workspace.id) === Number(accountId) || switchAccount(dispatch, workspace.id)) {
+      accountSheet.current?.dismiss();
+    }
+  };
 
   const openBoard = (inbox: DashboardInbox, boardId?: number) => {
     haptic?.();
@@ -98,149 +161,218 @@ const CrmHomeScreen = () => {
   };
 
   return (
-    <ScrollView
-      style={[tailwind.style('flex-1'), { backgroundColor: palette.canvas }]}
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: tabBarHeight + 28 }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => {
-            setRefreshing(true);
-            void load(period);
-          }}
-          tintColor={palette.ink}
-        />
-      }>
-      <View style={tailwind.style('px-4 pb-1')}>
-        <Text
-          style={[tailwind.style('text-[32px] font-inter-semibold-20'), { color: palette.ink }]}>
-          {i18n.t('CRM.TITLE')}
-        </Text>
-        <Text
-          style={[tailwind.style('text-sm font-inter-normal-20 mt-0.5'), { color: palette.muted }]}>
-          {i18n.t(isAdmin ? 'CRM.SCOPE_ALL' : 'CRM.SCOPE_MINE', { period: scope })}
-        </Text>
-      </View>
-
+    <View style={[tailwind.style('flex-1'), { backgroundColor: palette.canvas }]}>
       <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tailwind.style('px-4 pt-3')}>
-        {PERIODS.map(item => (
-          <FilterChip
-            key={item}
-            testID="crm-period"
-            label={periodLabel(item)}
-            selected={item === period}
-            onPress={() => {
-              if (item === period) return;
-              haptic?.();
-              setPeriod(item);
+        style={tailwind.style('flex-1')}
+        contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: tabBarHeight + 28 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void load(period);
             }}
+            tintColor={palette.ink}
           />
-        ))}
-      </ScrollView>
+        }>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t('SETTINGS.ACCOUNTS')}
+          testID="crm-account-switcher"
+          onPress={() => {
+            haptic?.();
+            accountSheet.current?.present();
+          }}
+          style={{
+            alignSelf: 'flex-start',
+            marginTop: 8,
+            marginHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 4,
+            paddingRight: 6,
+          }}>
+          <AccountMark
+            name={accountName}
+            expired={activeExpired}
+            size={28}
+            fill={palette.field}
+            ink={palette.ink}
+            ring={palette.canvas}
+          />
+          <View style={{ marginLeft: 8, maxWidth: 240 }}>
+            <Text
+              numberOfLines={1}
+              style={{ color: palette.ink, fontSize: 15, fontFamily: 'Inter-500-24' }}>
+              {accountName}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{ color: palette.muted, fontSize: 13, fontFamily: 'Inter-400-20' }}>
+              {inboxLabel}
+            </Text>
+          </View>
+          <Icon
+            icon={<CaretBottomSmall fill={palette.muted} />}
+            size={10}
+            style={{ marginLeft: 6 }}
+          />
+        </Pressable>
+        {activeExpired ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              if (active?.user.email) {
+                openAccountScreen('AddAccount', { email: active.user.email });
+              }
+            }}
+            style={{
+              marginTop: 8,
+              marginHorizontal: 16,
+              borderRadius: 12,
+              backgroundColor: palette.isDark ? '#3A2E12' : '#FFF6E0',
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}>
+            <Text style={{ flex: 1, color: palette.ink, fontSize: 14, fontFamily: 'Inter-420-20' }}>
+              {i18n.t('SETTINGS.ACCOUNTS_BANNER')}
+            </Text>
+            <Text style={{ color: palette.ink, fontSize: 14, fontFamily: 'Inter-500-24' }}>
+              {i18n.t('SETTINGS.ACCOUNTS_RELOGIN')}
+            </Text>
+          </Pressable>
+        ) : null}
 
-      <ScalePressable
-        testID="crm-scheduled"
-        accessibilityRole="button"
-        onPress={() => {
-          haptic?.();
-          navigation.navigate('ScheduledActions');
-        }}
-        style={[
-          tailwind.style('mx-4 mt-4 rounded-2xl px-4 py-3 flex-row items-center'),
-          { backgroundColor: palette.field },
-        ]}>
-        <View style={tailwind.style('flex-1')}>
-          <Text style={[tailwind.style('text-base font-inter-medium-24'), { color: palette.ink }]}>
-            {i18n.t('CRM.SCHEDULED')}
+        <View style={tailwind.style('px-4 pb-1 mt-3')}>
+          <Text
+            style={[tailwind.style('text-[32px] font-inter-semibold-20'), { color: palette.ink }]}>
+            {i18n.t('CRM.TITLE')}
           </Text>
           <Text
             style={[
               tailwind.style('text-sm font-inter-normal-20 mt-0.5'),
               { color: palette.muted },
             ]}>
-            {i18n.t('CRM.SCHEDULED_HINT')}
+            {i18n.t(isAdmin ? 'CRM.SCOPE_ALL' : 'CRM.SCOPE_MINE', { period: scope })}
           </Text>
         </View>
-        <ChevronRightIcon color={palette.subtle} />
-      </ScalePressable>
 
-      {loading && !dashboard ? (
-        <>
-          <SectionTitle title={i18n.t('CRM.BY_STAGE')} />
-          <DashboardSkeleton />
-        </>
-      ) : null}
-
-      {error && !dashboard ? (
-        <CrmMessage
-          title={error}
-          action={i18n.t('CRM.RETRY')}
-          onAction={() => {
-            setLoading(true);
-            void load(period);
-          }}
-        />
-      ) : null}
-
-      {dashboard && dashboard.inboxes.length === 0 ? (
-        <CrmMessage title={i18n.t('CRM.EMPTY')} body={i18n.t('CRM.EMPTY_BODY')} />
-      ) : null}
-
-      {dashboard && dashboard.inboxes.length > 0 ? (
-        <SectionTitle title={i18n.t('CRM.BY_STAGE')} />
-      ) : null}
-
-      {dashboard?.inboxes.map(inbox => (
-        <InboxCard
-          key={inbox.id}
-          inbox={inbox}
-          selected={selected}
-          onToggle={stageId => {
+        <PeriodSegment
+          periods={PERIODS}
+          value={period}
+          onChange={item => {
+            if (item === period) return;
             haptic?.();
-            setSelected(current => toggleStageFilter(current, stageId));
+            setPeriod(item);
           }}
-          onOpen={boardId => openBoard(inbox, boardId)}
         />
-      ))}
 
-      {dashboard ? (
-        <>
-          <SectionTitle
-            title={i18n.t('CRM.NEW')}
-            right={
-              selected.length ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={() => {
-                    haptic?.();
-                    setSelected([]);
-                  }}>
-                  <Text
-                    style={[
-                      tailwind.style('text-sm font-inter-medium-24'),
-                      { color: palette.check },
-                    ]}>
-                    {i18n.t('CRM.CLEAR')}
-                  </Text>
-                </Pressable>
-              ) : undefined
-            }
+        {loading && !dashboard ? (
+          <>
+            <SectionTitle title={i18n.t('CRM.BY_STAGE')} />
+            <DashboardSkeleton />
+          </>
+        ) : null}
+
+        {error && !dashboard ? (
+          <CrmMessage
+            title={error}
+            action={i18n.t('CRM.RETRY')}
+            onAction={() => {
+              setLoading(true);
+              void load(period);
+            }}
           />
-          <View style={tailwind.style('mx-4')}>
-            <StageChart
-              values={cumulativeCounts(counts)}
-              total={counts.reduce((sum, count) => sum + count, 0)}
+        ) : null}
+
+        {dashboard && dashboard.inboxes.length === 0 ? (
+          <CrmMessage title={i18n.t('CRM.EMPTY')} body={i18n.t('CRM.EMPTY_BODY')} />
+        ) : null}
+
+        {dashboard && visibleInboxes.length === 0 && activeInboxId != null ? (
+          <CrmMessage title={i18n.t('CRM.INBOX_EMPTY')} />
+        ) : null}
+
+        {visibleInboxes.length > 0 ? <SectionTitle title={i18n.t('CRM.BY_STAGE')} /> : null}
+
+        {visibleInboxes.map(inbox => (
+          <InboxCard
+            key={inbox.id}
+            inbox={inbox}
+            selected={selected}
+            onToggle={stageId => {
+              haptic?.();
+              setSelected(current => toggleStageFilter(current, stageId));
+            }}
+            onOpen={boardId => openBoard(inbox, boardId)}
+          />
+        ))}
+
+        {dashboard ? (
+          <>
+            <SectionTitle
+              title={i18n.t('CRM.NEW')}
+              right={
+                selected.length ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => {
+                      haptic?.();
+                      setSelected([]);
+                    }}>
+                    <Text
+                      style={[
+                        tailwind.style('text-sm font-inter-medium-24'),
+                        { color: palette.check },
+                      ]}>
+                      {i18n.t('CRM.CLEAR')}
+                    </Text>
+                  </Pressable>
+                ) : undefined
+              }
             />
-          </View>
-        </>
-      ) : null}
-    </ScrollView>
+            <View style={tailwind.style('mx-4')}>
+              <StageChart
+                values={cumulativeCounts(counts)}
+                counts={counts}
+                dates={dashboard.newOpportunities.map(day => day.date)}
+                total={counts.reduce((sum, count) => sum + count, 0)}
+              />
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+      <AccountSwitcherSheet
+        name="crm-account-switcher"
+        sheetRef={accountSheet}
+        workspaces={workspaces}
+        activeAccountId={accountId}
+        onPick={onPickWorkspace}
+        onManage={() => openAccountScreen('Accounts')}
+        inboxes={(dashboard?.inboxes ?? []).map(inbox => ({
+          id: inbox.id,
+          name: inbox.name,
+          official: isOfficialWhatsappInbox(inbox.provider),
+        }))}
+        activeInboxId={activeInboxId}
+        onPickInbox={nextId => {
+          haptic?.();
+          setSelected([]);
+          setInboxId(nextId);
+          accountSheet.current?.dismiss();
+        }}
+      />
+    </View>
   );
 };
+
+const TINT_LIGHT = 0.1;
+const TINT_DARK = 0.2;
+const DISABLED_OPACITY = 0.6;
+const CHEVRON_SIZE = 16;
 
 const InboxCard = ({
   inbox,
@@ -255,45 +387,91 @@ const InboxCard = ({
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
+  const [officialHint, setOfficialHint] = useState(false);
+  const official = isOfficialWhatsappInbox(inbox.provider);
+  const officialLabel = i18n.t('CRM.OFFICIAL_WHATSAPP');
   const boards = inbox.boards.length ? inbox.boards : [{ id: 0, name: '' }];
+  const singleBoard = boards.length === 1;
+  const boardNames = inbox.boards
+    .map(board => board.name)
+    .filter(Boolean)
+    .join(' · ');
+  const tint = palette.isDark ? TINT_DARK : TINT_LIGHT;
 
   return (
     <View
       testID="crm-inbox"
       style={[
-        tailwind.style('mx-4 mb-3 rounded-3xl p-4'),
+        tailwind.style('mx-4 mb-3 rounded-[20px] p-4'),
         {
           backgroundColor: palette.canvas,
           borderColor: palette.hairline,
           borderWidth: 1,
-          opacity: inbox.kanbanEnabled ? 1 : 0.6,
+          opacity: inbox.kanbanEnabled ? 1 : DISABLED_OPACITY,
         },
       ]}>
-      <View style={tailwind.style('flex-row items-center mb-3')}>
+      <View style={tailwind.style('flex-row items-start mb-4')}>
         <View style={tailwind.style('flex-1 mr-3')}>
+          <View style={tailwind.style('flex-row items-center')}>
+            <Text
+              numberOfLines={1}
+              style={[
+                tailwind.style('text-[17px] font-inter-semibold-20'),
+                { color: palette.ink, flexShrink: 1 },
+              ]}>
+              {inbox.name}
+            </Text>
+            {official ? (
+              <Pressable
+                testID="crm-official-api"
+                accessibilityRole="button"
+                accessibilityLabel={officialLabel}
+                accessibilityState={{ expanded: officialHint }}
+                hitSlop={8}
+                onPress={() => setOfficialHint(open => !open)}
+                style={tailwind.style('ml-1')}>
+                <BadgeCheckIcon size={15} color={palette.muted} />
+              </Pressable>
+            ) : null}
+          </View>
+          {official && officialHint ? (
+            <Text
+              style={[
+                tailwind.style('text-xs font-inter-normal-20 mt-1'),
+                { color: palette.muted },
+              ]}>
+              {officialLabel}
+            </Text>
+          ) : null}
           <Text
             numberOfLines={1}
-            style={[tailwind.style('text-base font-inter-semibold-20'), { color: palette.ink }]}>
-            {inbox.name}
-          </Text>
-          <Text
             style={[
-              tailwind.style('text-xs font-inter-normal-20 mt-0.5'),
+              tailwind.style('text-[13px] font-inter-normal-20 mt-0.5'),
               { color: palette.muted },
             ]}>
             {inbox.kanbanEnabled
-              ? i18n.t('CRM.INBOX_TOTAL', { count: inbox.total })
+              ? boardNames || i18n.t('CRM.INBOX_TOTAL', { count: inbox.total })
               : i18n.t('CRM.KANBAN_DISABLED', { inbox: inbox.name })}
           </Text>
         </View>
-        <Text style={[tailwind.style('text-2xl font-inter-semibold-20'), { color: palette.ink }]}>
-          {inbox.total}
-        </Text>
+        <View style={tailwind.style('items-end')}>
+          <Text
+            style={[
+              tailwind.style('text-[28px] leading-[32px] font-inter-semibold-20'),
+              { color: palette.ink, fontVariant: ['tabular-nums'] },
+            ]}>
+            {inbox.total}
+          </Text>
+          <Text style={[tailwind.style('text-xs font-inter-normal-20'), { color: palette.muted }]}>
+            {i18n.t('CRM.IN_PERIOD')}
+          </Text>
+        </View>
       </View>
 
       <View style={tailwind.style('flex-row flex-wrap -mr-2')}>
         {inbox.stages.map(stage => {
           const active = selected.includes(String(stage.id));
+          const filled = stage.count > 0;
           return (
             <View key={stage.id} style={[{ width: '50%' }, tailwind.style('pr-2 mb-2')]}>
               <ScalePressable
@@ -303,11 +481,13 @@ const InboxCard = ({
                 accessibilityLabel={i18n.t('CRM.FILTER_STAGE', { stage: stage.name })}
                 onPress={() => onToggle(stage.id)}
                 style={[
-                  tailwind.style('rounded-2xl px-3 py-2.5'),
+                  tailwind.style('rounded-[14px] px-3 pt-2.5 pb-3'),
                   {
-                    backgroundColor: active ? CRM_TONES.neonTint : palette.field,
+                    backgroundColor: filled
+                      ? hexTint(stage.color, tint, palette.field)
+                      : palette.field,
                     borderColor: active ? palette.check : 'transparent',
-                    borderWidth: 1,
+                    borderWidth: 1.5,
                   },
                 ]}>
                 <View style={tailwind.style('flex-row items-center')}>
@@ -325,11 +505,15 @@ const InboxCard = ({
                     ]}>
                     {stage.name}
                   </Text>
+                  {active ? <CheckIcon color={palette.check} size={CHEVRON_SIZE - 2} /> : null}
                 </View>
                 <Text
                   style={[
-                    tailwind.style('text-xl font-inter-semibold-20 mt-1'),
-                    { color: palette.ink },
+                    tailwind.style('text-[22px] leading-[28px] font-inter-semibold-20 mt-1'),
+                    {
+                      color: filled ? palette.ink : palette.subtle,
+                      fontVariant: ['tabular-nums'],
+                    },
                   ]}>
                   {stage.count}
                 </Text>
@@ -348,16 +532,20 @@ const InboxCard = ({
               accessibilityLabel={i18n.t('CRM.OPEN_BOARD', { inbox: board.name || inbox.name })}
               onPress={() => onOpen(board.id || undefined)}
               style={[
-                tailwind.style('mt-1 h-11 rounded-xl flex-row items-center justify-center'),
-                { backgroundColor: palette.ink },
+                tailwind.style('mt-2 h-12 rounded-full flex-row items-center justify-center'),
+                { backgroundColor: CRM_TONES.neon },
               ]}>
               <Text
                 numberOfLines={1}
-                style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.canvas }]}>
-                {board.name
-                  ? i18n.t('CRM.OPEN_KANBAN_BOARD', { board: board.name })
-                  : i18n.t('CRM.OPEN_KANBAN')}
+                style={[
+                  tailwind.style('text-[15px] font-inter-semibold-20 mr-1'),
+                  { color: CRM_TONES.neonInk },
+                ]}>
+                {singleBoard || !board.name
+                  ? i18n.t('CRM.OPEN_KANBAN')
+                  : i18n.t('CRM.OPEN_KANBAN_BOARD', { board: board.name })}
               </Text>
+              <ChevronRightIcon color={CRM_TONES.neonInk} size={CHEVRON_SIZE} />
             </ScalePressable>
           ))
         : null}

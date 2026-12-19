@@ -12,7 +12,7 @@ export type CrmStackParamList = {
   CrmHome: undefined;
   Kanban: { inboxId: number; inboxName: string; stageId?: number; boardId?: number };
   Opportunity: { opportunityId: number; targetStageId?: number };
-  CreateOpportunity: { columnId: number; columnName: string; inboxName: string };
+  CreateOpportunity: { boardId: number; columnId: number; inboxId: number; inboxName: string };
   Archived: { boardId: number; inboxName: string };
   ScheduledActions: undefined;
 };

@@ -8,7 +8,7 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 
 import { formatMoney, opportunityDetailLine, primaryConversation, waitingClock } from '../crmModel';
 import type { CrmOpportunity } from '../crmTypes';
-import { CalendarIcon, LockIcon, MoreIcon, SparkIcon } from './crmIcons';
+import { CalendarIcon, EyeIcon, LockIcon, MoreIcon, SparkIcon } from './crmIcons';
 import { Badge, CRM_TONES, ScalePressable } from './crmUi';
 
 const LABEL_LIMIT = 2;
@@ -30,6 +30,8 @@ export const OpportunityCard = ({
   now,
   onPress,
   onActions,
+  onPeek,
+  onOpenConversation,
   locale,
   isAdmin = false,
 }: {
@@ -37,6 +39,8 @@ export const OpportunityCard = ({
   now: Date;
   onPress: () => void;
   onActions?: () => void;
+  onPeek?: () => void;
+  onOpenConversation?: () => void;
   locale: string;
   isAdmin?: boolean;
 }) => {
@@ -200,6 +204,34 @@ export const OpportunityCard = ({
           ]}>
           {[owner || i18n.t('CRM.NO_ASSIGNEE'), conversation?.teamName].filter(Boolean).join(' · ')}
         </Text>
+      ) : null}
+
+      {conversation?.displayId ? (
+        <View style={tailwind.style('flex-row items-center justify-end mt-2')}>
+          <Pressable
+            testID="crm-peek"
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t('CRM.PEEK')}
+            hitSlop={HIT_SLOP}
+            onPress={onPeek}
+            style={tailwind.style('w-9 h-9 items-center justify-center')}>
+            <EyeIcon color={palette.muted} size={18} />
+          </Pressable>
+          <Pressable
+            testID="crm-open-chat"
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t('CRM.CONVERSATION')}
+            hitSlop={HIT_SLOP}
+            onPress={onOpenConversation}
+            style={[
+              tailwind.style('h-8 px-3 rounded-full items-center justify-center'),
+              { backgroundColor: palette.field },
+            ]}>
+            <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.ink }]}>
+              {i18n.t('CRM.OPEN_CHAT')}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
     </ScalePressable>
   );

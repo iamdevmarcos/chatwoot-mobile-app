@@ -3,15 +3,23 @@ import type { KanbanStage } from '@/screens/chat-screen/side-panels/sidePanelTyp
 import {
   adjacentColumn,
   chartArea,
+  chartDayLabel,
+  chartPoints,
   chartPolyline,
+  chartStageFilter,
+  nearestPointIndex,
   columnCount,
   commercialAmount,
   createOpportunityIssue,
   cumulativeCounts,
   dailyCounts,
+  advancedFilterCount,
   dashboardQuery,
+  emptyAdvancedFilters,
   hasCrmAdminAccess,
+  inboxesForFilter,
   isGiaColumn,
+  isOfficialWhatsappInbox,
   isValidCpf,
   kanbanOpenable,
   leadQuery,
@@ -21,9 +29,10 @@ import {
   moveLeadLocally,
   normalizeDashboard,
   normalizeOpportunity,
-  periodMonth,
+  periodRangeLabel,
   resolveMove,
   saleDraftIssue,
+  scopedDailyCounts,
   shiftColumnCounts,
   stageMoveOptions,
   toggleStageFilter,
@@ -45,6 +54,7 @@ const column = (id: number, position: number): KanbanColumn => ({
   color: '#1F93FF',
   position,
   settings: { stageCategory: 'default' },
+  sourceSettings: {},
   leadsCount: 0,
 });
 
@@ -86,21 +96,51 @@ describe('crm dashboard', () => {
     expect(cumulativeCounts([4, 2])).toEqual([4, 6]);
   });
 
+  it('keeps one inbox and limits the chart to its stages', () => {
+    const inboxes = [
+      { id: 1, stages: [{ id: 2 }, { id: 5 }] },
+      { id: 4, stages: [{ id: 9 }] },
+    ];
+    expect(inboxesForFilter(inboxes, null)).toHaveLength(2);
+    expect(inboxesForFilter(inboxes, 4).map(inbox => inbox.id)).toEqual([4]);
+    expect(chartStageFilter(inboxes, null, ['2'])).toEqual({ stageIds: ['2'], scoped: false });
+    expect(chartStageFilter(inboxes, 1, [])).toEqual({ stageIds: ['2', '5'], scoped: true });
+    expect(chartStageFilter(inboxes, 1, ['2', '9'])).toEqual({ stageIds: ['2'], scoped: true });
+    expect(scopedDailyCounts(days, [], true)).toEqual([0, 0]);
+    expect(scopedDailyCounts(days, ['5'], true)).toEqual([1, 2]);
+  });
+
   it('filters the series by the selected stages and ignores unknown ids', () => {
     expect(dailyCounts(days, ['5', '9'])).toEqual([1, 2]);
     expect(toggleStageFilter(['5'], 5)).toEqual([]);
     expect(toggleStageFilter(['5'], 2)).toEqual(['5', '2']);
   });
 
-  it('reads the dashboard payload and labels the month in UTC', () => {
+  it('reads the dashboard payload and labels the same date range as the web', () => {
     const dashboard = normalizeDashboard({
-      period: { start: '2026-12-01', end: '2026-12-07' },
-      inboxes: [{ id: 1, name: 'WhatsApp', total: 3, stages: [{ id: 2, name: 'Novo', count: 3 }] }],
+      period: { start: '2026-12-01', end: '2026-12-19' },
+      inboxes: [
+        {
+          id: 1,
+          name: 'WhatsApp',
+          provider: 'whatsapp_cloud',
+          total: 3,
+          stages: [{ id: 2, name: 'Novo', count: 3 }],
+        },
+        { id: 2, name: 'Avisa', provider: 'avisa' },
+      ],
       newOpportunities: days,
     });
     expect(dashboard.inboxes[0].stages[0].name).toBe('Novo');
-    expect(periodMonth(dashboard.period.start, 'pt-BR')).toMatch(/dezembro de 2026/i);
-    expect(periodMonth('', 'pt-BR')).toBe('');
+    expect(dashboard.inboxes[0].provider).toBe('whatsapp_cloud');
+    expect(isOfficialWhatsappInbox(dashboard.inboxes[0].provider)).toBe(true);
+    expect(isOfficialWhatsappInbox(dashboard.inboxes[1].provider)).toBe(false);
+    expect(isOfficialWhatsappInbox('')).toBe(false);
+    expect(periodRangeLabel(dashboard.period.start, dashboard.period.end, 'pt-BR')).toMatch(
+      /1.*19.*dez.*2026/i,
+    );
+    expect(periodRangeLabel('', '2026-12-19', 'pt-BR')).toBe('');
+    expect(periodRangeLabel('2026-12-01', 'nope', 'pt-BR')).toBe('');
   });
 
   it('draws nothing when the chart has no room', () => {
@@ -109,6 +149,20 @@ describe('crm dashboard', () => {
     const line = chartPolyline([0, 4], 100, 40);
     expect(line.startsWith('8,')).toBe(true);
     expect(line).toContain('92,');
+  });
+
+  it('finds the point closest to a touch', () => {
+    const points = chartPoints([1, 2, 3], 100, 40);
+    expect(points.map(point => point.x)).toEqual([8, 50, 92]);
+    expect(nearestPointIndex(points, 0)).toBe(0);
+    expect(nearestPointIndex(points, 60)).toBe(1);
+    expect(nearestPointIndex(points, 99)).toBe(2);
+    expect(nearestPointIndex([], 10)).toBe(-1);
+  });
+
+  it('labels a chart day without shifting the timezone', () => {
+    expect(chartDayLabel('2026-12-08', 'pt-BR')).toMatch(/08 de dez/i);
+    expect(chartDayLabel('', 'pt-BR')).toBe('');
   });
 });
 
@@ -337,6 +391,26 @@ describe('crm cards', () => {
       leadQuery({ boardId: 3, page: 2, search: '', sort: 'newest', range: 'all', archived: true })
         .archived,
     ).toBe('true');
+    const filters = emptyAdvancedFilters();
+    filters.labels = ['cliente'];
+    filters.waitingMinutes = '15';
+    filters.lastReplyBot = true;
+    expect(advancedFilterCount(filters)).toBe(3);
+    expect(
+      leadQuery({
+        boardId: 3,
+        columnId: 2,
+        page: 1,
+        search: '',
+        sort: 'newest',
+        range: 'all',
+        filters,
+      }),
+    ).toMatchObject({
+      conversation_labels: ['cliente'],
+      waiting_minutes: '15',
+      last_reply_bot: 'true',
+    });
   });
 });
 
@@ -348,6 +422,7 @@ describe('crm layout helpers', () => {
       ],
     });
     expect(dashboard.inboxes[0]).toMatchObject({
+      provider: '',
       kanbanEnabled: false,
       boards: [{ id: 9, name: 'Funil' }],
     });

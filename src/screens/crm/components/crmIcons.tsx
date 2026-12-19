@@ -85,3 +85,49 @@ export const PlusIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
     <Path d="M12 5v14M5 12h14" stroke={color} {...line} />
   </Svg>
 );
+
+export const CloseIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M6 6l12 12M18 6L6 18" stroke={color} {...line} />
+  </Svg>
+);
+
+export const EyeIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path
+      d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"
+      stroke={color}
+      {...line}
+    />
+    <Circle cx={12} cy={12} r={2.5} stroke={color} {...line} />
+  </Svg>
+);
+
+export const ChatIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path
+      d="M20 12a7.5 7.5 0 01-10.9 6.7L4.5 20l1.3-4.2A7.5 7.5 0 1120 12z"
+      stroke={color}
+      {...line}
+    />
+  </Svg>
+);
+
+export const NoteIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M14.5 4.5l5 5L9 20H4v-5zM12.5 6.5l5 5" stroke={color} {...line} />
+  </Svg>
+);
+
+export const ClockIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Circle cx={12} cy={12} r={8} stroke={color} {...line} />
+    <Path d="M12 7.5V12l3 2" stroke={color} {...line} />
+  </Svg>
+);
+
+export const StageIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M4.5 5h4v14h-4zM10 5h4v9h-4zM15.5 5h4v5h-4z" stroke={color} {...line} />
+  </Svg>
+);

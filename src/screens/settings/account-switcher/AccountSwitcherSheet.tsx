@@ -4,10 +4,17 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import i18n from '@/i18n';
 import { workspaceIsOpen } from '@/store/sessions/sessionRegistry';
+import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
 import { useTailwind } from '@/theme/useTailwind';
 import type { Account } from '@/types/Account';
 
 import { AccountMark } from './AccountMark';
+
+export type AccountInboxChoice = {
+  id: number;
+  name: string;
+  official?: boolean;
+};
 
 const ROW_AVATAR = 30;
 
@@ -17,12 +24,20 @@ export function AccountSwitcherSheet({
   activeAccountId,
   onPick,
   onManage,
+  inboxes,
+  activeInboxId,
+  onPickInbox,
+  name = 'account-switcher',
 }: {
   sheetRef: React.RefObject<SheetRef | null>;
   workspaces: Account[];
   activeAccountId?: number;
   onPick: (account: Account) => void;
   onManage: () => void;
+  inboxes?: AccountInboxChoice[];
+  activeInboxId?: number | null;
+  onPickInbox?: (inboxId: number | null) => void;
+  name?: string;
 }) {
   const tailwind = useTailwind();
   const ordered = useMemo(
@@ -38,7 +53,7 @@ export function AccountSwitcherSheet({
   return (
     <Sheet
       ref={sheetRef}
-      name="account-switcher"
+      name={name}
       maxHeight={0.72}
       scrollable
       header={
@@ -89,6 +104,54 @@ export function AccountSwitcherSheet({
             );
           })
         )}
+        {onPickInbox && inboxes && inboxes.length > 1 ? (
+          <View style={tailwind.style('mt-2')}>
+            <Text
+              style={tailwind.style('px-5 pt-3 pb-1 text-xs font-inter-medium-24 text-gray-700')}>
+              {i18n.t('CRM.INBOX_SECTION')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeInboxId == null }}
+              onPress={() => onPickInbox(null)}
+              style={tailwind.style('px-5 py-3 flex-row items-center')}>
+              <Text
+                numberOfLines={1}
+                style={tailwind.style('flex-1 text-base font-inter-420-20 text-gray-950')}>
+                {i18n.t('CRM.INBOX_ALL')}
+              </Text>
+              {activeInboxId == null ? (
+                <Text style={tailwind.style('text-base text-green-800')}>✓</Text>
+              ) : null}
+            </Pressable>
+            {inboxes.map(inbox => {
+              const selected = inbox.id === activeInboxId;
+              return (
+                <Pressable
+                  key={inbox.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => onPickInbox(inbox.id)}
+                  style={tailwind.style('px-5 py-3 flex-row items-center')}>
+                  <Text
+                    numberOfLines={1}
+                    style={tailwind.style('shrink text-base font-inter-420-20 text-gray-950')}>
+                    {inbox.name}
+                  </Text>
+                  {inbox.official ? (
+                    <View style={tailwind.style('ml-1.5')}>
+                      <BadgeCheckIcon size={15} color="#60646C" />
+                    </View>
+                  ) : null}
+                  <View style={tailwind.style('flex-1')} />
+                  {selected ? (
+                    <Text style={tailwind.style('text-base text-green-800')}>✓</Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
     </Sheet>
   );

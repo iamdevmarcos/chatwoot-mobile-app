@@ -1,36 +1,62 @@
 import { useTailwind } from '@/theme/useTailwind';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { StackActions } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components-next';
+import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import { useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 import { PageHeader } from '@/navigation/split/PageHeader';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import {
-  LOSS_REASONS,
-  formatStamp,
-  saleFieldsForStage,
-} from '@/screens/chat-screen/side-panels/sidePanelLogic';
+import { formatStamp, saleFieldsForStage } from '@/screens/chat-screen/side-panels/sidePanelLogic';
 import {
   saveScheduledAction,
   updateOpportunityTitle,
 } from '@/screens/chat-screen/side-panels/sidePanelApi';
-import type { LossReason, SaleFieldKey } from '@/screens/chat-screen/side-panels/sidePanelTypes';
+import type { KanbanStage, LossReason } from '@/screens/chat-screen/side-panels/sidePanelTypes';
 import { selectCurrentUserAccount, selectUser } from '@/store/auth/authSelectors';
+import { useHaptic, useTabBarHeight } from '@/utils';
 import { showToast } from '@/utils/toastUtils';
-import { useTabBarHeight } from '@/utils';
 
-import { CrmField, CrmMessage, CrmSpinner, FilterChip } from './components/crmUi';
+import {
+  ArchiveIcon,
+  CalendarIcon,
+  ChatIcon,
+  CheckIcon,
+  CloseIcon,
+  NoteIcon,
+  StageIcon,
+} from './components/crmIcons';
+import { Badge, CRM_TONES, CrmButton, CrmMessage, CrmSpinner } from './components/crmUi';
+import {
+  ConversationRow,
+  DetailRow,
+  OutcomeButton,
+  QuickAction,
+  SectionCard,
+  StagePill,
+  Timeline,
+} from './components/OpportunityParts';
+import {
+  ArchiveSheet,
+  DetailsSheet,
+  LostSheet,
+  NoteSheet,
+  SaleSheet,
+  ScheduleSheet,
+  StageSheet,
+  type DetailsDraft,
+  type SaleDraft,
+  type ScheduleDraft,
+} from './components/OpportunitySheets';
 import {
   columnStage,
   commercialAmount,
   formatMoney,
+  hasCrmAdminAccess,
   listedConversations,
   lostDraftIssue,
   primaryConversation,
@@ -47,18 +73,22 @@ import {
   updateOpportunityDetails,
 } from './crmService';
 import type { CrmOpportunity, KanbanBoard } from './crmTypes';
+import { detailsChanged, outcomeColumns, type Outcome } from './opportunityModel';
 
 type Props = NativeStackScreenProps<CrmStackParamList, 'Opportunity'>;
 
-const DAY_MS = 86_400_000;
-const SALE_LABEL: Record<SaleFieldKey, string> = {
-  full_name: 'SIDE_PANEL.SALE_FULL_NAME',
-  document: 'SIDE_PANEL.SALE_DOCUMENT',
-  mobile_phone: 'SIDE_PANEL.SALE_PHONE',
-  invoice_number: 'SIDE_PANEL.SALE_INVOICE',
-  value: 'SIDE_PANEL.SALE_VALUE',
-  product: 'SIDE_PANEL.SALE_PRODUCT',
-};
+type SheetState =
+  | { kind: 'details' }
+  | { kind: 'stage'; title: string; onlyIds?: number[] }
+  | { kind: 'sale'; stage: KanbanStage }
+  | { kind: 'lost'; stage: KanbanStage }
+  | { kind: 'schedule' }
+  | { kind: 'note' }
+  | { kind: 'archive' };
+
+type Transition = { sale: SaleDraft } | { lost: { reason: LossReason; notes: string } };
+
+const SHEET_MAX_HEIGHT = 0.9;
 
 const blockMessage = (reason: 'archived' | 'sale_locked' | 'gia_locked') => {
   if (reason === 'sale_locked') return i18n.t('CRM.MOVE_BLOCKED_SALE');
@@ -66,49 +96,39 @@ const blockMessage = (reason: 'archived' | 'sale_locked' | 'gia_locked') => {
   return i18n.t('CRM.MOVE_BLOCKED_ARCHIVED');
 };
 
+const errorText = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : i18n.t(fallback);
+
 const OpportunityScreen = ({ navigation, route }: Props) => {
   const { opportunityId, targetStageId } = route.params;
   const tailwind = useTailwind();
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
+  const haptic = useHaptic();
   const account = useAppSelector(selectCurrentUserAccount);
   const user = useAppSelector(selectUser);
-  const isAdmin = account?.role === 'administrator' || user?.type === 'SuperAdmin';
+  const isAdmin = hasCrmAdminAccess(account?.role, user?.type);
   const [opportunity, setOpportunity] = useState<CrmOpportunity | null>(null);
   const [board, setBoard] = useState<KanbanBoard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [title, setTitle] = useState('');
-  const [product, setProduct] = useState('');
-  const [service, setService] = useState('');
-  const [amountText, setAmountText] = useState('');
-  const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const [targetId, setTargetId] = useState<number | null>(targetStageId ?? null);
-  const [saleDraft, setSaleDraft] = useState<Partial<Record<SaleFieldKey, string>>>({});
-  const [lostReason, setLostReason] = useState<LossReason>('price');
-  const [lostNotes, setLostNotes] = useState('');
-  const [scheduledAt, setScheduledAt] = useState(() => new Date(Date.now() + DAY_MS));
-  const [showClock, setShowClock] = useState(false);
-  const [privateNote, setPrivateNote] = useState('');
-  const [customerMessage, setCustomerMessage] = useState('');
+  const [sheet, setSheet] = useState<SheetState | null>(null);
+  const sheetRef = useRef<SheetRef>(null);
+  const targetHandled = useRef(false);
 
   const load = useCallback(async () => {
     try {
       setError('');
       const next = await fetchOpportunity(opportunityId);
       setOpportunity(next);
-      setTitle(next.title);
-      setProduct(next.product);
-      setService(next.service);
-      setAmountText(next.value === null ? '' : String(next.value));
       if (next.inboxId) {
         const boards = await fetchInboxBoards(next.inboxId);
         setBoard(boards.find(item => item.id === next.stage.boardId) ?? boards[0] ?? null);
       }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : i18n.t('CRM.LOAD_ERROR'));
+      setError(errorText(loadError, 'CRM.LOAD_ERROR'));
     } finally {
       setLoading(false);
     }
@@ -118,228 +138,193 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
     void load();
   }, [load]);
 
-  const target = board?.columns.find(column => column.id === targetId) ?? null;
-  const conversation = opportunity ? primaryConversation(opportunity) : undefined;
-  const conversations = opportunity ? listedConversations(opportunity) : [];
-  const locale = i18n.locale.replace('_', '-');
+  const openSheet = (next: SheetState) => {
+    haptic?.();
+    setSheet(next);
+    sheetRef.current?.present();
+  };
 
-  const chooseStage = (columnId: number) => {
-    if (!opportunity || !board) return;
-    const column = board.columns.find(item => item.id === columnId);
-    if (!column) return;
-    const stage = columnStage(column, board);
+  const closeSheet = () => sheetRef.current?.dismiss();
+
+  const move = async (stage: KanbanStage, transition?: Transition) => {
+    if (!opportunity) return;
+    setSaving(true);
+    try {
+      const moved = await moveOpportunity(opportunity.id, stage.id, transition);
+      setOpportunity(moved);
+      closeSheet();
+      showToast({ message: i18n.t('CRM.MOVED', { stage: stage.name }) });
+    } catch (moveError) {
+      showToast({ message: errorText(moveError, 'CRM.MOVE_ERROR') });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pickStage = (stage: KanbanStage) => {
+    if (!opportunity) return;
     const decision = resolveMove(opportunity, stage, isAdmin);
     if (decision.kind === 'blocked' && decision.reason) {
       showToast({ message: blockMessage(decision.reason) });
       return;
     }
-    if (decision.kind === 'same') return;
-    if (decision.kind === 'direct') {
-      void confirmMove(stage.id);
+    if (decision.kind === 'sale' || decision.kind === 'lost') {
+      openSheet({ kind: decision.kind, stage });
       return;
     }
-    setTargetId(stage.id);
-    setSaleDraft({});
-    setLostNotes('');
+    if (decision.kind === 'direct') void move(stage);
   };
 
-  const confirmMove = async (columnId: number) => {
-    if (!opportunity || !board) return;
-    const column = board.columns.find(item => item.id === columnId);
-    if (!column) return;
-    const stage = columnStage(column, board);
-    const decision = resolveMove(opportunity, stage, isAdmin);
-    if (decision.kind === 'sale') {
-      const required = saleFieldsForStage(stage);
-      const issue = saleDraftIssue(stage, saleDraft, required);
-      if (issue === 'missing') {
-        showToast({ message: i18n.t('SIDE_PANEL.SALE_FIELD_REQUIRED') });
-        return;
-      }
-      if (issue === 'cpf') {
-        showToast({ message: i18n.t('CRM.CPF_INVALID') });
-        return;
-      }
+  useEffect(() => {
+    if (targetHandled.current || !targetStageId || !board || !opportunity) return;
+    targetHandled.current = true;
+    const column = board.columns.find(item => item.id === targetStageId);
+    if (column) pickStage(columnStage(column, board));
+  });
+
+  const startOutcome = (outcome: Outcome) => {
+    if (!board) return;
+    const columns = outcomeColumns(board, outcome);
+    if (columns.length === 1) {
+      pickStage(columnStage(columns[0], board));
+      return;
     }
-    if (decision.kind === 'lost') {
-      const issue = lostDraftIssue(lostReason, lostNotes);
-      if (issue === 'notes') {
-        showToast({ message: i18n.t('SIDE_PANEL.LOST_NOTES_REQUIRED') });
-        return;
-      }
-      if (issue === 'length') {
-        showToast({ message: i18n.t('CRM.NOTES_TOO_LONG') });
-        return;
-      }
-    }
-    setSaving(true);
-    try {
-      const moved = await moveOpportunity(
-        opportunity.id,
-        stage.id,
-        decision.kind === 'sale'
-          ? { sale: saleDraft }
-          : decision.kind === 'lost'
-            ? { lost: { reason: lostReason, notes: lostNotes.trim() } }
-            : undefined,
-      );
-      setOpportunity(moved);
-      setTargetId(null);
-      showToast({ message: i18n.t('CRM.MOVED', { stage: stage.name }) });
-    } catch (moveError) {
-      showToast({
-        message: moveError instanceof Error ? moveError.message : i18n.t('CRM.MOVE_ERROR'),
-      });
-    } finally {
-      setSaving(false);
-    }
+    openSheet({
+      kind: 'stage',
+      title: i18n.t(outcome === 'won' ? 'CRM.WON_PICK' : 'CRM.LOST_PICK'),
+      onlyIds: columns.map(item => item.id),
+    });
   };
 
-  const saveTitle = async () => {
-    if (!opportunity || title.trim() === opportunity.title) return;
-    try {
-      await updateOpportunityTitle(opportunity.id, title.trim());
-      setOpportunity({ ...opportunity, title: title.trim() });
-    } catch (saveError) {
-      showToast({
-        message: saveError instanceof Error ? saveError.message : i18n.t('CRM.MOVE_ERROR'),
-      });
+  const confirmSale = (stage: KanbanStage, draft: SaleDraft) => {
+    const issue = saleDraftIssue(stage, draft, saleFieldsForStage(stage));
+    if (issue === 'missing') {
+      showToast({ message: i18n.t('SIDE_PANEL.SALE_FIELD_REQUIRED') });
+      return;
     }
+    if (issue === 'cpf') {
+      showToast({ message: i18n.t('CRM.CPF_INVALID') });
+      return;
+    }
+    void move(stage, { sale: draft });
   };
 
-  const saveDetails = async () => {
+  const confirmLost = (stage: KanbanStage, reason: LossReason, notes: string) => {
+    const issue = lostDraftIssue(reason, notes);
+    if (issue === 'notes') {
+      showToast({ message: i18n.t('SIDE_PANEL.LOST_NOTES_REQUIRED') });
+      return;
+    }
+    if (issue === 'length') {
+      showToast({ message: i18n.t('CRM.NOTES_TOO_LONG') });
+      return;
+    }
+    void move(stage, { lost: { reason, notes: notes.trim() } });
+  };
+
+  const saveDetails = async (draft: DetailsDraft) => {
     if (!opportunity) return;
-    const amount = commercialAmount(amountText);
-    if (amount === undefined) {
+    const value = commercialAmount(draft.value);
+    if (value === undefined) {
       showToast({ message: i18n.t('CRM.VALUE_INVALID') });
       return;
     }
-    if (
-      product.trim() === opportunity.product &&
-      service.trim() === opportunity.service &&
-      amount === opportunity.value
-    ) {
+    if (!detailsChanged(opportunity, { ...draft, value })) {
+      closeSheet();
       return;
     }
     setSaving(true);
     try {
+      const title = draft.title.trim();
+      if (title !== opportunity.title) await updateOpportunityTitle(opportunity.id, title);
       const saved = await updateOpportunityDetails(opportunity.id, {
-        product,
-        service,
-        value: amount,
+        product: draft.product,
+        service: draft.service,
+        value,
       });
-      setOpportunity(current => {
-        if (!current) return saved;
-        return {
-          ...saved,
-          events: saved.events.length > 0 ? saved.events : current.events,
-        };
+      setOpportunity({
+        ...saved,
+        title,
+        events: saved.events.length ? saved.events : opportunity.events,
       });
-      setProduct(saved.product);
-      setService(saved.service);
-      setAmountText(saved.value === null ? '' : String(saved.value));
+      closeSheet();
       showToast({ message: i18n.t('CRM.SAVED') });
     } catch (saveError) {
-      showToast({
-        message: saveError instanceof Error ? saveError.message : i18n.t('CRM.SAVE_ERROR'),
-      });
+      showToast({ message: errorText(saveError, 'CRM.SAVE_ERROR') });
     } finally {
       setSaving(false);
     }
   };
 
-  const saveNote = async () => {
+  const saveNote = async (text: string) => {
     if (!opportunity) return;
-    if (!note.trim()) {
-      showToast({ message: i18n.t('CRM.NOTE_EMPTY') });
-      return;
-    }
     setSaving(true);
     try {
-      await createOpportunityNote(opportunity.id, note.trim());
-      setNote('');
+      await createOpportunityNote(opportunity.id, text.trim());
+      closeSheet();
       showToast({ message: i18n.t('CRM.NOTE_SAVED') });
       await load();
     } catch (noteError) {
-      showToast({
-        message: noteError instanceof Error ? noteError.message : i18n.t('CRM.NOTE_ERROR'),
-      });
+      showToast({ message: errorText(noteError, 'CRM.NOTE_ERROR') });
     } finally {
       setSaving(false);
     }
   };
 
-  const archive = () => {
+  const schedule = async (draft: ScheduleDraft) => {
+    const conversation = opportunity ? primaryConversation(opportunity) : undefined;
+    if (!opportunity || !conversation?.displayId) {
+      showToast({ message: i18n.t('CRM.NO_CONVERSATION') });
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveScheduledAction(opportunity.id, conversation.displayId, {
+        scheduledAt: draft.date.toISOString(),
+        privateNote: draft.privateNote.trim(),
+        customerMessage: draft.customerMessage.trim(),
+        reopenConversation: true,
+      });
+      closeSheet();
+      showToast({ message: i18n.t('CRM.SCHEDULE_SAVED') });
+      await load();
+    } catch (scheduleError) {
+      showToast({ message: errorText(scheduleError, 'CRM.SCHEDULE_ERROR') });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const archive = async () => {
     if (!opportunity) return;
-    Alert.alert(i18n.t('CRM.ARCHIVE'), i18n.t('CRM.ARCHIVE_CONFIRM'), [
-      { text: i18n.t('CRM.CANCEL'), style: 'cancel' },
-      {
-        text: i18n.t('CRM.ARCHIVE'),
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            try {
-              await archiveOpportunity(opportunity.id);
-              showToast({ message: i18n.t('CRM.ARCHIVED_DONE') });
-              navigation.goBack();
-            } catch (archiveError) {
-              showToast({
-                message:
-                  archiveError instanceof Error ? archiveError.message : i18n.t('CRM.MOVE_ERROR'),
-              });
-            }
-          })();
-        },
-      },
-    ]);
+    setSaving(true);
+    try {
+      await archiveOpportunity(opportunity.id);
+      closeSheet();
+      showToast({ message: i18n.t('CRM.ARCHIVED_DONE') });
+      navigation.goBack();
+    } catch (archiveError) {
+      showToast({ message: errorText(archiveError, 'CRM.MOVE_ERROR') });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const restore = async () => {
     if (!opportunity) return;
     setSaving(true);
     try {
-      const restored = await restoreOpportunity(opportunity.id, opportunity.stage.id);
-      setOpportunity(restored);
+      setOpportunity(await restoreOpportunity(opportunity.id, opportunity.stage.id));
       showToast({ message: i18n.t('CRM.RESTORED') });
     } catch (restoreError) {
-      showToast({
-        message: restoreError instanceof Error ? restoreError.message : i18n.t('CRM.MOVE_ERROR'),
-      });
+      showToast({ message: errorText(restoreError, 'CRM.MOVE_ERROR') });
     } finally {
       setSaving(false);
     }
   };
 
-  const schedule = async () => {
-    if (!opportunity || !conversation?.displayId) {
-      showToast({ message: i18n.t('CRM.NO_CONVERSATION') });
-      return;
-    }
-    if (!privateNote.trim() && !customerMessage.trim()) {
-      showToast({ message: i18n.t('CRM.SCHEDULE_EMPTY') });
-      return;
-    }
-    setSaving(true);
-    try {
-      await saveScheduledAction(opportunity.id, conversation.displayId, {
-        scheduledAt: scheduledAt.toISOString(),
-        privateNote: privateNote.trim(),
-        customerMessage: customerMessage.trim(),
-        reopenConversation: true,
-      });
-      setPrivateNote('');
-      setCustomerMessage('');
-      showToast({ message: i18n.t('CRM.SCHEDULE_SAVED') });
-      await load();
-    } catch (scheduleError) {
-      showToast({
-        message:
-          scheduleError instanceof Error ? scheduleError.message : i18n.t('CRM.SCHEDULE_ERROR'),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const openConversation = (displayId: number) =>
+    navigation.dispatch(StackActions.push('ChatScreen', { conversationId: displayId }));
 
   if (loading) {
     return (
@@ -370,305 +355,317 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
     );
   }
 
+  const locale = i18n.locale.replace('_', '-');
+  const name = opportunity.name || i18n.t('CRM.NO_NAME');
   const money = formatMoney(opportunity.value, opportunity.currency, locale);
-  const required = target
-    ? saleFieldsForStage(
-        columnStage(
-          target,
-          board ?? { id: opportunity.stage.boardId, name: opportunity.stage.boardName },
-        ),
-      )
-    : [];
-  const decision =
-    target && board ? resolveMove(opportunity, columnStage(target, board), isAdmin) : null;
+  const conversation = primaryConversation(opportunity);
+  const conversations = listedConversations(opportunity);
+  const archived = Boolean(opportunity.archivedAt);
+  const won = opportunity.status === 'won';
+  const canMove = !archived && board !== null;
+  const showOutcomes =
+    canMove && !won && opportunity.status !== 'lost' && outcomeColumns(board, 'won').length > 0;
+  const showLost = showOutcomes && outcomeColumns(board, 'lost').length > 0;
+  const iconInk = palette.ink;
+  const details: { label: string; value: string }[] = [
+    { label: i18n.t('CRM.TITLE_FIELD'), value: opportunity.title },
+    { label: i18n.t('CRM.VALUE'), value: money },
+    { label: i18n.t('CRM.PRODUCT'), value: opportunity.product },
+    { label: i18n.t('CRM.SERVICE'), value: opportunity.service },
+  ];
 
   return (
     <View style={[tailwind.style('flex-1'), { backgroundColor: palette.canvas }]}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarHeight + 32 }}>
-        <PageHeader
-          title={opportunity.name || i18n.t('CRM.NO_NAME')}
-          onBack={() => navigation.goBack()}
-        />
-        <View style={tailwind.style('px-4')}>
-          <Text
-            style={[
-              tailwind.style('text-sm font-inter-medium-24'),
-              { color: opportunity.stage.color || palette.check },
-            ]}>
-            {opportunity.stage.name}
-            {money ? ` · ${money}` : ''}
-          </Text>
-          <CrmField label={i18n.t('CRM.TITLE_FIELD')} value={title} onChangeText={setTitle} />
-          <Button
-            text={i18n.t('CRM.SAVE')}
-            variant="secondary"
-            handlePress={() => void saveTitle()}
-          />
-          <CrmField label={i18n.t('CRM.PRODUCT')} value={product} onChangeText={setProduct} />
-          <CrmField label={i18n.t('CRM.SERVICE')} value={service} onChangeText={setService} />
-          <CrmField
-            label={i18n.t('CRM.VALUE')}
-            value={amountText}
-            keyboardType="decimal-pad"
-            onChangeText={setAmountText}
-          />
-          <Text
-            style={[tailwind.style('text-xs font-inter-medium-24 mb-1'), { color: palette.muted }]}>
-            {i18n.t('CRM.ASSIGNEE')}
-          </Text>
-          <Text
-            style={[tailwind.style('text-base font-inter-normal-20 mb-3'), { color: palette.ink }]}>
-            {opportunity.assigneeName || i18n.t('CRM.NO_ASSIGNEE')}
-          </Text>
-          <Button
-            text={i18n.t('CRM.SAVE')}
-            variant="secondary"
-            isLoading={saving}
-            handlePress={() => void saveDetails()}
-          />
+        <PageHeader title={i18n.t('CRM.OPPORTUNITY')} onBack={() => navigation.goBack()} />
 
-          <Text
+        {archived ? (
+          <View
             style={[
-              tailwind.style('text-base font-inter-medium-24 mt-6 mb-2'),
+              tailwind.style('mx-4 mb-4 rounded-[20px] p-4'),
+              { backgroundColor: CRM_TONES.warningTint },
+            ]}>
+            <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.ink }]}>
+              {i18n.t('CRM.ARCHIVED_BANNER', { date: formatStamp(opportunity.archivedAt) })}
+            </Text>
+            <View style={tailwind.style('mt-3')}>
+              <CrmButton
+                testID="crm-restore"
+                label={i18n.t('CRM.RESTORE')}
+                busy={saving}
+                onPress={() => void restore()}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        <View style={tailwind.style('px-4')}>
+          <StagePill
+            name={opportunity.stage.name}
+            color={opportunity.stage.color || palette.check}
+            onPress={
+              canMove ? () => openSheet({ kind: 'stage', title: i18n.t('CRM.MOVE_TO') }) : undefined
+            }
+          />
+          <Text
+            numberOfLines={2}
+            style={[
+              tailwind.style('text-2xl font-inter-semibold-20 mt-3'),
               { color: palette.ink },
             ]}>
-            {i18n.t('CRM.CONVERSATIONS')}
+            {name}
           </Text>
+          {opportunity.title ? (
+            <Text
+              numberOfLines={2}
+              style={[
+                tailwind.style('text-base font-inter-normal-20 mt-0.5'),
+                { color: palette.muted },
+              ]}>
+              {opportunity.title}
+            </Text>
+          ) : null}
+          <Pressable
+            testID="crm-hero-value"
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t('CRM.EDIT_DETAILS')}
+            disabled={archived}
+            onPress={() => openSheet({ kind: 'details' })}
+            style={tailwind.style('self-start mt-3 min-h-[44px] justify-center')}>
+            {money ? (
+              <Text
+                style={[
+                  tailwind.style('text-[32px] font-inter-semibold-20'),
+                  { color: palette.ink, fontVariant: ['tabular-nums'] },
+                ]}>
+                {money}
+              </Text>
+            ) : (
+              <Text
+                style={[
+                  tailwind.style('text-base font-inter-medium-24'),
+                  { color: palette.check },
+                ]}>
+                {i18n.t('CRM.ADD_VALUE')}
+              </Text>
+            )}
+          </Pressable>
+          <Text
+            style={[tailwind.style('text-sm font-inter-normal-20 mt-1'), { color: palette.muted }]}>
+            {[
+              opportunity.assigneeName || i18n.t('CRM.NO_ASSIGNEE'),
+              opportunity.createdAt
+                ? i18n.t('CRM.CREATED_AT', { date: formatStamp(opportunity.createdAt) })
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          {won || opportunity.nextScheduledActionAt ? (
+            <View style={tailwind.style('flex-row flex-wrap mt-3')}>
+              {won ? (
+                <Badge
+                  label={i18n.t('CRM.SALE_DONE')}
+                  color={CRM_TONES.success}
+                  background={CRM_TONES.successTint}
+                />
+              ) : null}
+              {opportunity.nextScheduledActionAt ? (
+                <Badge
+                  label={i18n.t('CRM.NEXT_ACTION', {
+                    when: formatStamp(opportunity.nextScheduledActionAt),
+                  })}
+                  color={palette.ink}
+                  background={palette.mist}
+                  icon={<CalendarIcon color={palette.muted} size={12} />}
+                />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
+        {archived ? null : (
+          <View style={tailwind.style('flex-row px-2 mt-6')}>
+            <QuickAction
+              testID="crm-quick-chat"
+              primary
+              label={i18n.t('CRM.QUICK_CHAT')}
+              icon={<ChatIcon color={CRM_TONES.neonInk} />}
+              disabled={!conversation?.displayId}
+              onPress={() => {
+                if (conversation?.displayId) openConversation(conversation.displayId);
+              }}
+            />
+            <QuickAction
+              testID="crm-quick-schedule"
+              label={i18n.t('CRM.QUICK_SCHEDULE')}
+              icon={<CalendarIcon color={iconInk} />}
+              disabled={!conversation?.displayId}
+              onPress={() => openSheet({ kind: 'schedule' })}
+            />
+            <QuickAction
+              testID="crm-quick-note"
+              label={i18n.t('CRM.QUICK_NOTE')}
+              icon={<NoteIcon color={iconInk} />}
+              onPress={() => openSheet({ kind: 'note' })}
+            />
+            <QuickAction
+              testID="crm-quick-stage"
+              label={i18n.t('CRM.QUICK_STAGE')}
+              icon={<StageIcon color={iconInk} />}
+              disabled={!canMove}
+              onPress={() => openSheet({ kind: 'stage', title: i18n.t('CRM.MOVE_TO') })}
+            />
+          </View>
+        )}
+
+        {showOutcomes ? (
+          <View style={tailwind.style('flex-row px-4 mt-5')}>
+            <View style={tailwind.style(showLost ? 'flex-1 mr-2' : 'flex-1')}>
+              <OutcomeButton
+                testID="crm-outcome-won"
+                tone="won"
+                label={i18n.t('CRM.WON')}
+                icon={<CheckIcon color={CRM_TONES.success} size={18} />}
+                onPress={() => startOutcome('won')}
+              />
+            </View>
+            {showLost ? (
+              <View style={tailwind.style('flex-1')}>
+                <OutcomeButton
+                  testID="crm-outcome-lost"
+                  tone="lost"
+                  label={i18n.t('CRM.LOST')}
+                  icon={<CloseIcon color={CRM_TONES.error} size={18} />}
+                  onPress={() => startOutcome('lost')}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <SectionCard
+          title={i18n.t('CRM.DETAILS')}
+          action={archived ? undefined : i18n.t('CRM.EDIT')}
+          onAction={() => openSheet({ kind: 'details' })}>
+          {details.map((item, index) => (
+            <DetailRow
+              key={item.label}
+              label={item.label}
+              value={item.value}
+              last={index === details.length - 1}
+              onPress={archived ? undefined : () => openSheet({ kind: 'details' })}
+            />
+          ))}
+        </SectionCard>
+
+        <SectionCard title={i18n.t('CRM.CONVERSATIONS')}>
           {conversations.length === 0 ? (
             <Text
-              style={[tailwind.style('text-sm font-inter-normal-20'), { color: palette.muted }]}>
+              style={[
+                tailwind.style('text-sm font-inter-normal-20 p-4'),
+                { color: palette.muted },
+              ]}>
               {i18n.t('CRM.NO_CONVERSATION')}
             </Text>
           ) : (
-            conversations.map(item => (
-              <Pressable
+            conversations.map((item, index) => (
+              <ConversationRow
                 key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={i18n.t('CRM.OPEN_CONVERSATION', {
-                  inbox: item.inboxName || i18n.t('CRM.CONVERSATION'),
-                })}
-                onPress={() =>
-                  navigation.dispatch(
-                    StackActions.push('ChatScreen', { conversationId: item.displayId }),
-                  )
-                }
-                style={tailwind.style('mb-3')}>
-                <Text
-                  style={[
-                    tailwind.style('text-base font-inter-medium-24'),
-                    { color: palette.check },
-                  ]}>
-                  {item.inboxName || i18n.t('CRM.CONVERSATION')}
-                </Text>
-                {item.primary ? (
-                  <Text
-                    style={[
-                      tailwind.style('text-xs font-inter-normal-20'),
-                      { color: palette.muted },
-                    ]}>
-                    {i18n.t('CRM.PRIMARY')}
-                  </Text>
-                ) : null}
-              </Pressable>
+                conversation={item}
+                last={index === conversations.length - 1}
+                onPress={() => openConversation(item.displayId)}
+              />
             ))
           )}
+        </SectionCard>
 
-          <Text
-            style={[
-              tailwind.style('text-base font-inter-medium-24 mt-6 mb-2'),
-              { color: palette.ink },
-            ]}>
-            {i18n.t('CRM.STAGE')}
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={tailwind.style('flex-row')}>
-              {(board?.columns ?? []).map(column => (
-                <FilterChip
-                  key={column.id}
-                  label={column.name}
-                  dot={column.color}
-                  selected={column.id === (targetId ?? opportunity.stage.id)}
-                  onPress={() => chooseStage(column.id)}
-                />
-              ))}
-            </View>
-          </ScrollView>
-
-          {decision?.kind === 'sale' && target ? (
-            <View style={tailwind.style('mt-4')}>
-              <Text
-                style={[
-                  tailwind.style('text-base font-inter-medium-24 mb-2'),
-                  { color: palette.ink },
-                ]}>
-                {i18n.t('CRM.SALE_TITLE')}
-              </Text>
-              {required.map(field => (
-                <CrmField
-                  key={field}
-                  label={i18n.t(SALE_LABEL[field])}
-                  value={saleDraft[field] ?? ''}
-                  keyboardType={
-                    field === 'value'
-                      ? 'decimal-pad'
-                      : field === 'mobile_phone'
-                        ? 'phone-pad'
-                        : 'default'
-                  }
-                  onChangeText={value => setSaleDraft(current => ({ ...current, [field]: value }))}
-                />
-              ))}
-              <Button
-                text={i18n.t('CRM.CONFIRM_MOVE')}
-                isLoading={saving}
-                handlePress={() => void confirmMove(target.id)}
-              />
-            </View>
-          ) : null}
-
-          {decision?.kind === 'lost' && target ? (
-            <View style={tailwind.style('mt-4')}>
-              <Text
-                style={[
-                  tailwind.style('text-base font-inter-medium-24 mb-2'),
-                  { color: palette.ink },
-                ]}>
-                {i18n.t('CRM.LOST_TITLE')}
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={tailwind.style('mb-3')}>
-                <View style={tailwind.style('flex-row')}>
-                  {LOSS_REASONS.map(reason => (
-                    <FilterChip
-                      key={reason}
-                      label={i18n.t(`SIDE_PANEL.LOSS.${reason.toUpperCase()}`)}
-                      selected={reason === lostReason}
-                      onPress={() => setLostReason(reason)}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
-              <CrmField
-                label={i18n.t('SIDE_PANEL.LOST_NOTES')}
-                value={lostNotes}
-                onChangeText={setLostNotes}
-                multiline
-              />
-              <Button
-                text={i18n.t('CRM.CONFIRM_MOVE')}
-                isLoading={saving}
-                handlePress={() => void confirmMove(target.id)}
-              />
-            </View>
-          ) : null}
-
-          <Text
-            style={[tailwind.style('text-base font-inter-medium-24 mt-6'), { color: palette.ink }]}>
-            {i18n.t('CRM.NOTE')}
-          </Text>
-          <CrmField label={i18n.t('CRM.NOTE')} value={note} onChangeText={setNote} multiline />
-          <Button
-            text={i18n.t('CRM.SAVE')}
-            variant="secondary"
-            isLoading={saving}
-            handlePress={() => void saveNote()}
-          />
-
-          <Text
-            style={[tailwind.style('text-base font-inter-medium-24 mt-6'), { color: palette.ink }]}>
-            {i18n.t('CRM.SCHEDULE')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setShowClock(true)}
-            style={tailwind.style('mb-3')}>
-            <Text
-              style={[tailwind.style('text-base font-inter-normal-20'), { color: palette.ink }]}>
-              {formatStamp(scheduledAt.toISOString())}
-            </Text>
-          </Pressable>
-          {showClock ? (
-            <DateTimePicker
-              value={scheduledAt}
-              mode="datetime"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(_event, date) => {
-                if (Platform.OS !== 'ios') setShowClock(false);
-                if (date) setScheduledAt(date);
-              }}
-            />
-          ) : null}
-          <CrmField
-            label={i18n.t('SIDE_PANEL.PRIVATE_NOTE')}
-            value={privateNote}
-            onChangeText={setPrivateNote}
-          />
-          <CrmField
-            label={i18n.t('SIDE_PANEL.CUSTOMER_MESSAGE')}
-            value={customerMessage}
-            onChangeText={setCustomerMessage}
-            multiline
-          />
-          <Button
-            text={i18n.t('CRM.SCHEDULE')}
-            variant="secondary"
-            isLoading={saving}
-            handlePress={() => void schedule()}
-          />
-
-          <Text
-            style={[
-              tailwind.style('text-base font-inter-medium-24 mt-6 mb-2'),
-              { color: palette.ink },
-            ]}>
-            {i18n.t('CRM.HISTORY')}
-          </Text>
+        <SectionCard
+          title={i18n.t('CRM.HISTORY')}
+          action={archived ? undefined : i18n.t('CRM.QUICK_NOTE')}
+          onAction={() => openSheet({ kind: 'note' })}>
           {opportunity.events.length === 0 ? (
             <Text
-              style={[tailwind.style('text-sm font-inter-normal-20'), { color: palette.muted }]}>
+              style={[
+                tailwind.style('text-sm font-inter-normal-20 p-4'),
+                { color: palette.muted },
+              ]}>
               {i18n.t('CRM.HISTORY_EMPTY')}
             </Text>
           ) : (
-            opportunity.events.map(event => (
-              <View key={event.id} style={tailwind.style('mb-3')}>
-                <Text
-                  style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.ink }]}>
-                  {event.userName || event.eventType}
-                </Text>
-                <Text
-                  style={[
-                    tailwind.style('text-sm font-inter-normal-20'),
-                    { color: palette.muted },
-                  ]}>
-                  {event.content || event.eventType}
-                  {event.createdAt ? ` · ${formatStamp(event.createdAt)}` : ''}
-                </Text>
-              </View>
-            ))
+            <Timeline events={opportunity.events} />
           )}
+        </SectionCard>
 
-          <View style={tailwind.style('mt-6')}>
-            {opportunity.archivedAt ? (
-              <Button
-                text={i18n.t('CRM.RESTORE')}
-                isLoading={saving}
-                handlePress={() => void restore()}
-              />
-            ) : (
-              <Button
-                text={i18n.t('CRM.ARCHIVE')}
-                isDestructive
-                variant="secondary"
-                handlePress={archive}
-              />
-            )}
+        {archived ? null : (
+          <View style={tailwind.style('items-center mt-6')}>
+            <Pressable
+              testID="crm-archive"
+              accessibilityRole="button"
+              onPress={() => openSheet({ kind: 'archive' })}
+              style={tailwind.style('flex-row items-center min-h-[44px] px-4')}>
+              <ArchiveIcon color={CRM_TONES.error} size={18} />
+              <Text
+                style={[
+                  tailwind.style('text-sm font-inter-medium-24 ml-2'),
+                  { color: CRM_TONES.error },
+                ]}>
+                {i18n.t('CRM.ARCHIVE')}
+              </Text>
+            </Pressable>
           </View>
-        </View>
+        )}
       </ScrollView>
+
+      <Sheet ref={sheetRef} maxHeight={SHEET_MAX_HEIGHT} onDismiss={() => setSheet(null)}>
+        {sheet?.kind === 'details' ? (
+          <DetailsSheet
+            busy={saving}
+            initial={{
+              title: opportunity.title,
+              product: opportunity.product,
+              service: opportunity.service,
+              value: opportunity.value === null ? '' : String(opportunity.value).replace('.', ','),
+            }}
+            onSave={draft => void saveDetails(draft)}
+          />
+        ) : null}
+        {sheet?.kind === 'stage' && board ? (
+          <StageSheet
+            opportunity={opportunity}
+            board={board}
+            isAdmin={isAdmin}
+            title={sheet.title}
+            onlyIds={sheet.onlyIds}
+            onPick={pickStage}
+          />
+        ) : null}
+        {sheet?.kind === 'sale' ? (
+          <SaleSheet
+            stage={sheet.stage}
+            busy={saving}
+            onConfirm={draft => confirmSale(sheet.stage, draft)}
+          />
+        ) : null}
+        {sheet?.kind === 'lost' ? (
+          <LostSheet
+            stage={sheet.stage}
+            busy={saving}
+            onConfirm={(reason, notes) => confirmLost(sheet.stage, reason, notes)}
+          />
+        ) : null}
+        {sheet?.kind === 'schedule' ? (
+          <ScheduleSheet busy={saving} now={new Date()} onConfirm={draft => void schedule(draft)} />
+        ) : null}
+        {sheet?.kind === 'note' ? (
+          <NoteSheet busy={saving} onSave={text => void saveNote(text)} />
+        ) : null}
+        {sheet?.kind === 'archive' ? (
+          <ArchiveSheet name={name} busy={saving} onArchive={() => void archive()} />
+        ) : null}
+      </Sheet>
     </View>
   );
 };

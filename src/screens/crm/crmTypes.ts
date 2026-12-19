@@ -15,6 +15,7 @@ export type DashboardBoard = {
 export type DashboardInbox = {
   id: number;
   name: string;
+  provider: string;
   total: number;
   kanbanEnabled: boolean;
   boards: DashboardBoard[];
@@ -41,6 +42,7 @@ export type KanbanColumn = {
   color: string;
   position: number;
   settings: StageSettings;
+  sourceSettings: Record<string, unknown>;
   leadsCount: number;
 };
 
@@ -49,6 +51,7 @@ export type KanbanBoard = {
   name: string;
   active: boolean;
   inboxId: number;
+  restrictProducts?: boolean;
   columns: KanbanColumn[];
 };
 
@@ -133,6 +136,17 @@ export type ScheduledActionsPage = {
 export type LeadSort = 'awaiting_reply' | 'newest' | 'oldest' | 'value';
 
 export type LeadRange = 'all' | 'today' | 'week' | 'month';
+
+export type KanbanAdvancedFilters = {
+  labels: string[];
+  teamId: string;
+  linkedInboxId: string;
+  conversationAssigneeId: string;
+  conversationTeamId: string;
+  conversationStatus: string;
+  lastReplyBot: boolean;
+  waitingMinutes: string;
+};
 
 export type CreateOpportunityInput = {
   name: string;

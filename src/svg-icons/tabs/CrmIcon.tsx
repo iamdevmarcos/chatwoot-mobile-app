@@ -1,29 +1,31 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { TabIconProps, tabIconCanvas } from './frame';
 
-export const CrmIconOutline = ({ compact }: TabIconProps = {}) => {
-  const tailwind = useTailwind();
-  const stroke = tailwind.color('text-gray-950');
+const TRENDING_UP = 'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6';
+
+const TrendingUpIcon = ({ compact, weight }: TabIconProps & { weight: number }) => {
+  const stroke = useTailwind().color('text-gray-950');
   return (
-    <Svg {...tabIconCanvas(compact, 49)} fill="none">
-      <Rect x="14" y="8" width="6" height="16" rx="1.5" stroke={stroke} strokeWidth="1.5" />
-      <Rect x="22" y="8" width="6" height="11" rx="1.5" stroke={stroke} strokeWidth="1.5" />
-      <Rect x="30" y="8" width="6" height="14" rx="1.5" stroke={stroke} strokeWidth="1.5" />
+    <Svg {...tabIconCanvas(compact, 49, 20)} fill="none">
+      <Path
+        d={TRENDING_UP}
+        stroke={stroke}
+        strokeWidth={weight}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        transform="translate(12.5 8)"
+      />
     </Svg>
   );
 };
 
-export const CrmIconFilled = ({ compact }: TabIconProps = {}) => {
-  const tailwind = useTailwind();
-  const fill = tailwind.color('text-gray-950');
-  return (
-    <Svg {...tabIconCanvas(compact, 49)} fill="none">
-      <Rect x="14" y="8" width="6" height="16" rx="1.5" fill={fill} />
-      <Rect x="22" y="8" width="6" height="11" rx="1.5" fill={fill} />
-      <Rect x="30" y="8" width="6" height="14" rx="1.5" fill={fill} />
-    </Svg>
-  );
-};
+export const CrmIconOutline = ({ compact }: TabIconProps = {}) => (
+  <TrendingUpIcon compact={compact} weight={1.6} />
+);
+
+export const CrmIconFilled = ({ compact }: TabIconProps = {}) => (
+  <TrendingUpIcon compact={compact} weight={2.2} />
+);

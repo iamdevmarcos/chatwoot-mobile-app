@@ -1,6 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useState, type ReactNode } from 'react';
+import React, { useEffect, useState, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   Text,
   TextInput,
@@ -10,14 +11,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { Easing } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, Polyline, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Polyline, Stop } from 'react-native-svg';
 
 import { LogoSpinner, Skeleton, SkeletonGroup } from '@/components-next';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
 import { useScaleAnimation } from '@/utils';
 
-import { chartArea, chartPolyline } from '../crmModel';
+import { chartArea, chartDayLabel, chartPoints, nearestPointIndex } from '../crmModel';
 import { CheckIcon, LockIcon } from './crmIcons';
 
 export const CRM_TONES = {
@@ -310,12 +312,14 @@ export const FilterChip = ({
   selected,
   onPress,
   dot,
+  official,
   testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   dot?: string;
+  official?: boolean;
   testID?: string;
 }) => {
   const tailwind = useTailwind();
@@ -342,7 +346,64 @@ export const FilterChip = ({
         ]}>
         {label}
       </Text>
+      {official ? (
+        <View style={tailwind.style('ml-1')}>
+          <BadgeCheckIcon size={14} color={selected ? CRM_TONES.neonInk : palette.muted} />
+        </View>
+      ) : null}
     </Pressable>
+  );
+};
+
+type CrmButtonTone = 'primary' | 'secondary' | 'destructive';
+
+export const CrmButton = ({
+  label,
+  onPress,
+  tone = 'primary',
+  busy,
+  disabled,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  tone?: CrmButtonTone;
+  busy?: boolean;
+  disabled?: boolean;
+  testID?: string;
+}) => {
+  const tailwind = useTailwind();
+  const palette = useChatsPalette();
+  const fill = {
+    primary: CRM_TONES.neon,
+    secondary: palette.field,
+    destructive: CRM_TONES.error,
+  }[tone];
+  const ink = {
+    primary: CRM_TONES.neonInk,
+    secondary: palette.ink,
+    destructive: '#FFFFFF',
+  }[tone];
+  const blocked = disabled || busy;
+  return (
+    <ScalePressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: blocked, busy }}
+      disabled={blocked}
+      onPress={onPress}
+      style={[
+        tailwind.style('h-[52px] rounded-full items-center justify-center px-6'),
+        { backgroundColor: fill, opacity: disabled ? 0.45 : 1 },
+      ]}>
+      {busy ? (
+        <ActivityIndicator color={ink} />
+      ) : (
+        <Text style={[tailwind.style('text-base font-inter-medium-24'), { color: ink }]}>
+          {label}
+        </Text>
+      )}
+    </ScalePressable>
   );
 };
 
@@ -353,6 +414,7 @@ export const CrmField = ({
   placeholder,
   keyboardType,
   multiline,
+  autoFocus,
   testID,
 }: {
   label: string;
@@ -361,6 +423,7 @@ export const CrmField = ({
   placeholder?: string;
   keyboardType?: 'default' | 'phone-pad' | 'email-address' | 'decimal-pad';
   multiline?: boolean;
+  autoFocus?: boolean;
   testID?: string;
 }) => {
   const tailwind = useTailwind();
@@ -379,6 +442,7 @@ export const CrmField = ({
         placeholderTextColor={palette.subtle}
         keyboardType={keyboardType}
         multiline={multiline}
+        autoFocus={autoFocus}
         autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
         style={[
           tailwind.style('rounded-2xl px-3 py-3 text-base font-inter-normal-20'),
@@ -394,14 +458,76 @@ export const CrmField = ({
   );
 };
 
-export const StageChart = ({ values, total }: { values: number[]; total: number }) => {
+const CHART_DOT_LIMIT = 31;
+const TOOLTIP_WIDTH = 168;
+
+export const StageChart = ({
+  values,
+  counts,
+  dates,
+  total,
+}: {
+  values: number[];
+  counts: number[];
+  dates: string[];
+  total: number;
+}) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
   const [width, setWidth] = useState(0);
+  const [active, setActive] = useState(-1);
   const height = CHART_HEIGHT;
   const chartWidth = Math.max(width - 32, 0);
-  const points = chartPolyline(values, chartWidth, height);
+  const coords = chartPoints(values, chartWidth, height);
+  const points = coords.map(point => `${point.x},${point.y}`).join(' ');
   const area = chartArea(points, height);
+  const showDots = coords.length <= CHART_DOT_LIMIT;
+  const selected = active >= 0 && active < coords.length ? active : -1;
+  const locale = i18n.locale.replace('_', '-');
+
+  useEffect(() => {
+    setActive(-1);
+  }, [values.length, total]);
+
+  const pick = (x: number) => {
+    const index = nearestPointIndex(coords, x);
+    setActive(current => (current === index ? -1 : index));
+  };
+
+  const tooltip =
+    selected >= 0 ? (
+      <View
+        pointerEvents="none"
+        testID="crm-chart-tooltip"
+        style={[
+          tailwind.style('absolute rounded-xl px-3 py-2'),
+          {
+            width: TOOLTIP_WIDTH,
+            backgroundColor: palette.ink,
+            left: Math.min(
+              Math.max(coords[selected].x - TOOLTIP_WIDTH / 2, 0),
+              Math.max(chartWidth - TOOLTIP_WIDTH, 0),
+            ),
+            ...(coords[selected].y > height / 2
+              ? { top: Math.max(coords[selected].y - 76, 0) }
+              : { top: coords[selected].y + 12 }),
+          },
+        ]}>
+        <Text style={[tailwind.style('text-xs font-inter-semibold-20'), { color: palette.canvas }]}>
+          {chartDayLabel(dates[selected] ?? '', locale)}
+        </Text>
+        <Text
+          style={[
+            tailwind.style('text-xs font-inter-normal-20 mt-0.5'),
+            { color: palette.canvas },
+          ]}>
+          {i18n.t('CRM.CHART_TOTAL', { count: values[selected] ?? 0 })}
+        </Text>
+        <Text style={[tailwind.style('text-xs font-inter-normal-20'), { color: palette.canvas }]}>
+          {i18n.t('CRM.CHART_DAY', { count: counts[selected] ?? 0 })}
+        </Text>
+      </View>
+    ) : null;
 
   return (
     <View
@@ -425,23 +551,54 @@ export const StageChart = ({ values, total }: { values: number[]; total: number 
           {i18n.t('CRM.CHART_EMPTY')}
         </Text>
       ) : points ? (
-        <Svg width={chartWidth} height={height} style={tailwind.style('mt-3')}>
-          <Defs>
-            <LinearGradient id="crmArea" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={CRM_TONES.neon} stopOpacity={0.35} />
-              <Stop offset="1" stopColor={CRM_TONES.neon} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          {area ? <Path d={area} fill="url(#crmArea)" /> : null}
-          <Polyline
-            points={points}
-            fill="none"
-            stroke={palette.check}
-            strokeWidth={2.5}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        </Svg>
+        <Pressable
+          testID="crm-chart"
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t('CRM.NEW')}
+          onPress={event => pick(event.nativeEvent.locationX)}
+          style={[tailwind.style('mt-3'), { width: chartWidth, height }]}>
+          <Svg width={chartWidth} height={height}>
+            <Defs>
+              <LinearGradient id="crmArea" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={CRM_TONES.neon} stopOpacity={0.35} />
+                <Stop offset="1" stopColor={CRM_TONES.neon} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {area ? <Path d={area} fill="url(#crmArea)" /> : null}
+            <Polyline
+              points={points}
+              fill="none"
+              stroke={palette.check}
+              strokeWidth={2.5}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {showDots
+              ? coords.map((point, index) => (
+                  <Circle
+                    key={index}
+                    cx={point.x}
+                    cy={point.y}
+                    r={3}
+                    fill={palette.check}
+                    stroke={palette.canvas}
+                    strokeWidth={1}
+                  />
+                ))
+              : null}
+            {selected >= 0 ? (
+              <Circle
+                cx={coords[selected].x}
+                cy={coords[selected].y}
+                r={6}
+                fill={palette.check}
+                stroke={palette.canvas}
+                strokeWidth={2}
+              />
+            ) : null}
+          </Svg>
+          {tooltip}
+        </Pressable>
       ) : (
         <View style={{ height }} />
       )}

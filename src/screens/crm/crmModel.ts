@@ -17,6 +17,7 @@ import type {
   DashboardStage,
   KanbanBoard,
   KanbanColumn,
+  KanbanAdvancedFilters,
   LeadRange,
   LeadSort,
   MoveBlock,
@@ -51,6 +52,7 @@ const DAY_MS = 86_400_000;
 const MINUTES_PER_OFFSET_HOUR = -60;
 const ISO_DATE_LENGTH = 10;
 const GIA_ENTRY_ACTION = 'gia_campaign';
+const WHATSAPP_CLOUD_PROVIDER = 'whatsapp_cloud';
 const CRM_ADMIN_ROLES = ['administrator', 'ai_manager'];
 const PERIOD_DAYS: Record<Exclude<DashboardPeriod, 'month'>, number> = {
   last_7: 7,
@@ -226,6 +228,7 @@ export const normalizeDashboard = (value: unknown): CrmDashboard => {
     return {
       id: integer(inbox.id),
       name: text(inbox.name),
+      provider: text(inbox.provider),
       total: integer(inbox.total),
       kanbanEnabled: inbox.kanbanEnabled !== false,
       boards: list(inbox.boards).map(entry => {
@@ -262,7 +265,8 @@ export const normalizeBoard = (value: unknown): KanbanBoard => {
         color: text(column.color) || DEFAULT_STAGE_COLOR,
         position: integer(column.position),
         settings: stageSettings(column.settings),
-        leadsCount: integer(column.leadsCount),
+        sourceSettings: record(column.settings),
+        leadsCount: integer(column.leadsCount ?? record(column.metrics).leadsCount),
       };
     })
     .sort((left, right) => left.position - right.position || left.id - right.id);
@@ -271,6 +275,7 @@ export const normalizeBoard = (value: unknown): KanbanBoard => {
     name: text(board.name),
     active: board.active !== false,
     inboxId: integer(board.inboxId),
+    restrictProducts: record(board.settings).restrictProductsAndServices === true,
     columns,
   };
 };
@@ -331,6 +336,28 @@ export const dailyCounts = (days: DailyOpportunity[], selectedStageIds: string[]
     return selectedStageIds.reduce((total, stageId) => total + (day.stageCounts[stageId] ?? 0), 0);
   });
 
+export const inboxesForFilter = <T extends { id: number }>(inboxes: T[], inboxId: number | null) =>
+  inboxId == null ? inboxes : inboxes.filter(inbox => inbox.id === inboxId);
+
+export const chartStageFilter = (
+  inboxes: { id: number; stages: { id: number }[] }[],
+  inboxId: number | null,
+  selectedStageIds: string[],
+) => {
+  if (inboxId == null) return { stageIds: selectedStageIds, scoped: false };
+  const stageIds =
+    inboxes.find(inbox => inbox.id === inboxId)?.stages.map(stage => String(stage.id)) ?? [];
+  return {
+    stageIds: selectedStageIds.length
+      ? selectedStageIds.filter(stageId => stageIds.includes(stageId))
+      : stageIds,
+    scoped: true,
+  };
+};
+
+export const scopedDailyCounts = (days: DailyOpportunity[], stageIds: string[], scoped: boolean) =>
+  scoped && stageIds.length === 0 ? days.map(() => 0) : dailyCounts(days, stageIds);
+
 export const cumulativeCounts = (counts: number[]) => {
   let total = 0;
   return counts.map(count => {
@@ -339,17 +366,39 @@ export const cumulativeCounts = (counts: number[]) => {
   });
 };
 
-export const chartPolyline = (values: number[], width: number, height: number) => {
-  if (width <= CHART_PADDING * 2 || height <= CHART_PADDING * 2 || values.length === 0) return '';
+export type ChartPoint = { x: number; y: number };
+
+export const chartPoints = (values: number[], width: number, height: number): ChartPoint[] => {
+  if (width <= CHART_PADDING * 2 || height <= CHART_PADDING * 2 || values.length === 0) return [];
   const max = Math.max(...values, 1);
   const step = values.length > 1 ? (width - CHART_PADDING * 2) / (values.length - 1) : 0;
-  return values
-    .map((value, index) => {
-      const x = CHART_PADDING + index * step;
-      const y = height - CHART_PADDING - (value / max) * (height - CHART_PADDING * 2);
-      return `${x},${y}`;
-    })
+  return values.map((value, index) => ({
+    x: CHART_PADDING + index * step,
+    y: height - CHART_PADDING - (value / max) * (height - CHART_PADDING * 2),
+  }));
+};
+
+export const chartPolyline = (values: number[], width: number, height: number) =>
+  chartPoints(values, width, height)
+    .map(point => `${point.x},${point.y}`)
     .join(' ');
+
+export const nearestPointIndex = (points: ChartPoint[], x: number) => {
+  if (!points.length) return -1;
+  return points.reduce(
+    (best, point, index) => (Math.abs(point.x - x) < Math.abs(points[best].x - x) ? index : best),
+    0,
+  );
+};
+
+export const chartDayLabel = (date: string, locale: string) => {
+  const parsed = new Date(`${date.slice(0, ISO_DATE_LENGTH)}T00:00:00Z`);
+  if (!date || Number.isNaN(parsed.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(parsed);
 };
 
 export const chartArea = (points: string, height: number) => {
@@ -406,14 +455,19 @@ export const shiftColumnCounts = (shift: Record<number, number>, fromId: number,
 export const columnCount = (column: KanbanColumn, shift: Record<number, number>) =>
   Math.max(0, column.leadsCount + (shift[column.id] ?? 0));
 
-export const periodMonth = (start: string, locale: string) => {
-  const date = new Date(start);
-  if (!start || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(locale, {
-    month: 'long',
-    year: 'numeric',
+export const isOfficialWhatsappInbox = (provider: string) => provider === WHATSAPP_CLOUD_PROVIDER;
+
+export const periodRangeLabel = (start: string, end: string, locale: string) => {
+  const from = new Date(start);
+  const to = new Date(end);
+  if (!start || !end || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return '';
+  const format = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
     timeZone: 'UTC',
-  }).format(date);
+  });
+  return typeof format.formatRange === 'function'
+    ? format.formatRange(from, to)
+    : `${format.format(from)} – ${format.format(to)}`;
 };
 
 export const columnStage = (
@@ -547,6 +601,29 @@ export const createOpportunityIssue = (
   return null;
 };
 
+export const emptyAdvancedFilters = (): KanbanAdvancedFilters => ({
+  labels: [],
+  teamId: '',
+  linkedInboxId: '',
+  conversationAssigneeId: '',
+  conversationTeamId: '',
+  conversationStatus: '',
+  lastReplyBot: false,
+  waitingMinutes: '',
+});
+
+export const advancedFilterCount = (filters: KanbanAdvancedFilters) =>
+  [
+    filters.labels.length > 0,
+    filters.teamId,
+    filters.linkedInboxId,
+    filters.conversationAssigneeId,
+    filters.conversationTeamId,
+    filters.conversationStatus,
+    filters.lastReplyBot,
+    filters.waitingMinutes.trim(),
+  ].filter(Boolean).length;
+
 export const leadQuery = ({
   boardId,
   columnId,
@@ -555,6 +632,8 @@ export const leadQuery = ({
   sort,
   range,
   archived,
+  perPage,
+  filters,
 }: {
   boardId: number;
   columnId?: number;
@@ -563,11 +642,13 @@ export const leadQuery = ({
   sort: LeadSort;
   range: LeadRange;
   archived?: boolean;
+  perPage?: number;
+  filters?: KanbanAdvancedFilters;
 }) => {
-  const query: Record<string, string | number> = {
+  const query: Record<string, string | number | string[]> = {
     board_id: boardId,
     page,
-    per_page: PAGE_SIZE,
+    per_page: perPage ?? PAGE_SIZE,
   };
   if (columnId) query.column_id = columnId;
   const term = search.trim().slice(0, SEARCH_LIMIT);
@@ -579,6 +660,16 @@ export const leadQuery = ({
   }
   if (range !== 'all') query.date_range = range;
   if (archived) query.archived = 'true';
+  if (filters?.labels.length) query.conversation_labels = filters.labels;
+  if (filters?.teamId) query.team_id = filters.teamId;
+  if (filters?.linkedInboxId) query.inbox_id = filters.linkedInboxId;
+  if (filters?.conversationAssigneeId)
+    query.conversation_assignee_id = filters.conversationAssigneeId;
+  if (filters?.conversationTeamId) query.conversation_team_id = filters.conversationTeamId;
+  if (filters?.conversationStatus) query.conversation_status = filters.conversationStatus;
+  if (filters?.lastReplyBot) query.last_reply_bot = 'true';
+  const waiting = filters?.waitingMinutes.trim();
+  if (waiting) query.waiting_minutes = waiting;
   return query;
 };
 
