@@ -91,4 +91,62 @@ describe('kanban column tools', () => {
     expect(messages.map(message => message.kind)).toEqual(['incoming', 'activity']);
     expect(messages[0].text).toBe('Oi');
   });
+
+  it('keeps the image url from a preview attachment', () => {
+    const messages = peekMessages([
+      {
+        id: 8,
+        messageType: 0,
+        content: '',
+        createdAt: 12,
+        attachments: [
+          {
+            fileType: 'image',
+            dataUrl: 'https://cdn.example/car.jpg',
+            thumbUrl: 'https://cdn.example/car-thumb.jpg',
+          },
+        ],
+      },
+      {
+        id: 9,
+        messageType: 0,
+        content: '',
+        createdAt: 13,
+        attachments: [{ fileType: 'image', dataUrl: '', thumbUrl: '' }],
+      },
+    ]);
+    expect(messages[0].images).toEqual(['https://cdn.example/car.jpg']);
+    expect(messages[1].images).toEqual([]);
+    expect(messages[1].attachment).toBe('image');
+  });
+
+  it('keeps the audio url from a preview attachment', () => {
+    const messages = peekMessages([
+      {
+        id: 10,
+        messageType: 0,
+        content: '',
+        createdAt: 14,
+        attachments: [
+          {
+            fileType: 'audio',
+            dataUrl: 'https://cdn.example/voice.ogg',
+            extension: 'ogg',
+          },
+        ],
+      },
+      {
+        id: 11,
+        messageType: 0,
+        content: '',
+        createdAt: 15,
+        attachments: [{ fileType: 'audio', dataUrl: '', extension: 'ogg' }],
+      },
+    ]);
+    expect(messages[0].audios).toEqual([
+      { url: 'https://cdn.example/voice.ogg', extension: 'ogg' },
+    ]);
+    expect(messages[1].audios).toEqual([]);
+    expect(messages[1].attachment).toBe('audio');
+  });
 });

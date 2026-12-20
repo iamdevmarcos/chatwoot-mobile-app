@@ -142,6 +142,30 @@ export const ClockIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
   </Svg>
 );
 
+export const ListIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke={color} {...line} />
+  </Svg>
+);
+
+export const BellIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4zM10 20h4" stroke={color} {...line} />
+  </Svg>
+);
+
+export const TrashIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" stroke={color} {...line} />
+  </Svg>
+);
+
+export const ChevronLeftIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M15 5l-7 7 7 7" stroke={color} {...line} />
+  </Svg>
+);
+
 export const StageIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Path d="M4.5 5h4v14h-4zM10 5h4v9h-4zM15.5 5h4v5h-4z" stroke={color} {...line} />

@@ -77,11 +77,18 @@ export type GiaDraft = {
   };
 };
 
+export type PeekAudio = {
+  url: string;
+  extension: string;
+};
+
 export type PeekMessage = {
   id: number;
   kind: 'incoming' | 'outgoing' | 'activity';
   text: string;
   attachment: string;
+  images: string[];
+  audios: PeekAudio[];
   createdAt: number | string;
   private: boolean;
 };
@@ -272,17 +279,31 @@ const peekKind = (value: unknown): PeekMessage['kind'] => {
   return 'outgoing';
 };
 
+const peekImageUrl = (attachment: Record<string, unknown>) =>
+  text(attachment.dataUrl) || text(attachment.thumbUrl);
+
 export const peekMessages = (value: unknown): PeekMessage[] =>
   list(value)
     .map(item => {
       const message = record(item);
-      const attachments = list(message.attachments);
+      const attachments = list(message.attachments).map(record);
       const createdAt = message.createdAt;
       return {
         id: typeof message.id === 'number' ? message.id : Number(message.id) || 0,
         kind: peekKind(message.messageType),
         text: text(message.content).trim(),
-        attachment: text(record(attachments[0]).fileType),
+        attachment: text(attachments[0]?.fileType),
+        images: attachments
+          .filter(attachment => text(attachment.fileType) === 'image')
+          .map(peekImageUrl)
+          .filter(Boolean),
+        audios: attachments
+          .filter(attachment => text(attachment.fileType) === 'audio')
+          .map(attachment => ({
+            url: text(attachment.dataUrl),
+            extension: text(attachment.extension),
+          }))
+          .filter(audio => audio.url),
         createdAt: typeof createdAt === 'number' || typeof createdAt === 'string' ? createdAt : '',
         private: message.private === true,
       };

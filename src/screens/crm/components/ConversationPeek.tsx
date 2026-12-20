@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,8 +12,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MESSAGE_VARIANTS } from '@/constants';
 import i18n from '@/i18n';
 import { ChatWallpaper } from '@/screens/auth/login-preview/ChatWallpaper';
+import { AudioBubble } from '@/screens/chat-screen/components/message-components/AudioBubble';
 import { formatStamp } from '@/screens/chat-screen/side-panels/sidePanelLogic';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { useTailwind } from '@/theme/useTailwind';
@@ -20,6 +23,12 @@ import { useTailwind } from '@/theme/useTailwind';
 import { CloseIcon } from './crmIcons';
 import { fetchConversationPreview } from '../crmService';
 import type { PeekMessage } from '../kanbanColumn';
+
+const PEEK_IMAGE_WIDTH = 220;
+const PEEK_IMAGE_HEIGHT = 180;
+const PEEK_IMAGE_RADIUS = 10;
+const PEEK_IMAGE_GAP = 6;
+const PEEK_AUDIO_WIDTH = 220;
 
 const attachmentLabel = (type: string) => {
   if (type === 'image') return i18n.t('CRM.PEEK_IMAGE');
@@ -31,7 +40,9 @@ const attachmentLabel = (type: string) => {
 const MessageRow = ({ message }: { message: PeekMessage }) => {
   const palette = useChatsPalette();
   const isDark = useTailwind().isDark;
-  const body = message.text || (message.attachment ? attachmentLabel(message.attachment) : '');
+  const hasMedia = message.images.length > 0 || message.audios.length > 0;
+  const body =
+    message.text || (hasMedia ? '' : message.attachment ? attachmentLabel(message.attachment) : '');
   if (message.kind === 'activity') {
     return (
       <Text
@@ -65,9 +76,10 @@ const MessageRow = ({ message }: { message: PeekMessage }) => {
       style={{
         alignSelf: outgoing ? 'flex-end' : 'flex-start',
         maxWidth: '82%',
+        minWidth: message.audios.length ? PEEK_AUDIO_WIDTH : undefined,
         marginVertical: 3,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
+        paddingHorizontal: message.images.length ? 4 : 12,
+        paddingVertical: message.images.length ? 4 : 8,
         borderRadius: 12,
         backgroundColor: background,
       }}>
@@ -77,16 +89,63 @@ const MessageRow = ({ message }: { message: PeekMessage }) => {
             color: palette.subtle,
             fontSize: 11,
             marginBottom: 2,
+            marginHorizontal: message.images.length ? 8 : 0,
             fontFamily: 'Inter-500-24',
           }}>
           {i18n.t('CRM.PEEK_PRIVATE')}
         </Text>
       ) : null}
-      <Text style={{ color: ink, fontSize: 15, lineHeight: 20, fontFamily: 'Inter-400-20' }}>
-        {body}
-      </Text>
+      {message.audios.map(audio => (
+        <View key={`${message.id}-${audio.url}`} testID="crm-peek-audio">
+          <AudioBubble
+            audioSrc={audio.url}
+            extension={audio.extension}
+            variant={
+              message.private
+                ? MESSAGE_VARIANTS.PRIVATE
+                : outgoing
+                  ? MESSAGE_VARIANTS.AGENT
+                  : MESSAGE_VARIANTS.USER
+            }
+          />
+        </View>
+      ))}
+      {message.images.map((uri, index) => (
+        <Image
+          key={`${message.id}-${uri}`}
+          testID="crm-peek-image"
+          accessibilityLabel={i18n.t('CRM.PEEK_IMAGE')}
+          source={{ uri }}
+          contentFit="cover"
+          style={{
+            width: PEEK_IMAGE_WIDTH,
+            height: PEEK_IMAGE_HEIGHT,
+            borderRadius: PEEK_IMAGE_RADIUS,
+            marginBottom: index === message.images.length - 1 && !body ? 0 : PEEK_IMAGE_GAP,
+            backgroundColor: palette.field,
+          }}
+        />
+      ))}
+      {body ? (
+        <Text
+          style={{
+            color: ink,
+            fontSize: 15,
+            lineHeight: 20,
+            fontFamily: 'Inter-400-20',
+            paddingHorizontal: message.images.length ? 8 : 0,
+          }}>
+          {body}
+        </Text>
+      ) : null}
       <Text
-        style={{ marginTop: 4, color: palette.subtle, fontSize: 11, fontFamily: 'Inter-400-20' }}>
+        style={{
+          marginTop: 4,
+          marginHorizontal: message.images.length ? 8 : 0,
+          color: palette.subtle,
+          fontSize: 11,
+          fontFamily: 'Inter-400-20',
+        }}>
         {formatStamp(message.createdAt)}
       </Text>
     </View>
@@ -186,127 +245,130 @@ export const ConversationPeek = ({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: palette.canvas, paddingTop: insets.top }}>
-        <View
-          style={{
-            minHeight: 56,
-            paddingLeft: 16,
-            paddingRight: 8,
-            flexDirection: 'row',
-            alignItems: 'center',
-            borderBottomWidth: 1,
-            borderBottomColor: palette.hairline,
-            backgroundColor: palette.canvas,
-          }}>
-          <View style={{ flex: 1, paddingRight: 8 }}>
-            <Text style={{ color: palette.subtle, fontSize: 12, fontFamily: 'Inter-400-20' }}>
-              {i18n.t('CRM.PEEK')}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{ color: palette.ink, fontSize: 16, fontFamily: 'Inter-600-20' }}>
-              {title || name}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={i18n.t('CRM.CONVERSATION')}
-            onPress={onOpen}
-            hitSlop={6}
-            style={{ height: 32, paddingHorizontal: 8, justifyContent: 'center' }}>
-            <Text style={{ color: palette.ink, fontSize: 14, fontFamily: 'Inter-600-20' }}>
-              {i18n.t('CRM.OPEN_CHAT')}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={i18n.t('CRM.CANCEL')}
-            onPress={onClose}
-            hitSlop={6}
-            style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <CloseIcon color={palette.ink} size={18} />
-          </Pressable>
-        </View>
-        <View style={{ flex: 1 }}>
-          <ChatWallpaper />
-
-          {loading ? (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <ActivityIndicator color={palette.ink} />
-              <Text style={{ marginTop: 8, color: palette.muted, fontFamily: 'Inter-400-20' }}>
-                {i18n.t('CRM.PEEK_LOADING')}
+      {visible ? (
+        <View style={{ flex: 1, backgroundColor: palette.canvas, paddingTop: insets.top }}>
+          <View
+            style={{
+              minHeight: 56,
+              paddingLeft: 16,
+              paddingRight: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: 1,
+              borderBottomColor: palette.hairline,
+              backgroundColor: palette.canvas,
+            }}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={{ color: palette.subtle, fontSize: 12, fontFamily: 'Inter-400-20' }}>
+                {i18n.t('CRM.PEEK')}
               </Text>
-            </View>
-          ) : error ? (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
               <Text
-                style={{ color: palette.muted, textAlign: 'center', fontFamily: 'Inter-400-20' }}>
-                {error}
+                numberOfLines={1}
+                style={{ color: palette.ink, fontSize: 16, fontFamily: 'Inter-600-20' }}>
+                {title || name}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void load()}
-                style={{ marginTop: 12 }}>
-                <Text style={{ color: palette.ink, fontFamily: 'Inter-600-20' }}>
-                  {i18n.t('CRM.RETRY')}
-                </Text>
-              </Pressable>
             </View>
-          ) : (
-            <FlatList
-              ref={list}
-              data={messages}
-              keyExtractor={item => String(item.id)}
-              contentContainerStyle={{
-                flexGrow: 1,
-                paddingHorizontal: 16,
-                paddingTop: 12,
-                paddingBottom: insets.bottom + 16,
-              }}
-              ListHeaderComponent={
-                hasMore ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={loadOlder}
-                    style={{ alignSelf: 'center', marginBottom: 8 }}>
-                    <Text
-                      style={{ color: palette.muted, fontSize: 12, fontFamily: 'Inter-500-24' }}>
-                      {i18n.t('CRM.LOAD_MORE')}
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <Text
-                    style={{
-                      alignSelf: 'center',
-                      marginBottom: 8,
-                      color: palette.subtle,
-                      fontSize: 12,
-                      fontFamily: 'Inter-400-20',
-                    }}>
-                    {messages.length ? i18n.t('CRM.PEEK_START') : i18n.t('CRM.PEEK_EMPTY')}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={i18n.t('CRM.CONVERSATION')}
+              onPress={onOpen}
+              hitSlop={6}
+              style={{ height: 32, paddingHorizontal: 8, justifyContent: 'center' }}>
+              <Text style={{ color: palette.ink, fontSize: 14, fontFamily: 'Inter-600-20' }}>
+                {i18n.t('CRM.OPEN_CHAT')}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={i18n.t('CRM.CANCEL')}
+              onPress={onClose}
+              hitSlop={6}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+              <CloseIcon color={palette.ink} size={18} />
+            </Pressable>
+          </View>
+          <View style={{ flex: 1 }}>
+            <ChatWallpaper />
+
+            {loading ? (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <ActivityIndicator color={palette.ink} />
+                <Text style={{ marginTop: 8, color: palette.muted, fontFamily: 'Inter-400-20' }}>
+                  {i18n.t('CRM.PEEK_LOADING')}
+                </Text>
+              </View>
+            ) : error ? (
+              <View
+                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+                <Text
+                  style={{ color: palette.muted, textAlign: 'center', fontFamily: 'Inter-400-20' }}>
+                  {error}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void load()}
+                  style={{ marginTop: 12 }}>
+                  <Text style={{ color: palette.ink, fontFamily: 'Inter-600-20' }}>
+                    {i18n.t('CRM.RETRY')}
                   </Text>
-                )
-              }
-              renderItem={({ item }) => <MessageRow message={item} />}
-              onScroll={onScroll}
-              scrollEventThrottle={80}
-              onContentSizeChange={(_, nextHeight) => {
-                if (prepend.current) {
-                  list.current?.scrollToOffset({
-                    offset: Math.max(0, nextHeight - height.current),
-                    animated: false,
-                  });
-                  prepend.current = false;
-                } else if (stick.current) {
-                  list.current?.scrollToEnd({ animated: false });
+                </Pressable>
+              </View>
+            ) : (
+              <FlatList
+                ref={list}
+                data={messages}
+                keyExtractor={item => String(item.id)}
+                contentContainerStyle={{
+                  flexGrow: 1,
+                  paddingHorizontal: 16,
+                  paddingTop: 12,
+                  paddingBottom: insets.bottom + 16,
+                }}
+                ListHeaderComponent={
+                  hasMore ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={loadOlder}
+                      style={{ alignSelf: 'center', marginBottom: 8 }}>
+                      <Text
+                        style={{ color: palette.muted, fontSize: 12, fontFamily: 'Inter-500-24' }}>
+                        {i18n.t('CRM.LOAD_MORE')}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text
+                      style={{
+                        alignSelf: 'center',
+                        marginBottom: 8,
+                        color: palette.subtle,
+                        fontSize: 12,
+                        fontFamily: 'Inter-400-20',
+                      }}>
+                      {messages.length ? i18n.t('CRM.PEEK_START') : i18n.t('CRM.PEEK_EMPTY')}
+                    </Text>
+                  )
                 }
-                height.current = nextHeight;
-              }}
-              style={{ flex: 1, backgroundColor: 'transparent' }}
-            />
-          )}
+                renderItem={({ item }) => <MessageRow message={item} />}
+                onScroll={onScroll}
+                scrollEventThrottle={80}
+                onContentSizeChange={(_, nextHeight) => {
+                  if (prepend.current) {
+                    list.current?.scrollToOffset({
+                      offset: Math.max(0, nextHeight - height.current),
+                      animated: false,
+                    });
+                    prepend.current = false;
+                  } else if (stick.current) {
+                    list.current?.scrollToEnd({ animated: false });
+                  }
+                  height.current = nextHeight;
+                }}
+                style={{ flex: 1, backgroundColor: 'transparent' }}
+              />
+            )}
+          </View>
         </View>
-      </View>
+      ) : null}
     </Modal>
   );
 };

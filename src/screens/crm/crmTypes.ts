@@ -143,6 +143,147 @@ export type ScheduledActionsPage = {
   summary: { total: number; pending: number; overdue: number; failed: number };
 };
 
+export type ScheduleKindFilter = 'all' | 'messages' | 'appointments';
+
+export type ScheduleViewMode = 'list' | 'calendar';
+
+export type SchedulePeriodId =
+  | 'tomorrow'
+  | 'friday'
+  | 'this_week'
+  | 'this_month'
+  | 'month'
+  | 'overdue'
+  | 'custom';
+
+export type ScheduleStatusTab = 'all' | 'pending' | 'overdue' | 'failed';
+
+export type ScheduleSummary = { total: number; pending: number; overdue: number; failed: number };
+
+export type ScheduleOpportunity = {
+  id: number;
+  title: string;
+  contactName: string;
+  createdAt: string;
+  inboxId: number;
+  inboxName: string;
+  boardId: number;
+  boardName: string;
+  stageId: number;
+  stageName: string;
+  assigneeId: number;
+  assigneeName: string;
+  labels: OpportunityLabel[];
+};
+
+export type ScheduleMessage = {
+  kind: 'message';
+  id: number;
+  opportunityId: number;
+  status: string;
+  scheduledAt: string;
+  privateNote: string;
+  customerMessage: string;
+  failureReason: string;
+  reopenConversation: boolean;
+  templateParams: Record<string, unknown>;
+  executedAt: string;
+  cancelledAt: string;
+  createdByName: string;
+  conversationDisplayId: number;
+  appointmentId: number;
+  appointmentName: string;
+  minutesBefore: number;
+  whatsappCloud: boolean;
+  windowExpiresAt: string | null;
+  inboxId: number;
+  opportunity: ScheduleOpportunity;
+};
+
+export type ScheduleAppointment = {
+  kind: 'appointment';
+  id: number;
+  opportunityId: number;
+  status: string;
+  scheduledAt: string;
+  startsAt: string;
+  endsAt: string;
+  name: string;
+  description: string;
+  cancelledAt: string;
+  createdByName: string;
+  reminders: ScheduleMessage[];
+  opportunity: ScheduleOpportunity;
+};
+
+export type ScheduleRecord = ScheduleMessage | ScheduleAppointment;
+
+export type ScheduleFilterOption = { id: number; name: string };
+
+export type SchedulingInbox = {
+  id: number;
+  name: string;
+  kanbanEnabled: boolean;
+  hasBoard: boolean;
+};
+
+export type ScheduleFilters = {
+  inboxes: ScheduleFilterOption[];
+  assignees: ScheduleFilterOption[];
+  schedulingInboxes: SchedulingInbox[];
+};
+
+export type SchedulesPage = {
+  records: ScheduleRecord[];
+  summary: ScheduleSummary;
+  nextPage: number | null;
+  filters: ScheduleFilters | null;
+};
+
+export type ScheduleQuery = {
+  kind: ScheduleKindFilter;
+  period: SchedulePeriodId;
+  month: string;
+  startDate: string;
+  endDate: string;
+  inboxId: string;
+  assigneeId: string;
+  status: string;
+  search: string;
+  tab: ScheduleStatusTab;
+};
+
+export type AppointmentReminderDraft = {
+  key: string;
+  id: number;
+  status: string;
+  minutesBefore: number;
+  privateNote: string;
+  customerMessage: string;
+  templateParams: Record<string, unknown>;
+  reopenConversation: boolean;
+  conversationDisplayId: number;
+  scheduledAt: string;
+};
+
+export type AppointmentPayload = {
+  name: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  reminders: {
+    id?: number;
+    conversationId?: number;
+    minutesBefore: number;
+    privateNote: string;
+    customerMessage: string;
+    templateParams: Record<string, unknown>;
+    reopenConversation: boolean;
+  }[];
+};
+
+export type OpportunityChoice = { id: number; title: string; stage: string };
+
 export type LeadSort = 'awaiting_reply' | 'newest' | 'oldest' | 'value';
 
 export type LeadRange = 'all' | 'today' | 'week' | 'month';

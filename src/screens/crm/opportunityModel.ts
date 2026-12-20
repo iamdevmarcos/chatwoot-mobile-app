@@ -132,6 +132,44 @@ export const scheduleTemplateReady = (
   return scheduleTemplateFields(template).every(field => Boolean(values[field.id]?.trim()));
 };
 
+export const scheduleTemplateValues = (
+  template: NormalizedTemplate,
+  params: Record<string, unknown>,
+) => {
+  const processed =
+    params.processed_params && typeof params.processed_params === 'object'
+      ? (params.processed_params as Record<string, unknown>)
+      : {};
+  const components =
+    params.component_params && typeof params.component_params === 'object'
+      ? (params.component_params as Record<string, unknown>)
+      : {};
+  const header =
+    components.header && typeof components.header === 'object'
+      ? (components.header as Record<string, unknown>)
+      : {};
+  const buttons =
+    components.buttons && typeof components.buttons === 'object'
+      ? (components.buttons as Record<string, unknown>)
+      : {};
+  const values: Record<string, string> = {};
+  scheduleTemplateFields(template).forEach(field => {
+    const body = field.kind === 'body' ? processed[field.key] : '';
+    const heading = field.kind === 'header' ? header[field.key] : '';
+    const media = header.media;
+    if (field.kind === 'body' && typeof body === 'string') values[field.id] = body;
+    if (field.kind === 'header' && typeof heading === 'string') values[field.id] = heading;
+    if (field.kind === 'media' && typeof media === 'string') values[field.id] = media;
+    if (field.kind === 'button') {
+      const group = buttons[String(field.index)];
+      const entry =
+        group && typeof group === 'object' ? (group as Record<string, unknown>)[field.key] : '';
+      if (typeof entry === 'string') values[field.id] = entry;
+    }
+  });
+  return values;
+};
+
 export const whatsappWindowClosed = (expiresAt: string | null, now: Date) => {
   const expires = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
   return !Number.isFinite(expires) || expires <= now.getTime();

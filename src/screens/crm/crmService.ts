@@ -19,17 +19,34 @@ import {
   normalizeDashboard,
   normalizeOpportunity,
   normalizeOpportunityPage,
+  findSidebarScheduleMessage,
+  normalizeOpportunityAppointments,
+  normalizeScheduleAppointment,
   normalizeScheduledActions,
+  normalizeSchedulesPage,
 } from './crmModel';
+import {
+  defaultScheduleQuery,
+  kindEndpoint,
+  scheduleOpportunityFromLead,
+  scheduleQueryParams,
+  shiftSchedulePeriod,
+} from './scheduleModule';
 import type {
+  AppointmentPayload,
   CrmDashboard,
   CrmOpportunity,
   KanbanBoard,
   KanbanAdvancedFilters,
   LeadRange,
   LeadSort,
+  OpportunityChoice,
   OpportunityPage,
+  ScheduleAppointment,
+  ScheduleKindFilter,
+  ScheduleMessage,
   ScheduledActionsPage,
+  SchedulesPage,
 } from './crmTypes';
 
 const quiet = { silent: true } as AccountScopedRequestConfig;
@@ -456,5 +473,308 @@ export const cancelScheduledAction = async (opportunityId: number, actionId: num
     );
   } catch (error) {
     fail(error, i18n.t('CRM.SCHEDULE_ERROR'));
+  }
+};
+
+export const fetchSchedules = async (
+  kind: ScheduleKindFilter,
+  params: Record<string, string>,
+): Promise<SchedulesPage> => {
+  try {
+    const response = await apiService.get<unknown>(kindEndpoint(kind), {
+      ...quiet,
+      params,
+    });
+    return normalizeSchedulesPage(camel(response.data));
+  } catch (error) {
+    return fail(error, i18n.t('CRM.SCHEDULES_LOAD_ERROR'));
+  }
+};
+
+export const fetchAllSchedules = async (
+  kind: ScheduleKindFilter,
+  params: Record<string, string>,
+): Promise<SchedulesPage> => {
+  const first = await fetchSchedules(kind, { ...params, page: '1' });
+  const records = [...first.records];
+  let next = first.nextPage;
+  while (next) {
+    const page = await fetchSchedules(kind, {
+      ...params,
+      page: String(next),
+      skip_summary: 'true',
+    });
+    records.push(...page.records);
+    next = page.nextPage;
+  }
+  return { ...first, records, nextPage: null };
+};
+
+export const fetchAppointment = async (
+  opportunityId: number,
+  appointmentId: number,
+): Promise<ScheduleAppointment> => {
+  try {
+    const response = await apiService.get<{ data: unknown }>(
+      `kanban/opportunities/${opportunityId}/appointments/${appointmentId}`,
+      quiet,
+    );
+    return normalizeScheduleAppointment(camel(response.data.data));
+  } catch (error) {
+    return fail(error, i18n.t('CRM.APPOINTMENT_LOAD_ERROR'));
+  }
+};
+
+const reminderBody = (reminder: AppointmentPayload['reminders'][number]) => ({
+  ...(reminder.id ? { id: reminder.id } : {}),
+  ...(reminder.conversationId ? { conversation_id: reminder.conversationId } : {}),
+  minutes_before: reminder.minutesBefore,
+  private_note: reminder.privateNote,
+  customer_message: reminder.customerMessage,
+  template_params: reminder.templateParams,
+  reopen_conversation: reminder.reopenConversation,
+});
+
+const appointmentBody = (payload: AppointmentPayload) => ({
+  name: payload.name.trim(),
+  description: payload.description,
+  starts_at: payload.startsAt,
+  ends_at: payload.endsAt,
+  reminders: payload.reminders.map(reminderBody),
+});
+
+export class OpportunityChoiceError extends Error {
+  opportunities: OpportunityChoice[];
+
+  constructor(opportunities: OpportunityChoice[]) {
+    super('opportunity_choice_required');
+    this.opportunities = opportunities;
+  }
+}
+
+const appointmentError = (error: unknown, fallback: string): never => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as
+      | {
+          error?: string;
+          message?: string;
+          contacts?: { id?: number; name?: string; email?: string; phone_number?: string }[];
+          opportunities?: { id?: number; title?: string; stage?: string }[];
+        }
+      | undefined;
+    if (data?.error === 'contact_already_exists' && Array.isArray(data.contacts)) {
+      throw new ExistingContactsError(
+        data.contacts.map(contact => ({
+          id: Number(contact.id) || 0,
+          name: typeof contact.name === 'string' ? contact.name : '',
+          email: typeof contact.email === 'string' ? contact.email : '',
+          phone: typeof contact.phone_number === 'string' ? contact.phone_number : '',
+        })),
+      );
+    }
+    if (data?.error === 'opportunity_choice_required' && Array.isArray(data.opportunities)) {
+      throw new OpportunityChoiceError(
+        data.opportunities.map(item => ({
+          id: Number(item.id) || 0,
+          title: typeof item.title === 'string' ? item.title : '',
+          stage: typeof item.stage === 'string' ? item.stage : '',
+        })),
+      );
+    }
+    if (data?.error === 'opportunity_owned_by_other' && typeof data.message === 'string') {
+      throw new Error(data.message);
+    }
+  }
+  return fail(error, fallback);
+};
+
+export const createCalendarAppointment = async (input: {
+  inboxId: number;
+  opportunityId?: number;
+  contactId?: number;
+  contact?: { name: string; phone: string; email: string };
+  appointment: AppointmentPayload;
+}): Promise<ScheduleAppointment> => {
+  try {
+    const response = await apiService.post<{ data: unknown }>(
+      'kanban/appointments',
+      {
+        inbox_id: input.inboxId,
+        ...(input.opportunityId ? { opportunity_id: input.opportunityId } : {}),
+        ...(input.contactId ? { contact_id: input.contactId } : {}),
+        ...(input.contact
+          ? {
+              contact: {
+                name: input.contact.name.trim(),
+                phone_number: input.contact.phone.trim(),
+                email: input.contact.email.trim() || undefined,
+              },
+            }
+          : {}),
+        appointment: appointmentBody(input.appointment),
+      },
+      quiet,
+    );
+    return normalizeScheduleAppointment(camel(response.data.data));
+  } catch (error) {
+    return appointmentError(error, i18n.t('CRM.APPOINTMENT_SAVE_ERROR'));
+  }
+};
+
+export const updateAppointment = async (
+  opportunityId: number,
+  appointmentId: number,
+  payload: AppointmentPayload,
+): Promise<ScheduleAppointment> => {
+  try {
+    const response = await apiService.patch<{ data: unknown }>(
+      `kanban/opportunities/${opportunityId}/appointments/${appointmentId}`,
+      { appointment: appointmentBody(payload) },
+      quiet,
+    );
+    return normalizeScheduleAppointment(camel(response.data.data));
+  } catch (error) {
+    return fail(error, i18n.t('CRM.APPOINTMENT_SAVE_ERROR'));
+  }
+};
+
+export const cancelAppointment = async (opportunityId: number, appointmentId: number) => {
+  try {
+    await apiService.delete(
+      `kanban/opportunities/${opportunityId}/appointments/${appointmentId}`,
+      quiet,
+    );
+  } catch (error) {
+    fail(error, i18n.t('CRM.APPOINTMENT_SAVE_ERROR'));
+  }
+};
+
+export const fetchOpportunityAppointments = async (
+  opportunityId: number,
+): Promise<ScheduleAppointment[]> => {
+  try {
+    const response = await apiService.get<unknown>(
+      `kanban/opportunities/${opportunityId}/appointments`,
+      quiet,
+    );
+    return normalizeOpportunityAppointments(camel(response.data));
+  } catch (error) {
+    return fail(error, i18n.t('CRM.APPOINTMENT_LOAD_ERROR'));
+  }
+};
+
+const fetchSidebarScheduleMessage = async (
+  conversationDisplayId: number,
+  opportunityId: number,
+  actionId: number,
+  opportunity: ReturnType<typeof scheduleOpportunityFromLead>,
+): Promise<ScheduleMessage | null> => {
+  const response = await apiService.get<{ data: unknown }>('kanban/opportunities/sidebar', {
+    ...quiet,
+    params: { conversation_id: conversationDisplayId },
+  });
+  return findSidebarScheduleMessage(
+    camel(response.data.data),
+    opportunityId,
+    actionId,
+    opportunity,
+  );
+};
+
+export const fetchScheduleMessage = async (
+  opportunityId: number,
+  actionId: number,
+): Promise<ScheduleMessage> => {
+  const lead = await fetchOpportunity(opportunityId);
+  const opportunity = scheduleOpportunityFromLead(lead);
+  const appointments = await fetchOpportunityAppointments(opportunityId).catch(() => []);
+  for (const appointment of appointments) {
+    const reminder = appointment.reminders.find(item => item.id === actionId);
+    if (reminder) return reminder;
+  }
+  for (const conversation of lead.conversations) {
+    const found = await fetchSidebarScheduleMessage(
+      conversation.displayId,
+      opportunityId,
+      actionId,
+      opportunity,
+    ).catch(() => null);
+    if (found) return found;
+  }
+  const now = new Date();
+  const base = defaultScheduleQuery(now);
+  const queries = [
+    scheduleQueryParams(base, now, 1, '200'),
+    scheduleQueryParams({ ...base, period: 'overdue' }, now, 1, '200'),
+  ];
+  for (let step = -12; step <= 3; step += 1) {
+    if (step === 0) continue;
+    queries.push(scheduleQueryParams(shiftSchedulePeriod(base, now, step), now, 1, '200'));
+  }
+  for (const params of queries) {
+    if (!params) continue;
+    const page = await fetchAllSchedules('messages', params).catch(() => null);
+    const found = page?.records.find(
+      (record): record is ScheduleMessage => record.kind === 'message' && record.id === actionId,
+    );
+    if (found) return found;
+  }
+  throw new Error(i18n.t('CRM.SCHEDULES_LOAD_ERROR'));
+};
+
+const DEFAULT_BOARD_COLUMNS = ['Novo', 'Atendimento IA', 'Atendimento', 'Ganho', 'Perdido'];
+
+export const enableInboxCrm = async (
+  inboxId: number,
+  boardName: string,
+  kanbanEnabled: boolean,
+) => {
+  try {
+    if (!kanbanEnabled) {
+      await apiService.patch(`inboxes/${inboxId}`, { kanban_enabled: true }, quiet);
+    }
+    await apiService.post(
+      'kanban/boards',
+      {
+        sales_kanban_board: {
+          name: boardName.trim(),
+          inbox_id: inboxId,
+          default_column_names: DEFAULT_BOARD_COLUMNS,
+        },
+      },
+      quiet,
+    );
+  } catch (error) {
+    fail(error, i18n.t('CRM.APPOINTMENT_ENABLE_ERROR'));
+  }
+};
+
+export const updateScheduledAction = async (
+  opportunityId: number,
+  actionId: number,
+  payload: {
+    scheduledAt: string;
+    privateNote: string;
+    customerMessage: string;
+    reopenConversation: boolean;
+    templateParams?: Record<string, unknown> | null;
+  },
+) => {
+  try {
+    await apiService.patch(
+      `kanban/opportunities/${opportunityId}/scheduled_actions/${actionId}`,
+      {
+        scheduled_action: {
+          scheduled_at: payload.scheduledAt,
+          private_note: payload.privateNote,
+          customer_message: payload.customerMessage,
+          reopen_conversation: payload.reopenConversation,
+          template_params: payload.templateParams ?? {},
+        },
+      },
+      quiet,
+    );
+  } catch (error) {
+    fail(error, i18n.t('CRM.SCHEDULE_SAVE_ERROR'));
   }
 };

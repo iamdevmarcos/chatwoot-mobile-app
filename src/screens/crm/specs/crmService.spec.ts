@@ -8,6 +8,7 @@ import {
   fetchOpportunity,
   fetchOpportunityPage,
   fetchScheduledActions,
+  fetchSchedules,
   moveOpportunity,
   updateOpportunityDetails,
 } from '../crmService';
@@ -186,5 +187,35 @@ describe('crmService', () => {
     );
     expect(page.summary).toEqual({ total: 4, pending: 2, overdue: 1, failed: 1 });
     expect(page.actions[0]).toMatchObject({ id: 3, opportunityId: 9, contactName: 'Ana' });
+  });
+
+  it('loads the combined schedules endpoint', async () => {
+    (apiService.get as jest.Mock).mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            kind: 'appointment',
+            id: 8,
+            sales_opportunity_id: 9,
+            status: 'pending',
+            starts_at: '2026-12-21T12:00:00Z',
+            name: 'Visita',
+            opportunity: { id: 9, contact_name: 'Ana' },
+          },
+        ],
+        meta: { summary: { total: 1, pending: 1, overdue: 0, failed: 0 } },
+      },
+    });
+    const page = await fetchSchedules('all', { page: '1', per_page: '25' });
+    expect(apiService.get).toHaveBeenCalledWith(
+      'kanban/schedules',
+      expect.objectContaining({ params: { page: '1', per_page: '25' } }),
+    );
+    expect(page.records[0]).toMatchObject({ kind: 'appointment', name: 'Visita' });
+  });
+
+  it('surfaces a load error from the schedules endpoint', async () => {
+    (apiService.get as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await expect(fetchSchedules('messages', { page: '1' })).rejects.toThrow();
   });
 });

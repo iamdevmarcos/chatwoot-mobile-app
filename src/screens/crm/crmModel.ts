@@ -27,8 +27,14 @@ import type {
   OpportunityEvent,
   OpportunityLabel,
   OpportunityPage,
+  ScheduleAppointment,
+  ScheduleFilters,
+  ScheduleMessage,
+  ScheduleOpportunity,
+  ScheduleRecord,
   ScheduledActionItem,
   ScheduledActionsPage,
+  SchedulesPage,
   WaitingClock,
 } from './crmTypes';
 
@@ -327,6 +333,169 @@ export const normalizeScheduledActions = (value: unknown): ScheduledActionsPage 
       overdue: integer(summary.overdue),
       failed: integer(summary.failed),
     },
+  };
+};
+
+const normalizeScheduleOpportunity = (value: unknown): ScheduleOpportunity => {
+  const opportunity = record(value);
+  const inbox = record(opportunity.inbox);
+  const stage = record(opportunity.stage);
+  const assignee = record(opportunity.assignee);
+  return {
+    id: integer(opportunity.id),
+    title: text(opportunity.title),
+    contactName: text(opportunity.contactName),
+    createdAt: text(opportunity.createdAt),
+    inboxId: integer(inbox.id),
+    inboxName: text(inbox.name),
+    boardId: integer(opportunity.boardId),
+    boardName: text(opportunity.boardName),
+    stageId: integer(stage.id),
+    stageName: text(stage.name),
+    assigneeId: integer(assignee.id),
+    assigneeName: text(assignee.name),
+    labels: list(opportunity.labels).map(item => {
+      const label = record(item);
+      return {
+        id:
+          typeof label.id === 'number' || typeof label.id === 'string'
+            ? label.id
+            : text(label.title),
+        title: text(label.title) || text(label.name),
+        color: text(label.color) || null,
+      };
+    }),
+  };
+};
+
+const templateParamsOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+export const normalizeScheduleMessage = (
+  value: unknown,
+  opportunity?: ScheduleOpportunity,
+): ScheduleMessage => {
+  const action = record(value);
+  const nested = opportunity ?? normalizeScheduleOpportunity(action.opportunity);
+  const context = record(action.conversationContext);
+  const appointment = record(action.crmAppointment);
+  const createdBy = record(action.createdBy);
+  return {
+    kind: 'message',
+    id: integer(action.id),
+    opportunityId: integer(action.salesOpportunityId) || nested.id,
+    status: text(action.status),
+    scheduledAt: text(action.scheduledAt),
+    privateNote: text(action.privateNote),
+    customerMessage: text(action.customerMessage),
+    failureReason: text(action.failureReason),
+    reopenConversation: action.reopenConversation !== false,
+    templateParams: templateParamsOf(action.templateParams),
+    executedAt: text(action.executedAt),
+    cancelledAt: text(action.cancelledAt),
+    createdByName: text(createdBy.name),
+    conversationDisplayId: integer(action.conversationDisplayId),
+    appointmentId: integer(action.crmAppointmentId) || integer(appointment.id),
+    appointmentName: text(appointment.name),
+    minutesBefore: integer(action.minutesBefore),
+    whatsappCloud: context.isWhatsappCloud === true,
+    windowExpiresAt: text(context.whatsappWindowExpiresAt) || null,
+    inboxId: integer(context.inboxId) || nested.inboxId,
+    opportunity: nested,
+  };
+};
+
+export const normalizeScheduleAppointment = (value: unknown): ScheduleAppointment => {
+  const appointment = record(value);
+  const opportunity = normalizeScheduleOpportunity(appointment.opportunity);
+  const createdBy = record(appointment.createdBy);
+  const startsAt = text(appointment.startsAt) || text(appointment.scheduledAt);
+  return {
+    kind: 'appointment',
+    id: integer(appointment.id),
+    opportunityId: integer(appointment.salesOpportunityId) || opportunity.id,
+    status: text(appointment.status),
+    scheduledAt: startsAt,
+    startsAt,
+    endsAt: text(appointment.endsAt),
+    name: text(appointment.name),
+    description: text(appointment.description),
+    cancelledAt: text(appointment.cancelledAt),
+    createdByName: text(createdBy.name),
+    reminders: list(appointment.reminders).map(item => normalizeScheduleMessage(item, opportunity)),
+    opportunity,
+  };
+};
+
+const isAppointmentPayload = (value: Record<string, unknown>) =>
+  text(value.kind) === 'appointment' || Boolean(text(value.startsAt));
+
+export const normalizeScheduleRecord = (value: unknown): ScheduleRecord => {
+  const item = record(value);
+  return isAppointmentPayload(item)
+    ? normalizeScheduleAppointment(item)
+    : normalizeScheduleMessage(item);
+};
+
+export const normalizeOpportunityAppointments = (value: unknown): ScheduleAppointment[] =>
+  list(record(value).data).map(normalizeScheduleAppointment);
+
+export const findSidebarScheduleMessage = (
+  value: unknown,
+  opportunityId: number,
+  actionId: number,
+  opportunity: ScheduleOpportunity,
+): ScheduleMessage | null => {
+  const payload = record(value);
+  const match = list(payload.opportunities).find(
+    item => integer(record(item).id) === opportunityId,
+  );
+  if (!match) return null;
+  const action = list(record(match).scheduledActions).find(
+    item => integer(record(item).id) === actionId,
+  );
+  return action ? normalizeScheduleMessage(action, opportunity) : null;
+};
+
+const normalizeScheduleFilters = (value: unknown): ScheduleFilters | null => {
+  if (!value || typeof value !== 'object') return null;
+  const filters = record(value);
+  const option = (item: unknown) => {
+    const row = record(item);
+    return { id: integer(row.id), name: text(row.name) };
+  };
+  return {
+    inboxes: list(filters.inboxes).map(option),
+    assignees: list(filters.assignees).map(option),
+    schedulingInboxes: list(filters.schedulingInboxes).map(item => {
+      const inbox = record(item);
+      return {
+        id: integer(inbox.id),
+        name: text(inbox.name),
+        kanbanEnabled: inbox.kanbanEnabled === true,
+        hasBoard: inbox.hasBoard === true,
+      };
+    }),
+  };
+};
+
+export const normalizeSchedulesPage = (value: unknown): SchedulesPage => {
+  const payload = record(value);
+  const meta = record(payload.meta);
+  const summary = record(meta.summary);
+  const nextPage = numberOrNull(meta.nextPage);
+  return {
+    records: list(payload.data).map(normalizeScheduleRecord),
+    summary: {
+      total: integer(summary.total),
+      pending: integer(summary.pending),
+      overdue: integer(summary.overdue),
+      failed: integer(summary.failed),
+    },
+    nextPage: nextPage && nextPage > 0 ? nextPage : null,
+    filters: payload.filters ? normalizeScheduleFilters(payload.filters) : null,
   };
 };
 

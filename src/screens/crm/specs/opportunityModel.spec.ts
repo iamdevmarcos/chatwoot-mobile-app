@@ -7,6 +7,7 @@ import {
   presetScheduleDate,
   samePresetDay,
   scheduleTemplateReady,
+  scheduleTemplateValues,
   scheduleWindowIssue,
   scheduledTemplateParams,
 } from '../opportunityModel';
@@ -129,5 +130,11 @@ describe('schedule window', () => {
       component_params: { header: {}, buttons: {} },
     });
     expect(scheduleTemplateReady(template, { 'body-1': 'Ana' })).toBe(true);
+    expect(
+      scheduleTemplateValues(template, {
+        processed_params: { '1': 'Ana' },
+        component_params: { header: {}, buttons: {} },
+      }),
+    ).toEqual({ 'body-1': 'Ana' });
   });
 });

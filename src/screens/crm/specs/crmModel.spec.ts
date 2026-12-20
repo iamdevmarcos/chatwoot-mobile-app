@@ -35,6 +35,7 @@ import {
   moveLeadLocally,
   normalizeDashboard,
   normalizeOpportunity,
+  normalizeSchedulesPage,
   followUpRows,
   periodRangeLabel,
   scheduleQueuePreviewQuery,
@@ -545,6 +546,55 @@ const scheduled = (overrides: Partial<ScheduledActionItem> = {}): ScheduledActio
   stageName: 'Negociação',
   inboxName: 'Loja',
   ...overrides,
+});
+
+describe('crm schedules page', () => {
+  it('reads mixed messages and appointments from the combined payload', () => {
+    const page = normalizeSchedulesPage({
+      data: [
+        {
+          kind: 'message',
+          id: 3,
+          salesOpportunityId: 9,
+          status: 'pending',
+          scheduledAt: '2026-12-20T12:00:00Z',
+          customerMessage: 'Oi',
+          opportunity: {
+            id: 9,
+            contactName: 'Ana',
+            title: 'Retorno',
+            inbox: { id: 2, name: 'Loja' },
+            stage: { id: 4, name: 'Novo' },
+            boardName: 'Vendas',
+            boardId: 5,
+          },
+        },
+        {
+          kind: 'appointment',
+          id: 8,
+          salesOpportunityId: 9,
+          status: 'pending',
+          startsAt: '2026-12-21T12:00:00Z',
+          endsAt: '2026-12-21T13:00:00Z',
+          name: 'Visita',
+          opportunity: { id: 9, contactName: 'Ana', title: 'Retorno' },
+        },
+      ],
+      meta: { nextPage: 2, summary: { total: 2, pending: 2, overdue: 0, failed: 0 } },
+      filters: { inboxes: [{ id: 2, name: 'Loja' }], assignees: [], schedulingInboxes: [] },
+    });
+    expect(page.records.map(record => record.kind)).toEqual(['message', 'appointment']);
+    expect(page.nextPage).toBe(2);
+    expect(page.filters?.inboxes[0]).toEqual({ id: 2, name: 'Loja' });
+  });
+
+  it('treats a payload without records as an empty page', () => {
+    expect(normalizeSchedulesPage({})).toMatchObject({
+      records: [],
+      nextPage: null,
+      summary: { total: 0, pending: 0, overdue: 0, failed: 0 },
+    });
+  });
 });
 
 describe('crm follow-up queue', () => {
