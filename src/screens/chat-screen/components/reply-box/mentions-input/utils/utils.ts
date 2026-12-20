@@ -1,5 +1,7 @@
 import { diffChars } from 'diff';
 import { StyleProp, TextStyle } from 'react-native';
+
+import { FONT } from '@/theme/fontPreset';
 // @ts-expect-error the lib do not have TS declarations yet
 import matchAll from 'string.prototype.matchall';
 import {
@@ -23,7 +25,10 @@ import {
  */
 const mentionRegEx = /((.)\[([^[]*)]\(([^(^)]*)\))/gi;
 
-const defaultMentionTextStyle: StyleProp<TextStyle> = { fontWeight: 'bold', color: 'blue' };
+const defaultMentionTextStyle: StyleProp<TextStyle> = {
+  fontFamily: FONT.title,
+  color: 'blue',
+};
 
 const defaultPlainStringGenerator = ({ trigger }: MentionPartType, { name }: MentionData) =>
   `${trigger}${name}`;

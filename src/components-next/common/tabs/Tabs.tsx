@@ -112,7 +112,7 @@ export const Tabs = ({ items, activeTabId, onTabPress }: TabsProps) => {
                 }>
                 <Text
                   style={tailwind.style(
-                    'text-sm font-medium',
+                    'text-sm font-inter-medium-24',
                     isActive ? 'text-blue-800' : 'text-gray-800',
                   )}>
                   {item.label}

@@ -210,12 +210,28 @@ export const OpportunityListSkeleton = () => {
         <View
           key={index}
           style={[
-            tailwind.style('mx-4 mb-2 rounded-2xl p-3.5'),
+            tailwind.style('mx-4 mb-3 rounded-[20px] px-3.5 pt-3.5 pb-2.5'),
             { borderColor: palette.hairline, borderWidth: 1 },
           ]}>
-          <Skeleton width="55%" height={14} radius={7} />
-          <Skeleton width="35%" height={12} radius={6} style={tailwind.style('mt-2')} />
-          <Skeleton width="70%" height={12} radius={6} style={tailwind.style('mt-4')} />
+          <View style={tailwind.style('flex-row items-center')}>
+            <Skeleton width={40} height={40} radius={20} />
+            <View style={tailwind.style('flex-1 ml-3')}>
+              <Skeleton width="58%" height={14} radius={7} />
+              <Skeleton width="36%" height={12} radius={6} style={tailwind.style('mt-2')} />
+            </View>
+          </View>
+          <View style={tailwind.style('flex-row mt-3')}>
+            <Skeleton width={108} height={26} radius={13} />
+            <Skeleton width={84} height={26} radius={13} style={tailwind.style('ml-1.5')} />
+          </View>
+          <View
+            style={[
+              tailwind.style('flex-row items-center justify-between mt-3 pt-2'),
+              { borderTopWidth: 1, borderTopColor: palette.hairline },
+            ]}>
+            <Skeleton width={120} height={14} radius={7} />
+            <Skeleton width={72} height={36} radius={18} />
+          </View>
         </View>
       ))}
     </SkeletonGroup>
@@ -421,7 +437,7 @@ export const CrmField = ({
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
-  keyboardType?: 'default' | 'phone-pad' | 'email-address' | 'decimal-pad';
+  keyboardType?: 'default' | 'phone-pad' | 'email-address' | 'decimal-pad' | 'number-pad';
   multiline?: boolean;
   autoFocus?: boolean;
   testID?: string;
@@ -430,10 +446,12 @@ export const CrmField = ({
   const palette = useChatsPalette();
   return (
     <View style={tailwind.style('mb-3')}>
-      <Text
-        style={[tailwind.style('text-xs font-inter-medium-24 mb-1.5'), { color: palette.muted }]}>
-        {label}
-      </Text>
+      {label ? (
+        <Text
+          style={[tailwind.style('text-xs font-inter-medium-24 mb-1.5'), { color: palette.muted }]}>
+          {label}
+        </Text>
+      ) : null}
       <TextInput
         testID={testID}
         value={value}

@@ -10,7 +10,12 @@ import {
   nearestPointIndex,
   columnCount,
   commercialAmount,
+  formatBrl,
+  maskBrlInput,
   createOpportunityIssue,
+  contactPhoneForApi,
+  contactPhoneInput,
+  newContactIssue,
   cumulativeCounts,
   dailyCounts,
   advancedFilterCount,
@@ -30,7 +35,10 @@ import {
   moveLeadLocally,
   normalizeDashboard,
   normalizeOpportunity,
+  followUpRows,
   periodRangeLabel,
+  scheduleQueuePreviewQuery,
+  scheduleQueueQuery,
   resolveMove,
   saleDraftIssue,
   scopedDailyCounts,
@@ -39,7 +47,7 @@ import {
   toggleStageFilter,
   waitingClock,
 } from '../crmModel';
-import type { CrmOpportunity, KanbanColumn } from '../crmTypes';
+import type { CrmOpportunity, KanbanColumn, ScheduledActionItem } from '../crmTypes';
 
 const stage = (id: number, category = 'default'): KanbanStage => ({
   id,
@@ -231,11 +239,14 @@ describe('crm cards', () => {
           displayId: 44,
           status: 'open',
           primary: true,
+          inboxId: 1,
           inboxName: 'WhatsApp',
           awaitingReplySince: '2026-12-07T12:10:00Z',
           assigneeName: '',
           teamName: '',
           botName: '',
+          whatsappCloud: false,
+          windowExpiresAt: null,
         },
       ],
     });
@@ -254,11 +265,14 @@ describe('crm cards', () => {
               displayId: 44,
               status: 'resolved',
               primary: true,
+              inboxId: 1,
               inboxName: 'WhatsApp',
               awaitingReplySince: '2026-12-07T12:10:00Z',
               assigneeName: '',
               teamName: '',
               botName: '',
+              whatsappCloud: false,
+              windowExpiresAt: null,
             },
           ],
         }),
@@ -366,7 +380,11 @@ describe('crm cards', () => {
     expect(listedConversations(card)).toEqual([]);
     expect(commercialAmount('')).toBeNull();
     expect(commercialAmount('1.500,50')).toBe(1500.5);
+    expect(commercialAmount('R$ 1.500,50')).toBe(1500.5);
     expect(commercialAmount('abc')).toBeUndefined();
+    expect(maskBrlInput('150050')).toBe('R$ 1.500,50');
+    expect(maskBrlInput('R$ 1')).toBe('R$ 0,01');
+    expect(formatBrl(1500.5)).toBe('R$ 1.500,50');
     expect(kanbanOpenable(4, [{ id: 4, kanbanEnabled: false }])).toBe(false);
     expect(kanbanOpenable(4, [{ id: 4 }])).toBe(true);
     expect(kanbanOpenable(9, [])).toBe(true);
@@ -438,6 +456,9 @@ describe('crm layout helpers', () => {
           assignee: { name: 'Bia' },
           team: { name: 'Vendas' },
           lastReplyAgentBot: { name: 'GIA' },
+          isWhatsappCloud: true,
+          whatsappWindowExpiresAt: '2026-12-19T12:00:00Z',
+          inbox: { id: 4, name: 'Loja' },
         },
       ],
     });
@@ -446,6 +467,9 @@ describe('crm layout helpers', () => {
       assigneeName: 'Bia',
       teamName: 'Vendas',
       botName: 'GIA',
+      inboxId: 4,
+      whatsappCloud: true,
+      windowExpiresAt: '2026-12-19T12:00:00Z',
     });
   });
 
@@ -505,5 +529,72 @@ describe('crm layout helpers', () => {
     expect(options.map(option => option.decision.kind)).toEqual(['same', 'sale']);
     const won = stageMoveOptions(opportunity({ status: 'won' }), board, false);
     expect(won.every(option => option.decision.kind === 'blocked')).toBe(true);
+  });
+});
+
+const scheduled = (overrides: Partial<ScheduledActionItem> = {}): ScheduledActionItem => ({
+  id: 1,
+  opportunityId: 9,
+  status: 'pending',
+  scheduledAt: '2026-12-20T15:00:00Z',
+  privateNote: '',
+  customerMessage: '',
+  failureReason: '',
+  contactName: 'Ana',
+  title: 'Retorno',
+  stageName: 'Negociação',
+  inboxName: 'Loja',
+  ...overrides,
+});
+
+describe('crm follow-up queue', () => {
+  const now = new Date('2026-12-20T12:00:00Z');
+
+  it('asks for the same window as the scheduled list, with a short preview', () => {
+    const summary = scheduleQueueQuery(now);
+    const preview = scheduleQueuePreviewQuery(now);
+    expect(summary.start_at).toBe(preview.start_at);
+    expect(summary.end_at).toBe(preview.end_at);
+    expect(Date.parse(summary.end_at) - Date.parse(summary.start_at)).toBe(37 * 86_400_000);
+    expect(summary.per_page).toBe('1');
+    expect(preview).toMatchObject({ status: 'pending', per_page: '3' });
+  });
+
+  it('keeps the next pending follow-ups and marks the late ones', () => {
+    const rows = followUpRows(
+      [
+        scheduled({ id: 1, scheduledAt: '2026-12-20T09:00:00Z' }),
+        scheduled({ id: 2, status: 'failed', scheduledAt: '2026-12-19T09:00:00Z' }),
+        scheduled({ id: 3, opportunityId: 0, scheduledAt: '2026-12-20T08:00:00Z' }),
+        scheduled({ id: 4, scheduledAt: '2026-12-21T09:00:00Z' }),
+        scheduled({ id: 5, scheduledAt: '2026-12-22T09:00:00Z' }),
+        scheduled({ id: 6, scheduledAt: '2026-12-23T09:00:00Z' }),
+      ],
+      now,
+    );
+    expect(rows.map(row => [row.action.id, row.overdue])).toEqual([
+      [1, true],
+      [4, false],
+      [5, false],
+    ]);
+  });
+});
+
+describe('new opportunity contact', () => {
+  it('asks for a name before a phone, and a real phone before a broken email', () => {
+    expect(newContactIssue({ name: ' ', phone: '', email: '' })).toBe('name');
+    expect(newContactIssue({ name: 'Ana', phone: '', email: '' })).toBe('phone');
+    expect(newContactIssue({ name: 'Ana', phone: '123', email: '' })).toBe('phone_invalid');
+    expect(newContactIssue({ name: 'Ana', phone: '88978117971', email: 'a@b' })).toBe('email');
+    expect(newContactIssue({ name: 'Ana', phone: '(88) 97811-7971', email: 'a@b.com' })).toBeNull();
+  });
+
+  it('sends a Brazilian number the way the +55 field shows it', () => {
+    expect(contactPhoneForApi('88 97811-7971')).toBe('+5588978117971');
+    expect(contactPhoneForApi('+55 88 97811-7971')).toBe('+5588978117971');
+    expect(contactPhoneForApi('5511987654321')).toBe('+5511987654321');
+    expect(contactPhoneForApi('55999999999')).toBe('+5555999999999');
+    expect(contactPhoneInput('+55 88 97811-7971')).toBe('88 97811-7971');
+    expect(contactPhoneInput('55999999999')).toBe('55999999999');
   });
 });

@@ -4,7 +4,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FlashList } from '@shopify/flash-list';
 import Clipboard from '@react-native-clipboard/clipboard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
@@ -13,28 +13,19 @@ import { selectAllInboxes, selectInboxById } from '@/store/inbox/inboxSelectors'
 import { useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
-import { PageHeader } from '@/navigation/split/PageHeader';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { subscribeCommercialUpdated } from '@/screens/chat-screen/side-panels/sidePanelEvents';
+import { subscribeKanbanRealtime } from '@/screens/chat-screen/side-panels/sidePanelEvents';
 import { showToast } from '@/utils/toastUtils';
 import { useHaptic, useTabBarHeight } from '@/utils';
 
 import { ColumnTools } from './components/ColumnTools';
 import { ConversationPeek } from './components/ConversationPeek';
 import { OpportunityCard } from './components/OpportunityCard';
-import {
-  ArchiveIcon,
-  ChevronDownIcon,
-  MoreIcon,
-  PlusIcon,
-  SearchIcon,
-  SortIcon,
-  SparkIcon,
-} from './components/crmIcons';
+import { KanbanTop } from './components/KanbanTop';
+import { ArchiveIcon, PlusIcon, SortIcon } from './components/crmIcons';
 import {
   CRM_TONES,
   CrmMessage,
-  FilterChip,
   OpportunityListSkeleton,
   ScalePressable,
   SheetRow,
@@ -42,13 +33,14 @@ import {
 } from './components/crmUi';
 import { KanbanFiltersSheet } from './components/KanbanFiltersSheet';
 import { giaSettingsPayload, shiftListedCounts, shownColumnCount } from './kanbanColumn';
+import { placeEnteredLead, planKanbanRealtime } from './kanbanRealtime';
+import { columnsPendingCount, normalizeKanbanSearch, planKanbanSearch } from './kanbanSearch';
 import {
   activeBoard,
   advancedFilterCount,
   emptyAdvancedFilters,
   hasCrmAdminAccess,
   isGiaColumn,
-  isOfficialWhatsappInbox,
   primaryConversation,
   stageMoveOptions,
 } from './crmModel';
@@ -60,6 +52,8 @@ import {
   fetchColumnCounts,
   fetchColumnPage,
   fetchInboxBoards,
+  fetchOpportunity,
+  isCanceledRequest,
   fetchKanbanColumn,
   moveKanbanColumn,
   moveOpportunity,
@@ -93,7 +87,6 @@ const draftColumn = (): KanbanColumn => ({
 const SORTS: LeadSort[] = ['awaiting_reply', 'newest', 'oldest', 'value'];
 const RANGES: LeadRange[] = ['all', 'today', 'week', 'month'];
 const WAITING_TICK_MS = 60_000;
-const SEARCH_DEBOUNCE_MS = 350;
 const SHEET_MAX_HEIGHT = 0.85;
 const FAB_HEIGHT = 52;
 
@@ -130,6 +123,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   const [boardId, setBoardId] = useState<number | null>(null);
   const [columnId, setColumnId] = useState<number | null>(stageId ?? null);
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [appliedSearch, setAppliedSearch] = useState('');
   const [sort, setSort] = useState<LeadSort>('awaiting_reply');
   const [range, setRange] = useState<LeadRange>('all');
@@ -158,30 +152,73 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   const request = useRef(0);
   const countToken = useRef(0);
   const listKey = useRef('');
+  const listAbort = useRef<AbortController | null>(null);
+  const countAbort = useRef<AbortController | null>(null);
+  const activeColumnId = useRef<number | null>(null);
+  const realtime = useRef({
+    columnId: null as number | null,
+    leads: [] as CrmOpportunity[],
+    count: 0,
+    counts: {} as Record<number, number>,
+    sort: 'awaiting_reply' as LeadSort,
+    filtered: false,
+  });
   const actionsSheet = useRef<SheetRef>(null);
-  const boardSheet = useRef<SheetRef>(null);
+  const switchSheet = useRef<SheetRef>(null);
   const sortSheet = useRef<SheetRef>(null);
   const columnSheet = useRef<SheetRef>(null);
 
   const board = boards.find(item => item.id === boardId) ?? null;
   const column = board?.columns.find(item => item.id === columnId) ?? board?.columns[0] ?? null;
   const locale = i18n.locale.replace('_', '-');
+  activeColumnId.current = column?.id ?? null;
+  realtime.current = {
+    columnId: column?.id ?? null,
+    leads,
+    count,
+    counts,
+    sort,
+    filtered: appliedSearch.length > 0 || range !== 'all' || advancedFilterCount(advanced) > 0,
+  };
+
+  const nextListSignal = useCallback(() => {
+    listAbort.current?.abort();
+    const controller = new AbortController();
+    listAbort.current = controller;
+    return controller.signal;
+  }, []);
+
+  const nextCountSignal = useCallback(() => {
+    countAbort.current?.abort();
+    const controller = new AbortController();
+    countAbort.current = controller;
+    return controller.signal;
+  }, []);
 
   const loadColumn = useCallback(
-    async (target: KanbanBoard, targetColumn: KanbanColumn, nextPage: number, append: boolean) => {
+    async (
+      target: KanbanBoard,
+      targetColumn: KanbanColumn,
+      nextPage: number,
+      append: boolean,
+      signal?: AbortSignal,
+    ) => {
       const token = ++request.current;
       if (append) setLoadingMore(true);
       try {
-        const result = await fetchColumnPage({
-          boardId: target.id,
-          columnId: targetColumn.id,
-          page: nextPage,
-          search: appliedSearch,
-          sort,
-          range,
-          filters: advanced,
-        });
-        if (token !== request.current) return;
+        const result = await fetchColumnPage(
+          {
+            boardId: target.id,
+            columnId: targetColumn.id,
+            page: nextPage,
+            search: appliedSearch,
+            sort,
+            range,
+            filters: advanced,
+          },
+          signal,
+        );
+        if (signal?.aborted || token !== request.current) return;
         setLeads(current =>
           append ? [...current, ...result.opportunities] : result.opportunities,
         );
@@ -192,14 +229,14 @@ const KanbanScreen = ({ navigation, route }: Props) => {
         setCounts(current => ({ ...current, [targetColumn.id]: result.count }));
         setError('');
       } catch (loadError) {
-        if (token !== request.current) return;
+        if (isCanceledRequest(loadError) || signal?.aborted || token !== request.current) return;
         setError(loadError instanceof Error ? loadError.message : i18n.t('CRM.LOAD_ERROR'));
         if (!append) {
           setLeads([]);
           setListedColumnId(targetColumn.id);
         }
       } finally {
-        if (token === request.current) {
+        if (!signal?.aborted && token === request.current) {
           setLoading(false);
           setLoadingMore(false);
           setRefreshing(false);
@@ -247,17 +284,34 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   }, [attempt, inboxId, routeBoardId, stageId]);
 
   const refreshCounts = useCallback(
-    async (target: KanbanBoard) => {
+    async (target: KanbanBoard, signal?: AbortSignal, includeListed = false) => {
       const token = ++countToken.current;
+      const listedId = activeColumnId.current;
+      const ids = includeListed
+        ? target.columns.map(item => item.id)
+        : columnsPendingCount(
+            target.columns.map(item => item.id),
+            listedId,
+          );
+      if (!ids.length) return;
       try {
         const next = await fetchColumnCounts(
-          target.columns.map(item => item.id),
+          ids,
           { boardId: target.id, search: appliedSearch, sort, range, filters: advanced },
+          signal,
         );
-        if (token !== countToken.current) return;
+        if (signal?.aborted || token !== countToken.current) return;
         setCounts(current => ({ ...current, ...next }));
-      } catch {
-        // The stage chips keep the last count the list was able to confirm.
+        if (
+          includeListed &&
+          listedId != null &&
+          next[listedId] != null &&
+          activeColumnId.current === listedId
+        ) {
+          setCount(next[listedId]);
+        }
+      } catch (countError) {
+        if (isCanceledRequest(countError) || signal?.aborted) return;
       }
     },
     [advanced, appliedSearch, range, sort],
@@ -295,28 +349,107 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   );
 
   useEffect(() => {
-    if (!board || !column) return;
+    if (!board || !column) return undefined;
     const key = `${column.id}|${appliedSearch}|${sort}|${range}|${JSON.stringify(advanced)}`;
     if (listKey.current !== key) {
       listKey.current = key;
       setLoading(true);
     }
-    void loadColumn(board, column, 1, false);
-    void refreshCounts(board);
-  }, [advanced, appliedSearch, board, column, focusTick, loadColumn, range, refreshCounts, sort]);
+    const signal = nextListSignal();
+    void loadColumn(board, column, 1, false, signal);
+    return () => {
+      listAbort.current?.abort();
+    };
+  }, [advanced, appliedSearch, board, column, focusTick, loadColumn, nextListSignal, range, sort]);
 
   useEffect(() => {
-    if (!board || !column) return;
-    return subscribeCommercialUpdated(() => {
-      void loadColumn(board, column, 1, false);
-      void refreshCounts(board);
+    if (!board) return undefined;
+    const signal = nextCountSignal();
+    void refreshCounts(board, signal);
+    return () => {
+      countAbort.current?.abort();
+    };
+  }, [advanced, appliedSearch, board, focusTick, nextCountSignal, range, refreshCounts, sort]);
+
+  useEffect(() => {
+    if (!board) return undefined;
+    return subscribeKanbanRealtime(event => {
+      const current = realtime.current;
+      if (current.columnId == null) return;
+      const plan = planKanbanRealtime(
+        {
+          columnId: current.columnId,
+          leads: current.leads,
+          count: current.count,
+          counts: current.counts,
+        },
+        event,
+      );
+      if (plan.type === 'patch') {
+        realtime.current = { ...realtime.current, leads: plan.leads };
+        setLeads(plan.leads);
+        return;
+      }
+      if (plan.type === 'remove') {
+        realtime.current = {
+          ...realtime.current,
+          leads: plan.leads,
+          count: plan.count,
+          counts: plan.counts,
+        };
+        setLeads(plan.leads);
+        setCount(plan.count);
+        setCounts(plan.counts);
+        void refreshCounts(board, nextCountSignal(), true);
+        return;
+      }
+      if (plan.type === 'recount') {
+        void refreshCounts(board, nextCountSignal(), true);
+        return;
+      }
+      if (plan.type !== 'enter') return;
+      const columnId = current.columnId;
+      void fetchOpportunity(plan.opportunityId)
+        .then(opportunity => {
+          const latest = realtime.current;
+          if (
+            latest.columnId !== columnId ||
+            opportunity.stage.id !== columnId ||
+            latest.filtered
+          ) {
+            void refreshCounts(board, nextCountSignal(), true);
+            return;
+          }
+          const placed = placeEnteredLead(latest.leads, opportunity, latest.sort);
+          const nextCount = placed.added ? latest.count + 1 : latest.count;
+          const nextCounts = placed.added
+            ? { ...latest.counts, [columnId]: (latest.counts[columnId] ?? 0) + 1 }
+            : latest.counts;
+          realtime.current = {
+            ...latest,
+            leads: placed.leads,
+            count: nextCount,
+            counts: nextCounts,
+          };
+          setLeads(placed.leads);
+          if (placed.added) {
+            setCount(nextCount);
+            setCounts(nextCounts);
+          }
+          void refreshCounts(board, nextCountSignal(), true);
+        })
+        .catch(error => {
+          if (isCanceledRequest(error)) return;
+        });
     });
-  }, [board, column, loadColumn, refreshCounts]);
+  }, [board, nextCountSignal, refreshCounts]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    const plan = planKanbanSearch(search, appliedSearch);
+    if (!plan.apply) return undefined;
+    const timer = setTimeout(() => setAppliedSearch(plan.term), plan.delay);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [appliedSearch, search]);
 
   const openLead = (lead: CrmOpportunity, targetStageId?: number) => {
     navigation.navigate('Opportunity', { opportunityId: lead.id, targetStageId });
@@ -460,180 +593,69 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   const saleLocked = moveOptions.some(option => option.decision.reason === 'sale_locked');
   const emptyTitle = isAdmin ? i18n.t('CRM.COLUMN_EMPTY') : i18n.t('CRM.COLUMN_EMPTY_MINE');
 
+  const filterCount = advancedFilterCount(advanced);
+  const filterLabel = filterCount
+    ? i18n.t('CRM.FILTERS_BUTTON', { count: filterCount })
+    : i18n.t('CRM.FILTERS');
+
+  const canSwitch = inboxChoices.length > 1 || boards.length > 1;
+
+  const toggleSearch = () => {
+    haptic?.();
+    if (searchOpen) {
+      Keyboard.dismiss();
+      setSearchOpen(false);
+      setSearch('');
+      return;
+    }
+    setSearchOpen(true);
+  };
+
+  const commitSearch = () => {
+    const term = normalizeKanbanSearch(search);
+    setSearch(term);
+    setAppliedSearch(term);
+  };
+
   const header = (
-    <View>
-      <PageHeader
-        title={inboxName}
-        onBack={() => navigation.goBack()}
-        right={
-          <Pressable
-            testID="crm-filters"
-            accessibilityRole="button"
-            accessibilityLabel={i18n.t('CRM.FILTERS_BUTTON', {
-              count: advancedFilterCount(advanced),
-            })}
-            hitSlop={8}
-            onPress={() => {
-              haptic?.();
-              setFiltersOpen(true);
-            }}
-            style={[
-              tailwind.style('h-9 px-3 rounded-full flex-row items-center'),
-              { backgroundColor: palette.field },
-            ]}>
-            <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.ink }]}>
-              {i18n.t('CRM.FILTERS_BUTTON', { count: advancedFilterCount(advanced) })}
-            </Text>
-          </Pressable>
-        }
-      />
-
-      {inboxChoices.length > 1 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={tailwind.style('px-4 pb-3')}>
-          {inboxChoices.map(item => (
-            <FilterChip
-              key={item.id}
-              testID="crm-inbox-switch"
-              label={item.name}
-              official={isOfficialWhatsappInbox(item.provider ?? '')}
-              selected={item.id === inboxId}
-              onPress={() => {
-                if (item.id === inboxId) return;
-                haptic?.();
-                navigation.setParams({
-                  inboxId: item.id,
-                  inboxName: item.name,
-                  boardId: undefined,
-                  stageId: undefined,
-                });
-              }}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
-      {boards.length > 1 && board ? (
-        <Pressable
-          testID="crm-board-switch"
-          accessibilityRole="button"
-          accessibilityLabel={i18n.t('CRM.SWITCH_BOARD')}
-          onPress={() => {
-            haptic?.();
-            boardSheet.current?.present();
-          }}
-          style={tailwind.style('flex-row items-center self-start mx-4 mb-3 h-8')}>
-          <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.muted }]}>
-            {board.name}
-          </Text>
-          <ChevronDownIcon color={palette.muted} size={16} />
-        </Pressable>
-      ) : null}
-
-      <View
-        style={[
-          tailwind.style('mx-4 mb-3 rounded-xl px-3 h-10 flex-row items-center'),
-          { backgroundColor: palette.field },
-        ]}>
-        <SearchIcon color={palette.subtle} size={18} />
-        <TextInput
-          testID="crm-search"
-          value={search}
-          onChangeText={setSearch}
-          placeholder={i18n.t('CRM.SEARCH')}
-          placeholderTextColor={palette.subtle}
-          returnKeyType="search"
-          style={[
-            tailwind.style('flex-1 ml-2 text-base font-inter-normal-20'),
-            { color: palette.ink },
-          ]}
-        />
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tailwind.style('px-4')}>
-        {board?.columns.map(item => {
-          const active = item.id === column?.id;
-          return (
-            <View
-              key={item.id}
-              style={[
-                tailwind.style('flex-row items-center h-9 rounded-full mr-1.5'),
-                { backgroundColor: active ? CRM_TONES.neon : palette.field },
-              ]}>
-              <Pressable
-                testID="crm-stage-tab"
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                onPress={() => selectColumn(item.id)}
-                style={tailwind.style('flex-row items-center h-9 pl-3 pr-2')}>
-                {isGiaColumn(item) ? (
-                  <View style={tailwind.style('mr-1')}>
-                    <SparkIcon color={active ? CRM_TONES.neonInk : CRM_TONES.violet} size={12} />
-                  </View>
-                ) : (
-                  <View
-                    style={[
-                      tailwind.style('w-2 h-2 rounded-full mr-1.5'),
-                      { backgroundColor: item.color },
-                    ]}
-                  />
-                )}
-                <Text
-                  style={[
-                    tailwind.style('text-sm font-inter-medium-24'),
-                    { color: active ? CRM_TONES.neonInk : palette.ink },
-                  ]}>
-                  {item.name}
-                </Text>
-                <Text
-                  style={[
-                    tailwind.style('text-xs font-inter-medium-24 ml-1.5'),
-                    { color: active ? CRM_TONES.neonInk : palette.subtle },
-                  ]}>
-                  {shownColumnCount(counts, item)}
-                </Text>
-              </Pressable>
-              {isAdmin ? (
-                <Pressable
-                  testID="crm-column-menu"
-                  accessibilityRole="button"
-                  accessibilityLabel={i18n.t('CRM.COLUMN_OPTIONS', { stage: item.name })}
-                  hitSlop={6}
-                  onPress={() => openColumnMenu(item)}
-                  style={tailwind.style('w-8 h-9 items-center justify-center pr-1')}>
-                  <MoreIcon color={active ? CRM_TONES.neonInk : palette.subtle} size={16} />
-                </Pressable>
-              ) : null}
-            </View>
-          );
-        })}
-        {isAdmin && board ? (
-          <Pressable
-            testID="crm-add-column"
-            accessibilityRole="button"
-            accessibilityLabel={i18n.t('CRM.COLUMN_ADD')}
-            onPress={openCreateColumn}
-            style={[
-              tailwind.style('flex-row items-center h-9 px-3 rounded-full'),
-              { borderWidth: 1, borderStyle: 'dashed', borderColor: palette.hairline },
-            ]}>
-            <PlusIcon color={palette.muted} size={14} />
-            <Text
-              style={[
-                tailwind.style('text-sm font-inter-medium-24 ml-1'),
-                { color: palette.muted },
-              ]}>
-              {i18n.t('CRM.COLUMN_ADD')}
-            </Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
-
+    <KanbanTop
+      title={boards.length > 1 && board ? board.name : inboxName}
+      canSwitch={canSwitch}
+      onSwitch={() => {
+        haptic?.();
+        switchSheet.current?.present();
+      }}
+      onBack={() => navigation.goBack()}
+      filterLabel={filterLabel}
+      filtersActive={filterCount > 0}
+      onFilters={() => {
+        haptic?.();
+        setFiltersOpen(true);
+      }}
+      searchOpen={searchOpen}
+      search={search}
+      onToggleSearch={toggleSearch}
+      onSearchChange={setSearch}
+      onClearSearch={() => setSearch('')}
+      onSubmitSearch={commitSearch}
+      stages={(board?.columns ?? []).map(item => ({
+        id: item.id,
+        name: item.name,
+        color: item.color,
+        gia: isGiaColumn(item) === true,
+        count: shownColumnCount(counts, item),
+      }))}
+      activeStageId={column?.id ?? null}
+      onSelectStage={selectColumn}
+      onStageMenu={
+        isAdmin
+          ? id => {
+              const item = board?.columns.find(columnItem => columnItem.id === id);
+              if (item) openColumnMenu(item);
+            }
+          : undefined
+      }
+      onAddStage={isAdmin && board ? openCreateColumn : undefined}>
       {board ? (
         <View style={tailwind.style('flex-row items-center px-4 mt-3 mb-2')}>
           <Text
@@ -665,7 +687,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
           </Pressable>
         </View>
       ) : null}
-    </View>
+    </KanbanTop>
   );
 
   return (
@@ -676,6 +698,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
         data={listedColumnId === column?.id ? leads : []}
         keyExtractor={item => String(item.id)}
         ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -683,8 +706,8 @@ const KanbanScreen = ({ navigation, route }: Props) => {
             onRefresh={() => {
               if (!board || !column) return;
               setRefreshing(true);
-              void loadColumn(board, column, 1, false);
-              void refreshCounts(board);
+              void loadColumn(board, column, 1, false, nextListSignal());
+              void refreshCounts(board, nextCountSignal());
             }}
           />
         }
@@ -717,15 +740,11 @@ const KanbanScreen = ({ navigation, route }: Props) => {
             onPress={() => openLead(item)}
             onActions={() => showActions(item)}
             onPeek={() => openPeek(item)}
-            onOpenConversation={() => {
-              const current = primaryConversation(item);
-              if (current?.displayId) openConversation(current.displayId);
-            }}
           />
         )}
         onEndReached={() => {
           if (!board || !column || loadingMore || page >= totalPages) return;
-          void loadColumn(board, column, page + 1, true);
+          void loadColumn(board, column, page + 1, true, nextListSignal());
         }}
         onEndReachedThreshold={0.4}
       />
@@ -880,23 +899,61 @@ const KanbanScreen = ({ navigation, route }: Props) => {
         ) : null}
       </Sheet>
 
-      <Sheet ref={boardSheet}>
-        <View style={tailwind.style('pb-8')}>
-          <SheetTitle title={i18n.t('CRM.SWITCH_BOARD')} />
-          {boards.map(item => (
-            <SheetRow
-              key={item.id}
-              label={item.name}
-              selected={item.id === board?.id}
-              onPress={() => {
-                boardSheet.current?.dismiss();
-                if (item.id === board?.id) return;
-                setBoardId(item.id);
-                setColumnId(item.columns[0]?.id ?? null);
-              }}
-            />
-          ))}
-        </View>
+      <Sheet ref={switchSheet} maxHeight={SHEET_MAX_HEIGHT}>
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={tailwind.style('pb-8')}>
+          <SheetTitle
+            title={
+              inboxChoices.length > 1 ? i18n.t('CRM.SWITCH_KANBAN') : i18n.t('CRM.SWITCH_BOARD')
+            }
+          />
+          {inboxChoices.length > 1
+            ? inboxChoices.map(item => (
+                <SheetRow
+                  key={`inbox-${item.id}`}
+                  testID="crm-kanban-option"
+                  label={item.name}
+                  selected={item.id === inboxId}
+                  onPress={() => {
+                    switchSheet.current?.dismiss();
+                    if (item.id === inboxId) return;
+                    haptic?.();
+                    navigation.setParams({
+                      inboxId: item.id,
+                      inboxName: item.name,
+                      boardId: undefined,
+                      stageId: undefined,
+                    });
+                  }}
+                />
+              ))
+            : null}
+          {boards.length > 1 ? (
+            <>
+              {inboxChoices.length > 1 ? (
+                <Text
+                  style={[
+                    tailwind.style('px-5 pt-4 pb-1 text-xs font-inter-semibold-20 uppercase'),
+                    { color: palette.subtle },
+                  ]}>
+                  {i18n.t('CRM.SWITCH_BOARD')}
+                </Text>
+              ) : null}
+              {boards.map(item => (
+                <SheetRow
+                  key={`board-${item.id}`}
+                  label={item.name}
+                  selected={item.id === board?.id}
+                  onPress={() => {
+                    switchSheet.current?.dismiss();
+                    if (item.id === board?.id) return;
+                    setBoardId(item.id);
+                    setColumnId(item.columns[0]?.id ?? null);
+                  }}
+                />
+              ))}
+            </>
+          ) : null}
+        </ScrollView>
       </Sheet>
 
       <Sheet ref={sortSheet} maxHeight={SHEET_MAX_HEIGHT}>

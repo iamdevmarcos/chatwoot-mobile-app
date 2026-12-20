@@ -10,6 +10,8 @@ import { type SheetRef } from '@/components-next/common/sheet/Sheet';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { subscribeCommercialUpdated } from '@/screens/chat-screen/side-panels/sidePanelEvents';
+import { formatStamp } from '@/screens/chat-screen/side-panels/sidePanelLogic';
 import { AccountMark } from '@/screens/settings/account-switcher/AccountMark';
 import { AccountSwitcherSheet } from '@/screens/settings/account-switcher/AccountSwitcherSheet';
 import { useAccountSessions } from '@/screens/settings/account-switcher/useAccountSessions';
@@ -32,14 +34,17 @@ import {
   cumulativeCounts,
   customRangeIssue,
   dashboardQuery,
+  followUpRows,
   hasCrmAdminAccess,
   inboxesForFilter,
   isOfficialWhatsappInbox,
   periodRangeLabel,
+  scheduleQueuePreviewQuery,
+  scheduleQueueQuery,
   scopedDailyCounts,
   toggleStageFilter,
 } from './crmModel';
-import { fetchCrmDashboard, isCanceledRequest } from './crmService';
+import { fetchCrmDashboard, fetchScheduledActions, isCanceledRequest } from './crmService';
 import {
   CRM_TONES,
   CrmMessage,
@@ -58,10 +63,12 @@ import type {
   DashboardPeriod,
   DashboardPreset,
   DashboardRange,
+  ScheduledActionsPage,
 } from './crmTypes';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 
 const PERIODS: DashboardPreset[] = ['last_7', 'last_30', 'month', 'last_90'];
+const FOLLOW_UP_REFRESH_MS = 800;
 
 const CrmHomeScreen = () => {
   const tailwind = useTailwind();
@@ -90,10 +97,14 @@ const CrmHomeScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [scopedAccountId, setScopedAccountId] = useState(accountId);
+  const [followSummary, setFollowSummary] = useState<ScheduledActionsPage['summary'] | null>(null);
+  const [followRows, setFollowRows] = useState<ReturnType<typeof followUpRows>>([]);
   const request = useRef(0);
+  const queueRequest = useRef(0);
 
   if (scopedAccountId !== accountId) {
     request.current += 1;
+    queueRequest.current += 1;
     setScopedAccountId(accountId);
     setDashboard(null);
     setLoading(true);
@@ -101,6 +112,8 @@ const CrmHomeScreen = () => {
     setError('');
     setInboxId(null);
     setSelected([]);
+    setFollowSummary(null);
+    setFollowRows([]);
   }
 
   const load = useCallback(
@@ -128,10 +141,41 @@ const CrmHomeScreen = () => {
     [accountId],
   );
 
+  const loadQueue = useCallback(async () => {
+    const token = ++queueRequest.current;
+    const now = new Date();
+    const [summaryResult, previewResult] = await Promise.allSettled([
+      fetchScheduledActions(scheduleQueueQuery(now), accountId),
+      fetchScheduledActions(scheduleQueuePreviewQuery(now), accountId),
+    ]);
+    if (token !== queueRequest.current) return;
+    if (summaryResult.status === 'fulfilled') setFollowSummary(summaryResult.value.summary);
+    if (previewResult.status === 'fulfilled') {
+      setFollowRows(followUpRows(previewResult.value.actions, now));
+    }
+  }, [accountId]);
+
   useFocusEffect(
     useCallback(() => {
       void load(period, customRange);
     }, [load, period, customRange]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadQueue();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const unsubscribe = subscribeCommercialUpdated(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          void loadQueue();
+        }, FOLLOW_UP_REFRESH_MS);
+      });
+      return () => {
+        clearTimeout(timer);
+        unsubscribe();
+      };
+    }, [loadQueue]),
   );
 
   const locale = i18n.locale.replace('_', '-');
@@ -195,6 +239,7 @@ const CrmHomeScreen = () => {
             onRefresh={() => {
               setRefreshing(true);
               void load(period, customRange);
+              void loadQueue();
             }}
             tintColor={palette.ink}
           />
@@ -334,6 +379,19 @@ const CrmHomeScreen = () => {
           ) : null}
         </View>
 
+        <FollowUpCard
+          summary={followSummary}
+          rows={followRows}
+          onOpen={() => {
+            haptic?.();
+            navigation.navigate('ScheduledActions');
+          }}
+          onOpenRow={opportunityId => {
+            haptic?.();
+            navigation.navigate('Opportunity', { opportunityId });
+          }}
+        />
+
         <PeriodSegment
           periods={PERIODS}
           value={period}
@@ -472,6 +530,133 @@ const TINT_LIGHT = 0.1;
 const TINT_DARK = 0.2;
 const DISABLED_OPACITY = 0.6;
 const CHEVRON_SIZE = 16;
+
+const FollowUpCard = ({
+  summary,
+  rows,
+  onOpen,
+  onOpenRow,
+}: {
+  summary: ScheduledActionsPage['summary'] | null;
+  rows: ReturnType<typeof followUpRows>;
+  onOpen: () => void;
+  onOpenRow: (opportunityId: number) => void;
+}) => {
+  const tailwind = useTailwind();
+  const palette = useChatsPalette();
+  const late = summary?.overdue ?? 0;
+  const alert = late > 0 || (summary?.failed ?? 0) > 0;
+  const counts =
+    summary != null && (summary.pending > 0 || summary.overdue > 0 || summary.failed > 0)
+      ? i18n.t('CRM.SCHEDULE_SUMMARY', summary)
+      : '';
+
+  return (
+    <View
+      style={[
+        tailwind.style('mx-4 mt-4 rounded-[20px]'),
+        { backgroundColor: palette.canvas, borderColor: palette.hairline, borderWidth: 1 },
+      ]}>
+      <ScalePressable
+        testID="crm-scheduled"
+        accessibilityRole="button"
+        accessibilityLabel={
+          counts ? `${i18n.t('CRM.SCHEDULED')}. ${counts}` : i18n.t('CRM.SCHEDULED')
+        }
+        onPress={onOpen}
+        style={tailwind.style(rows.length ? 'px-4 pt-4 pb-3' : 'p-4')}>
+        <View style={tailwind.style('flex-row items-center')}>
+          <View style={[tailwind.style('flex-1 mr-3'), { transform: [{ translateY: -3 }] }]}>
+            <Text
+              style={[
+                tailwind.style('text-[17px] font-inter-semibold-20'),
+                {
+                  color: palette.ink,
+                  lineHeight: 21,
+                  includeFontPadding: false,
+                },
+              ]}>
+              {i18n.t('CRM.SCHEDULED')}
+            </Text>
+            <Text
+              style={[
+                tailwind.style('text-[13px] font-inter-normal-20 mt-0.5'),
+                {
+                  color: palette.muted,
+                  lineHeight: 16,
+                  includeFontPadding: false,
+                },
+              ]}>
+              {i18n.t('CRM.SCHEDULED_HINT')}
+            </Text>
+          </View>
+          {late > 0 ? (
+            <View
+              style={[
+                tailwind.style(
+                  'min-w-[28px] h-7 px-2 rounded-full items-center justify-center mr-2',
+                ),
+                { backgroundColor: CRM_TONES.warningTint },
+              ]}>
+              <Text
+                style={[
+                  tailwind.style('text-sm font-inter-semibold-20'),
+                  { color: CRM_TONES.warning, fontVariant: ['tabular-nums'] },
+                ]}>
+                {late}
+              </Text>
+            </View>
+          ) : null}
+          <ChevronRightIcon color={palette.muted} size={CHEVRON_SIZE} />
+        </View>
+        {counts ? (
+          <Text
+            style={[
+              tailwind.style('text-[13px] font-inter-medium-24 mt-2.5'),
+              { color: alert ? CRM_TONES.warning : palette.muted },
+            ]}>
+            {counts}
+          </Text>
+        ) : null}
+      </ScalePressable>
+      {rows.map(({ action, overdue }) => {
+        const detail = [action.title, action.stageName].filter(Boolean).join(' · ');
+        const when = formatStamp(action.scheduledAt);
+        return (
+          <Pressable
+            key={action.id}
+            accessibilityRole="button"
+            accessibilityLabel={action.contactName || i18n.t('CRM.NO_NAME')}
+            onPress={() => onOpenRow(action.opportunityId)}
+            style={[
+              tailwind.style('px-4 py-3'),
+              { borderTopWidth: 1, borderTopColor: palette.hairline },
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[tailwind.style('text-[15px] font-inter-medium-24'), { color: palette.ink }]}>
+              {action.contactName || i18n.t('CRM.NO_NAME')}
+            </Text>
+            {when || detail ? (
+              <Text
+                numberOfLines={1}
+                style={[
+                  tailwind.style('text-[13px] font-inter-normal-20 mt-0.5'),
+                  { color: palette.muted },
+                ]}>
+                {when ? (
+                  <Text style={{ color: overdue ? CRM_TONES.warning : palette.muted }}>{when}</Text>
+                ) : null}
+                {when && detail ? ' · ' : ''}
+                {detail}
+              </Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
 
 const InboxCard = ({
   inbox,

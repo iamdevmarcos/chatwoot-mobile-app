@@ -17,6 +17,12 @@ appId: com.criachat.app
           index: 0
       - extendedWaitUntil:
           visible:
+            id: crm-search-toggle
+          timeout: 30000
+      - tapOn:
+          id: crm-search-toggle
+      - extendedWaitUntil:
+          visible:
             id: crm-search
           timeout: 30000
       - assertVisible: Esperando

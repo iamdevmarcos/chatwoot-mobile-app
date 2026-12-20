@@ -77,7 +77,7 @@ const SettingsScreen = () => {
   const pageBackground = 'bg-gray-50';
   const hapticSelection = useHaptic();
   const { userAvailabilityStatusSheetRef, debugActionsSheetRef } = useRefsContext();
-  const { isLoggingOut, confirmSignOut } = useSignOut();
+  const { isLoggingOut, logoutName, confirmSignOut } = useSignOut();
 
   const savedAvailabilityStatus =
     (useSelector(selectCurrentUserAvailability) as AvailabilityStatus) || 'offline';
@@ -287,7 +287,11 @@ const SettingsScreen = () => {
           ]}
         />
         <SettingsSignOut
-          label={i18n.t('SETTINGS.LOGOUT')}
+          label={
+            logoutName
+              ? i18n.t('SETTINGS.LOGOUT_ACCOUNT', { name: logoutName })
+              : i18n.t('SETTINGS.LOGOUT')
+          }
           disabled={isLoggingOut}
           onPress={confirmSignOut}
         />

@@ -63,6 +63,7 @@ import { callActions } from '@/store/call/callActions';
 import { clearActiveCall, clearLocalCall } from '@/store/call/callSlice';
 import {
   emitCommercialUpdated,
+  emitKanbanRealtime,
   emitSalesMethodUpdated,
 } from '@/screens/chat-screen/side-panels/sidePanelEvents';
 
@@ -101,11 +102,16 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,
       'voice_call.ended': this.onVoiceCallEnded,
       'sales_method.updated': this.onSalesMethodUpdated,
-      'crm.scheduled_action.updated': this.onCommercialUpdated,
-      'kanban.lead.created': this.onCommercialUpdated,
-      'kanban.lead.updated': this.onCommercialUpdated,
-      'kanban.lead.deleted': this.onCommercialUpdated,
-      'kanban.lead.moved': this.onCommercialUpdated,
+      'crm.scheduled_action.updated': data =>
+        this.onKanbanStream('crm.scheduled_action.updated', data),
+      'kanban.conversation_reply_updated': data =>
+        this.onKanbanStream('kanban.conversation_reply_updated', data),
+      'kanban.scheduled_action_updated': data =>
+        this.onKanbanStream('kanban.scheduled_action_updated', data),
+      'kanban.lead.created': data => this.onKanbanStream('kanban.lead.created', data),
+      'kanban.lead.updated': data => this.onKanbanStream('kanban.lead.updated', data),
+      'kanban.lead.deleted': data => this.onKanbanStream('kanban.lead.deleted', data),
+      'kanban.lead.moved': data => this.onKanbanStream('kanban.lead.moved', data),
 
       // TODO: Handle all these events later
       // 'conversation.contact_changed': this.onConversationContactChange,
@@ -338,8 +344,15 @@ class ActionCableConnector extends BaseActionCableConnector {
     emitSalesMethodUpdated(data.conversation_id ?? null);
   };
 
-  onCommercialUpdated = (data: { conversation_id?: number }) => {
-    emitCommercialUpdated(data.conversation_id ?? null);
+  onKanbanStream = (name: string, data: { conversation_id?: number }) => {
+    emitKanbanRealtime(name, data);
+    const refreshesOpenPanel =
+      name === 'crm.scheduled_action.updated' || name.startsWith('kanban.lead.');
+    if (refreshesOpenPanel) {
+      emitCommercialUpdated(data.conversation_id ?? null);
+      return;
+    }
+    if (typeof data.conversation_id === 'number') emitCommercialUpdated(data.conversation_id);
   };
 
   onPresenceUpdate = (data: PresenceUpdateData) => {

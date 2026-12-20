@@ -23,10 +23,11 @@ const isPlainStyle = (style: unknown): boolean => {
 };
 
 /**
- * Applies the test fonts to one text style.
- * Root text with no face becomes Instrument Sans (or Bricolage, when it is bold).
- * Nested text keeps the face it inherits. A face the screen already chose stays,
- * and its fontWeight is dropped so iOS does not swap that face for the system font.
+ * Applies the platform fonts to one text style.
+ * Text with no face becomes Instrument Sans, or Bricolage when it is bold.
+ * Nested text keeps the face it inherits, unless it sets a weight or the system face:
+ * that weight picks the matching file, and fontWeight is dropped so iOS does not
+ * swap the custom face for the system font.
  */
 const TITLE_FACES: ReadonlySet<string> = new Set([FONT.title, FONT.titleSoft]);
 
@@ -60,9 +61,15 @@ export const platformFontStyle = (
     return withTracking(rest, family);
   }
 
-  if (hasTextAncestor) {
+  if (hasTextAncestor && flat?.fontWeight == null && family !== 'System') {
     if (flat?.letterSpacing == null) return style;
     return { ...flat, letterSpacing: 0 };
+  }
+
+  if (hasTextAncestor) {
+    const { fontWeight, fontFamily: _fontFamily, ...rest } = flat ?? {};
+    const nextFamily = familyForWeight(fontWeight);
+    return withTracking({ ...rest, fontFamily: nextFamily }, nextFamily);
   }
 
   const { fontWeight, ...rest } = flat ?? {};

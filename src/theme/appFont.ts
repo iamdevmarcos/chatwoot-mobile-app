@@ -2,7 +2,7 @@ import { Platform, TextStyle } from 'react-native';
 
 import { USE_PLATFORM_FONTS } from './fontPreset';
 
-// TRIAL: system font on iOS. Turned off while the platform-font test is on.
+// On iOS, Inter is drawn as the system font. Stays off while USE_PLATFORM_FONTS is on.
 export const USE_SYSTEM_FONT_ON_IOS = true;
 
 export const useSystemFont = Platform.OS === 'ios' && USE_SYSTEM_FONT_ON_IOS && !USE_PLATFORM_FONTS;

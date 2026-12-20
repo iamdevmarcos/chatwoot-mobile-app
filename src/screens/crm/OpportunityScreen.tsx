@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
+import { GlassCircleButton, HEADER_ICON_COLOR } from '@/components-next/side-toolbar';
 import { useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
@@ -18,6 +19,7 @@ import {
 } from '@/screens/chat-screen/side-panels/sidePanelApi';
 import type { KanbanStage, LossReason } from '@/screens/chat-screen/side-panels/sidePanelTypes';
 import { selectCurrentUserAccount, selectUser } from '@/store/auth/authSelectors';
+import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { useHaptic, useTabBarHeight } from '@/utils';
 import { showToast } from '@/utils/toastUtils';
 
@@ -30,10 +32,11 @@ import {
   NoteIcon,
   StageIcon,
 } from './components/crmIcons';
-import { Badge, CRM_TONES, CrmButton, CrmMessage, CrmSpinner } from './components/crmUi';
+import { CRM_TONES, CrmButton, CrmMessage, CrmSpinner } from './components/crmUi';
 import {
   ConversationRow,
-  DetailRow,
+  DetailFields,
+  OpportunityAvatar,
   OutcomeButton,
   QuickAction,
   SectionCard,
@@ -55,6 +58,7 @@ import {
 import {
   columnStage,
   commercialAmount,
+  formatBrl,
   formatMoney,
   hasCrmAdminAccess,
   listedConversations,
@@ -73,7 +77,8 @@ import {
   updateOpportunityDetails,
 } from './crmService';
 import type { CrmOpportunity, KanbanBoard } from './crmTypes';
-import { detailsChanged, outcomeColumns, type Outcome } from './opportunityModel';
+import { shortStamp } from './opportunityFace';
+import { cloudTemplates, detailsChanged, outcomeColumns, type Outcome } from './opportunityModel';
 
 type Props = NativeStackScreenProps<CrmStackParamList, 'Opportunity'>;
 
@@ -110,6 +115,11 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
   const user = useAppSelector(selectUser);
   const isAdmin = hasCrmAdminAccess(account?.role, user?.type);
   const [opportunity, setOpportunity] = useState<CrmOpportunity | null>(null);
+  const templateConversation =
+    opportunity?.conversations.find(item => item.primary) ?? opportunity?.conversations[0];
+  const templateInbox = useAppSelector(state =>
+    selectInboxById(state, templateConversation?.inboxId || opportunity?.inboxId || -1),
+  );
   const [board, setBoard] = useState<KanbanBoard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -284,6 +294,7 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
         privateNote: draft.privateNote.trim(),
         customerMessage: draft.customerMessage.trim(),
         reopenConversation: true,
+        templateParams: draft.templateParams,
       });
       closeSheet();
       showToast({ message: i18n.t('CRM.SCHEDULE_SAVED') });
@@ -367,19 +378,39 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
     canMove && !won && opportunity.status !== 'lost' && outcomeColumns(board, 'won').length > 0;
   const showLost = showOutcomes && outcomeColumns(board, 'lost').length > 0;
   const iconInk = palette.ink;
+  const created = opportunity.createdAt
+    ? i18n.t('CRM.CREATED_AT', { date: shortStamp(opportunity.createdAt, locale, ', ') })
+    : '';
+  const meta = [opportunity.assigneeName || i18n.t('CRM.NO_ASSIGNEE'), created]
+    .filter(Boolean)
+    .join(' · ');
   const details: { label: string; value: string }[] = [
     { label: i18n.t('CRM.TITLE_FIELD'), value: opportunity.title },
     { label: i18n.t('CRM.VALUE'), value: money },
     { label: i18n.t('CRM.PRODUCT'), value: opportunity.product },
     { label: i18n.t('CRM.SERVICE'), value: opportunity.service },
   ];
+  const openDetails = () => openSheet({ kind: 'details' });
 
   return (
     <View style={[tailwind.style('flex-1'), { backgroundColor: palette.canvas }]}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarHeight + 32 }}>
-        <PageHeader title={i18n.t('CRM.OPPORTUNITY')} onBack={() => navigation.goBack()} />
+        <PageHeader
+          title={i18n.t('CRM.OPPORTUNITY')}
+          onBack={() => navigation.goBack()}
+          right={
+            archived ? undefined : (
+              <GlassCircleButton
+                testID="crm-archive"
+                accessibilityLabel={i18n.t('CRM.ARCHIVE')}
+                icon={<ArchiveIcon color={HEADER_ICON_COLOR} />}
+                onPress={() => openSheet({ kind: 'archive' })}
+              />
+            )
+          }
+        />
 
         {archived ? (
           <View
@@ -401,7 +432,31 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
           </View>
         ) : null}
 
-        <View style={tailwind.style('px-4')}>
+        <View style={tailwind.style('flex-row items-center px-4 mt-1')}>
+          <OpportunityAvatar name={name} seed={opportunity.id} size={56} />
+          <View style={tailwind.style('flex-1 min-w-0 ml-3.5')}>
+            <Text
+              numberOfLines={2}
+              style={[
+                tailwind.style('text-[24px] font-inter-semibold-20'),
+                { color: palette.ink },
+              ]}>
+              {name}
+            </Text>
+            {meta ? (
+              <Text
+                numberOfLines={2}
+                style={[
+                  tailwind.style('text-cxs font-inter-normal-20 mt-0.5'),
+                  { color: palette.muted },
+                ]}>
+                {meta}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={tailwind.style('flex-row flex-wrap items-center px-4 mt-4 gap-2')}>
           <StagePill
             name={opportunity.stage.name}
             color={opportunity.stage.color || palette.check}
@@ -409,90 +464,68 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
               canMove ? () => openSheet({ kind: 'stage', title: i18n.t('CRM.MOVE_TO') }) : undefined
             }
           />
-          <Text
-            numberOfLines={2}
-            style={[
-              tailwind.style('text-2xl font-inter-semibold-20 mt-3'),
-              { color: palette.ink },
-            ]}>
-            {name}
-          </Text>
-          {opportunity.title ? (
-            <Text
-              numberOfLines={2}
+          {money || !archived ? (
+            <Pressable
+              testID="crm-hero-value"
+              accessibilityRole="button"
+              accessibilityLabel={money || i18n.t('CRM.ADD_VALUE')}
+              disabled={archived}
+              onPress={openDetails}
               style={[
-                tailwind.style('text-base font-inter-normal-20 mt-0.5'),
-                { color: palette.muted },
+                tailwind.style('h-9 px-3.5 rounded-full items-center justify-center'),
+                { backgroundColor: CRM_TONES.successTint, opacity: archived ? 0.7 : 1 },
               ]}>
-              {opportunity.title}
-            </Text>
+              <Text
+                style={[
+                  tailwind.style('text-sm font-inter-semibold-20'),
+                  { color: CRM_TONES.success, fontVariant: ['tabular-nums'] },
+                ]}>
+                {money || i18n.t('CRM.ADD_VALUE')}
+              </Text>
+            </Pressable>
           ) : null}
-          <Pressable
-            testID="crm-hero-value"
-            accessibilityRole="button"
-            accessibilityLabel={i18n.t('CRM.EDIT_DETAILS')}
-            disabled={archived}
-            onPress={() => openSheet({ kind: 'details' })}
-            style={tailwind.style('self-start mt-3 min-h-[44px] justify-center')}>
-            {money ? (
+          {won ? (
+            <View
+              style={[
+                tailwind.style('h-9 px-3.5 rounded-full items-center justify-center'),
+                { backgroundColor: CRM_TONES.successTint },
+              ]}>
               <Text
                 style={[
-                  tailwind.style('text-[32px] font-inter-semibold-20'),
-                  { color: palette.ink, fontVariant: ['tabular-nums'] },
+                  tailwind.style('text-sm font-inter-semibold-20'),
+                  { color: CRM_TONES.success },
                 ]}>
-                {money}
+                {i18n.t('CRM.SALE_DONE')}
               </Text>
-            ) : (
+            </View>
+          ) : null}
+          {opportunity.nextScheduledActionAt ? (
+            <View
+              style={[
+                tailwind.style('h-9 px-3.5 rounded-full flex-row items-center'),
+                { backgroundColor: palette.field },
+              ]}>
+              <CalendarIcon color={palette.muted} size={14} />
               <Text
                 style={[
-                  tailwind.style('text-base font-inter-medium-24'),
-                  { color: palette.check },
+                  tailwind.style('text-sm font-inter-medium-24 ml-1.5'),
+                  { color: palette.ink },
                 ]}>
-                {i18n.t('CRM.ADD_VALUE')}
+                {i18n.t('CRM.NEXT_ACTION', {
+                  when: shortStamp(opportunity.nextScheduledActionAt, locale, ', '),
+                })}
               </Text>
-            )}
-          </Pressable>
-          <Text
-            style={[tailwind.style('text-sm font-inter-normal-20 mt-1'), { color: palette.muted }]}>
-            {[
-              opportunity.assigneeName || i18n.t('CRM.NO_ASSIGNEE'),
-              opportunity.createdAt
-                ? i18n.t('CRM.CREATED_AT', { date: formatStamp(opportunity.createdAt) })
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-          {won || opportunity.nextScheduledActionAt ? (
-            <View style={tailwind.style('flex-row flex-wrap mt-3')}>
-              {won ? (
-                <Badge
-                  label={i18n.t('CRM.SALE_DONE')}
-                  color={CRM_TONES.success}
-                  background={CRM_TONES.successTint}
-                />
-              ) : null}
-              {opportunity.nextScheduledActionAt ? (
-                <Badge
-                  label={i18n.t('CRM.NEXT_ACTION', {
-                    when: formatStamp(opportunity.nextScheduledActionAt),
-                  })}
-                  color={palette.ink}
-                  background={palette.mist}
-                  icon={<CalendarIcon color={palette.muted} size={12} />}
-                />
-              ) : null}
             </View>
           ) : null}
         </View>
 
         {archived ? null : (
-          <View style={tailwind.style('flex-row px-2 mt-6')}>
+          <View style={tailwind.style('flex-row px-4 mt-5 gap-2')}>
             <QuickAction
               testID="crm-quick-chat"
               primary
               label={i18n.t('CRM.QUICK_CHAT')}
-              icon={<ChatIcon color={CRM_TONES.neonInk} />}
+              icon={<ChatIcon color={CRM_TONES.neonInk} size={22} />}
               disabled={!conversation?.displayId}
               onPress={() => {
                 if (conversation?.displayId) openConversation(conversation.displayId);
@@ -501,20 +534,20 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
             <QuickAction
               testID="crm-quick-schedule"
               label={i18n.t('CRM.QUICK_SCHEDULE')}
-              icon={<CalendarIcon color={iconInk} />}
+              icon={<CalendarIcon color={iconInk} size={22} />}
               disabled={!conversation?.displayId}
               onPress={() => openSheet({ kind: 'schedule' })}
             />
             <QuickAction
               testID="crm-quick-note"
               label={i18n.t('CRM.QUICK_NOTE')}
-              icon={<NoteIcon color={iconInk} />}
+              icon={<NoteIcon color={iconInk} size={22} />}
               onPress={() => openSheet({ kind: 'note' })}
             />
             <QuickAction
               testID="crm-quick-stage"
               label={i18n.t('CRM.QUICK_STAGE')}
-              icon={<StageIcon color={iconInk} />}
+              icon={<StageIcon color={iconInk} size={22} />}
               disabled={!canMove}
               onPress={() => openSheet({ kind: 'stage', title: i18n.t('CRM.MOVE_TO') })}
             />
@@ -550,22 +583,14 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
           title={i18n.t('CRM.DETAILS')}
           action={archived ? undefined : i18n.t('CRM.EDIT')}
           onAction={() => openSheet({ kind: 'details' })}>
-          {details.map((item, index) => (
-            <DetailRow
-              key={item.label}
-              label={item.label}
-              value={item.value}
-              last={index === details.length - 1}
-              onPress={archived ? undefined : () => openSheet({ kind: 'details' })}
-            />
-          ))}
+          <DetailFields items={details} onPress={archived ? undefined : openDetails} />
         </SectionCard>
 
         <SectionCard title={i18n.t('CRM.CONVERSATIONS')}>
           {conversations.length === 0 ? (
             <Text
               style={[
-                tailwind.style('text-sm font-inter-normal-20 p-4'),
+                tailwind.style('text-sm font-inter-normal-20 p-3.5'),
                 { color: palette.muted },
               ]}>
               {i18n.t('CRM.NO_CONVERSATION')}
@@ -584,12 +609,12 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
 
         <SectionCard
           title={i18n.t('CRM.HISTORY')}
-          action={archived ? undefined : i18n.t('CRM.QUICK_NOTE')}
+          action={archived ? undefined : `+ ${i18n.t('CRM.QUICK_NOTE')}`}
           onAction={() => openSheet({ kind: 'note' })}>
           {opportunity.events.length === 0 ? (
             <Text
               style={[
-                tailwind.style('text-sm font-inter-normal-20 p-4'),
+                tailwind.style('text-sm font-inter-normal-20 p-3.5'),
                 { color: palette.muted },
               ]}>
               {i18n.t('CRM.HISTORY_EMPTY')}
@@ -598,25 +623,6 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
             <Timeline events={opportunity.events} />
           )}
         </SectionCard>
-
-        {archived ? null : (
-          <View style={tailwind.style('items-center mt-6')}>
-            <Pressable
-              testID="crm-archive"
-              accessibilityRole="button"
-              onPress={() => openSheet({ kind: 'archive' })}
-              style={tailwind.style('flex-row items-center min-h-[44px] px-4')}>
-              <ArchiveIcon color={CRM_TONES.error} size={18} />
-              <Text
-                style={[
-                  tailwind.style('text-sm font-inter-medium-24 ml-2'),
-                  { color: CRM_TONES.error },
-                ]}>
-                {i18n.t('CRM.ARCHIVE')}
-              </Text>
-            </Pressable>
-          </View>
-        )}
       </ScrollView>
 
       <Sheet ref={sheetRef} maxHeight={SHEET_MAX_HEIGHT} onDismiss={() => setSheet(null)}>
@@ -627,7 +633,7 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
               title: opportunity.title,
               product: opportunity.product,
               service: opportunity.service,
-              value: opportunity.value === null ? '' : String(opportunity.value).replace('.', ','),
+              value: opportunity.value === null ? '' : formatBrl(opportunity.value),
             }}
             onSave={draft => void saveDetails(draft)}
           />
@@ -657,7 +663,20 @@ const OpportunityScreen = ({ navigation, route }: Props) => {
           />
         ) : null}
         {sheet?.kind === 'schedule' ? (
-          <ScheduleSheet busy={saving} now={new Date()} onConfirm={draft => void schedule(draft)} />
+          <ScheduleSheet
+            busy={saving}
+            now={new Date()}
+            whatsappCloud={
+              templateConversation?.whatsappCloud === true ||
+              templateInbox?.provider === 'whatsapp_cloud'
+            }
+            windowExpiresAt={templateConversation?.windowExpiresAt ?? null}
+            templates={cloudTemplates(
+              templateInbox?.messageTemplates,
+              templateInbox?.hiddenMessageTemplateIds,
+            )}
+            onConfirm={draft => void schedule(draft)}
+          />
         ) : null}
         {sheet?.kind === 'note' ? (
           <NoteSheet busy={saving} onSave={text => void saveNote(text)} />

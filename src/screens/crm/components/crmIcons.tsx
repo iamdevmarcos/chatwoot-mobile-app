@@ -56,6 +56,14 @@ export const SearchIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
   </Svg>
 );
 
+export const SlidersIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke={color} {...line} />
+    <Circle cx={16} cy={7} r={2} stroke={color} {...line} />
+    <Circle cx={8} cy={17} r={2} stroke={color} {...line} />
+  </Svg>
+);
+
 export const ArchiveIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4" stroke={color} {...line} />
@@ -116,6 +124,14 @@ export const ChatIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
 export const NoteIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Path d="M14.5 4.5l5 5L9 20H4v-5zM12.5 6.5l5 5" stroke={color} {...line} />
+  </Svg>
+);
+
+export const AlertIcon = ({ color, size = DEFAULT_SIZE }: CrmIconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Circle cx={12} cy={12} r={8} stroke={color} {...line} />
+    <Path d="M12 8v5.2" stroke={color} {...line} />
+    <Path d="M12 16.2v.6" stroke={color} {...line} />
   </Svg>
 );
 

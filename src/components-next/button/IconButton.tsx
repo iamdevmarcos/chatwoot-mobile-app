@@ -31,7 +31,7 @@ const getButtonStyles = (
 };
 
 const getTextStyles = (tailwind: ThemeTailwind, isPrimary: boolean, isDestructive: boolean) => {
-  const baseStyles = 'text-base font-medium tracking-[0.16px] leading-[22px]';
+  const baseStyles = 'text-base font-inter-medium-24 tracking-[0.16px] leading-[22px]';
   const colorStyles = isPrimary
     ? isDestructive
       ? 'text-tomato-800'

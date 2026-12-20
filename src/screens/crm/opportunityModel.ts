@@ -1,4 +1,10 @@
+import type { NormalizedTemplate, WhatsAppMessageTemplate } from '@/types/MessageTemplate';
 import { isLostStage, isSaleStage } from '@/screens/chat-screen/side-panels/sidePanelLogic';
+import {
+  extractVariables,
+  getTemplates,
+  renderTemplatePreview,
+} from '@/utils/messageTemplateUtils';
 
 import type { KanbanBoard, KanbanColumn } from './crmTypes';
 
@@ -23,6 +29,135 @@ export function outcomeColumns(board: Pick<KanbanBoard, 'columns'> | null, outco
   const matches = outcome === 'won' ? isSaleStage : isLostStage;
   return (board?.columns ?? []).filter((column: KanbanColumn) => matches(column));
 }
+
+const MEDIA_HEADER = ['IMAGE', 'VIDEO', 'DOCUMENT'];
+
+export type ScheduleTemplateField =
+  | { id: string; kind: 'body' | 'header'; key: string }
+  | { id: string; kind: 'media' }
+  | { id: string; kind: 'button'; index: number; key: string };
+
+export type ScheduledTemplateParams = {
+  name: string;
+  language: string;
+  category?: string;
+  namespace?: string;
+  processed_params: Record<string, string>;
+  component_params: {
+    header: Record<string, string>;
+    buttons: Record<string, Record<string, string>>;
+  };
+};
+
+export const cloudTemplates = (templates: unknown, hiddenIds: unknown): NormalizedTemplate[] => {
+  const hidden = new Set((Array.isArray(hiddenIds) ? hiddenIds : []).map(item => String(item)));
+  const visible = (Array.isArray(templates) ? templates : []).filter(
+    (template): template is WhatsAppMessageTemplate => {
+      if (!template || typeof template !== 'object') return false;
+      const id = (template as { id?: unknown }).id;
+      return id == null || !hidden.has(String(id));
+    },
+  );
+  return getTemplates(visible, undefined);
+};
+
+export const scheduleTemplateFields = (template: NormalizedTemplate): ScheduleTemplateField[] => {
+  const fields: ScheduleTemplateField[] = [];
+  if (template.header?.format === 'TEXT' && template.header.text) {
+    extractVariables(template.header.text).forEach(key => {
+      fields.push({ id: `header-${key}`, kind: 'header', key });
+    });
+  } else if (template.header && MEDIA_HEADER.includes(template.header.format)) {
+    fields.push({ id: 'header-media', kind: 'media' });
+  }
+  template.variables.forEach(key => {
+    fields.push({ id: `body-${key}`, kind: 'body', key });
+  });
+  template.buttons?.forEach(button => {
+    button.variables?.forEach(key => {
+      fields.push({
+        id: `button-${button.index}-${key}`,
+        kind: 'button',
+        index: button.index,
+        key,
+      });
+    });
+  });
+  return fields;
+};
+
+export const scheduledTemplateParams = (
+  template: NormalizedTemplate,
+  values: Record<string, string>,
+): ScheduledTemplateParams => {
+  const processed_params: Record<string, string> = {};
+  const header: Record<string, string> = {};
+  const buttons: Record<string, Record<string, string>> = {};
+  scheduleTemplateFields(template).forEach(field => {
+    const value = values[field.id]?.trim() ?? '';
+    if (field.kind === 'body') processed_params[field.key] = value;
+    if (field.kind === 'header') header[field.key] = value;
+    if (field.kind === 'media') header.media = value;
+    if (field.kind === 'button') {
+      const index = String(field.index);
+      buttons[index] = { ...buttons[index], [field.key]: value };
+    }
+  });
+  return {
+    name: template.name,
+    language: template.language,
+    category: template.category,
+    namespace: template.namespace,
+    processed_params,
+    component_params: { header, buttons },
+  };
+};
+
+export const scheduleTemplateMessage = (
+  template: NormalizedTemplate,
+  values: Record<string, string>,
+) => {
+  const body: Record<string, string> = {};
+  template.variables.forEach(key => {
+    body[key] = values[`body-${key}`]?.trim() ?? '';
+  });
+  return renderTemplatePreview(template.body, body);
+};
+
+export const scheduleTemplateReady = (
+  template: NormalizedTemplate | null,
+  values: Record<string, string>,
+) => {
+  if (!template) return false;
+  return scheduleTemplateFields(template).every(field => Boolean(values[field.id]?.trim()));
+};
+
+export const whatsappWindowClosed = (expiresAt: string | null, now: Date) => {
+  const expires = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+  return !Number.isFinite(expires) || expires <= now.getTime();
+};
+
+export const scheduleWindowIssue = ({
+  whatsappCloud,
+  message,
+  usesTemplate,
+  scheduledAt,
+  expiresAt,
+  now,
+}: {
+  whatsappCloud: boolean;
+  message: string;
+  usesTemplate: boolean;
+  scheduledAt: Date;
+  expiresAt: string | null;
+  now: Date;
+}): 'closed' | 'outside' | null => {
+  if (!whatsappCloud || usesTemplate || !message.trim()) return null;
+  if (whatsappWindowClosed(expiresAt, now)) return 'closed';
+  const expires = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+  if (scheduledAt.getTime() >= expires) return 'outside';
+  return null;
+};
 
 export function detailsChanged(
   saved: { title: string; product: string; service: string; value: number | null },

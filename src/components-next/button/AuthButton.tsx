@@ -32,7 +32,7 @@ export const AuthButton = ({
   };
 
   const getTextStyles = () => {
-    const baseStyles = 'ml-2 text-base font-medium';
+    const baseStyles = 'ml-2 text-base font-inter-medium-24';
     const colorStyles = variant === 'filled' ? 'text-[#0C0C0C]' : 'text-gray-950';
 
     return tailwind.style(baseStyles, colorStyles);

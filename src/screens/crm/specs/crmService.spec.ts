@@ -1,10 +1,13 @@
-import { AxiosError } from 'axios';
+import axios, { AxiosError } from 'axios';
 
 import { apiService } from '@/services/APIService';
 
 import {
+  fetchColumnCounts,
   fetchCrmDashboard,
   fetchOpportunity,
+  fetchOpportunityPage,
+  fetchScheduledActions,
   moveOpportunity,
   updateOpportunityDetails,
 } from '../crmService';
@@ -117,8 +120,71 @@ describe('crmService', () => {
     await expect(fetchOpportunity(3)).rejects.toThrow('CRM.LOAD_ERROR');
   });
 
+  it('sends the abort signal and keeps the column count', async () => {
+    const signal = new AbortController().signal;
+    (apiService.get as jest.Mock).mockResolvedValueOnce({
+      data: { data: [], meta: { count: 4, currentPage: 1, totalPages: 1 } },
+    });
+
+    const counts = await fetchColumnCounts(
+      [8],
+      { boardId: 1, search: 'ana', sort: 'newest', range: 'all' },
+      signal,
+    );
+
+    expect(counts).toEqual({ 8: 4 });
+    expect(apiService.get).toHaveBeenCalledWith(
+      'kanban/opportunities',
+      expect.objectContaining({
+        signal,
+        silent: true,
+        params: expect.objectContaining({ q: 'ana', column_id: 8, per_page: 1 }),
+      }),
+    );
+  });
+
+  it('drops a canceled listing instead of showing a load error', async () => {
+    const cancel = new axios.CanceledError('aborted');
+    (apiService.get as jest.Mock).mockRejectedValueOnce(cancel);
+    await expect(fetchOpportunityPage({ board_id: 1, page: 1 })).rejects.toBe(cancel);
+
+    (apiService.get as jest.Mock).mockRejectedValueOnce(cancel);
+    await expect(
+      fetchColumnCounts([2], { boardId: 1, search: '', sort: 'newest', range: 'all' }),
+    ).rejects.toBe(cancel);
+  });
+
   it('says the phone is offline when the dashboard request never connects', async () => {
     (apiService.get as jest.Mock).mockRejectedValueOnce(new AxiosError('Network Error'));
     await expect(fetchCrmDashboard()).rejects.toThrow('ERRORS.NETWORK');
+  });
+
+  it('loads scheduled actions for the current account', async () => {
+    (apiService.get as jest.Mock).mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 3,
+            sales_opportunity_id: 9,
+            status: 'pending',
+            scheduled_at: '2026-12-20T12:00:00Z',
+            opportunity: { id: 9, contact_name: 'Ana', title: 'Retorno' },
+          },
+        ],
+        meta: { summary: { total: 4, pending: 2, overdue: 1, failed: 1 } },
+      },
+    });
+
+    const page = await fetchScheduledActions({ overdue: 'true', per_page: '3' }, 7);
+    expect(apiService.get).toHaveBeenCalledWith(
+      'kanban/scheduled_actions',
+      expect.objectContaining({
+        silent: true,
+        accountId: 7,
+        params: { overdue: 'true', per_page: '3' },
+      }),
+    );
+    expect(page.summary).toEqual({ total: 4, pending: 2, overdue: 1, failed: 1 });
+    expect(page.actions[0]).toMatchObject({ id: 3, opportunityId: 9, contactName: 'Ana' });
   });
 });

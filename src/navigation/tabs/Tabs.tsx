@@ -4,7 +4,6 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import i18n from '@/i18n';
 import { authActions } from '@/store/auth/authActions';
-import { logout } from '@/store/auth/authSlice';
 import { setSentryUser } from '@/utils/sentryUtils';
 
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -16,6 +15,7 @@ import {
   selectUserId,
   selectCurrentUserAccountId,
 } from '@/store/auth/authSelectors';
+import { handoffDeadSession } from '@/store/sessions/sessionHandoff';
 import { ensureCurrentSession } from '@/store/sessions/sessionsSlice';
 import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
 
@@ -76,7 +76,7 @@ export const Tabs = () => {
         return;
       }
       if (session === 'unauthorized') {
-        dispatch(logout());
+        await handoffDeadSession(dispatch);
         return;
       }
       if (!getIsOnline()) return;

@@ -44,13 +44,13 @@ type Story = StoryObj<typeof meta>;
 // Common elements for swipe actions
 const LeftElement = () => (
   <View style={tailwind.style('flex-row items-center')}>
-    <Text style={tailwind.style('text-white text-base font-medium')}>Archive</Text>
+    <Text style={tailwind.style('text-white text-base font-inter-medium-24')}>Archive</Text>
   </View>
 );
 
 const RightElement = () => (
   <View style={tailwind.style('flex-row items-center')}>
-    <Text style={tailwind.style('text-white text-base font-medium')}>Delete</Text>
+    <Text style={tailwind.style('text-white text-base font-inter-medium-24')}>Delete</Text>
   </View>
 );
 

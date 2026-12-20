@@ -58,7 +58,7 @@ export const Basic: Story = {
 
 const Title = ({ title }: { title: string }) => (
   <View style={tailwind.style('flex items-center justify-center')}>
-    <Text style={tailwind.style('text-md font-medium italic text-gray-800')}>{title}</Text>
+    <Text style={tailwind.style('text-md font-inter-medium-24 italic text-gray-800')}>{title}</Text>
   </View>
 );
 

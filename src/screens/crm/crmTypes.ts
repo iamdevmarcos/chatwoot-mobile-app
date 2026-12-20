@@ -73,11 +73,14 @@ export type OpportunityConversation = {
   displayId: number;
   status: string;
   primary: boolean;
+  inboxId: number;
   inboxName: string;
   awaitingReplySince: string | null;
   assigneeName: string;
   teamName: string;
   botName: string;
+  whatsappCloud: boolean;
+  windowExpiresAt: string | null;
 };
 
 export type OpportunityEvent = {

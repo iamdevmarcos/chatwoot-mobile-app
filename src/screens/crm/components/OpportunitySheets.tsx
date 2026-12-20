@@ -1,9 +1,10 @@
 import { useTailwind } from '@/theme/useTailwind';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import React, { useState, type ReactNode } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import i18n from '@/i18n';
+import type { NormalizedTemplate } from '@/types/MessageTemplate';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import {
   LOSS_REASONS,
@@ -16,14 +17,31 @@ import type {
   SaleFieldKey,
 } from '@/screens/chat-screen/side-panels/sidePanelTypes';
 
-import { stageMoveOptions } from '../crmModel';
+import { maskBrlInput, stageMoveOptions } from '../crmModel';
 import type { CrmOpportunity, KanbanBoard } from '../crmTypes';
-import { SCHEDULE_PRESET_DAYS, presetScheduleDate, samePresetDay } from '../opportunityModel';
-import { CrmButton, CrmField, FilterChip, SheetRow, SheetTitle } from './crmUi';
+import {
+  SCHEDULE_PRESET_DAYS,
+  presetScheduleDate,
+  samePresetDay,
+  scheduleTemplateFields,
+  scheduleTemplateMessage,
+  scheduleTemplateReady,
+  scheduleWindowIssue,
+  scheduledTemplateParams,
+  whatsappWindowClosed,
+  type ScheduleTemplateField,
+  type ScheduledTemplateParams,
+} from '../opportunityModel';
+import { CRM_TONES, CrmButton, CrmField, FilterChip, SheetRow, SheetTitle } from './crmUi';
 
 export type DetailsDraft = { title: string; product: string; service: string; value: string };
 export type SaleDraft = Partial<Record<SaleFieldKey, string>>;
-export type ScheduleDraft = { date: Date; privateNote: string; customerMessage: string };
+export type ScheduleDraft = {
+  date: Date;
+  privateNote: string;
+  customerMessage: string;
+  templateParams: ScheduledTemplateParams | null;
+};
 
 const SALE_LABEL: Record<SaleFieldKey, string> = {
   full_name: 'SIDE_PANEL.SALE_FULL_NAME',
@@ -109,9 +127,9 @@ export const DetailsSheet = ({
         <CrmField
           label={i18n.t('CRM.VALUE')}
           value={draft.value}
-          onChangeText={set('value')}
-          keyboardType="decimal-pad"
-          placeholder="0,00"
+          onChangeText={value => set('value')(maskBrlInput(value))}
+          keyboardType="number-pad"
+          placeholder="R$ 0,00"
         />
         <CrmField
           label={i18n.t('CRM.PRODUCT')}
@@ -257,13 +275,30 @@ export const LostSheet = ({
   );
 };
 
+const templateKeyOf = (template: NormalizedTemplate) => `${template.name}:${template.language}`;
+
+const templateFieldLabel = (field: ScheduleTemplateField) => {
+  if (field.kind === 'header') return i18n.t('CRM.SCHEDULE_TEMPLATE_HEADER', { key: field.key });
+  if (field.kind === 'media') return i18n.t('CRM.SCHEDULE_TEMPLATE_MEDIA');
+  if (field.kind === 'button') {
+    return i18n.t('CRM.SCHEDULE_TEMPLATE_BUTTON', { index: field.index + 1, key: field.key });
+  }
+  return `{{${field.key}}}`;
+};
+
 export const ScheduleSheet = ({
   busy,
   now,
+  whatsappCloud = false,
+  windowExpiresAt = null,
+  templates = [],
   onConfirm,
 }: {
   busy: boolean;
   now: Date;
+  whatsappCloud?: boolean;
+  windowExpiresAt?: string | null;
+  templates?: NormalizedTemplate[];
   onConfirm: (draft: ScheduleDraft) => void;
 }) => {
   const tailwind = useTailwind();
@@ -272,7 +307,28 @@ export const ScheduleSheet = ({
   const [picking, setPicking] = useState(false);
   const [privateNote, setPrivateNote] = useState('');
   const [customerMessage, setCustomerMessage] = useState('');
+  const [mode, setMode] = useState<'text' | 'template'>(
+    whatsappCloud && whatsappWindowClosed(windowExpiresAt, now) ? 'template' : 'text',
+  );
+  const [selectedKey, setSelectedKey] = useState('');
+  const [templateValues, setTemplateValues] = useState<Record<string, string>>({});
   const custom = !SCHEDULE_PRESET_DAYS.some(days => samePresetDay(date, now, days));
+  const usesTemplate = whatsappCloud && mode === 'template';
+  const selected = templates.find(template => templateKeyOf(template) === selectedKey) ?? null;
+  const fields = selected ? scheduleTemplateFields(selected) : [];
+  const templateReady = scheduleTemplateReady(selected, templateValues);
+  const windowIssue = scheduleWindowIssue({
+    whatsappCloud,
+    message: customerMessage,
+    usesTemplate,
+    scheduledAt: date,
+    expiresAt: windowExpiresAt,
+    now,
+  });
+  const hasContent =
+    Boolean(privateNote.trim()) ||
+    (!usesTemplate && Boolean(customerMessage.trim())) ||
+    templateReady;
   return (
     <SheetBody
       title={i18n.t('CRM.SCHEDULE_TITLE')}
@@ -282,8 +338,25 @@ export const ScheduleSheet = ({
           testID="crm-schedule-confirm"
           label={i18n.t('CRM.SCHEDULE_CONFIRM', { when: formatStamp(date.toISOString()) })}
           busy={busy}
-          disabled={!privateNote.trim() && !customerMessage.trim()}
-          onPress={() => onConfirm({ date, privateNote, customerMessage })}
+          disabled={
+            !hasContent ||
+            Boolean(windowIssue) ||
+            (usesTemplate && Boolean(selected) && !templateReady)
+          }
+          onPress={() =>
+            onConfirm({
+              date,
+              privateNote,
+              customerMessage:
+                usesTemplate && selected
+                  ? scheduleTemplateMessage(selected, templateValues)
+                  : customerMessage,
+              templateParams:
+                usesTemplate && selected && templateReady
+                  ? scheduledTemplateParams(selected, templateValues)
+                  : null,
+            })
+          }
         />
       }>
       <ScrollView
@@ -331,13 +404,110 @@ export const ScheduleSheet = ({
           onChangeText={setPrivateNote}
           placeholder={i18n.t('CRM.SCHEDULE_REMINDER_HINT')}
         />
-        <CrmField
-          label={i18n.t('CRM.SCHEDULE_MESSAGE')}
-          value={customerMessage}
-          onChangeText={setCustomerMessage}
-          placeholder={i18n.t('CRM.SCHEDULE_MESSAGE_HINT')}
-          multiline
-        />
+        <Text
+          style={[tailwind.style('text-xs font-inter-medium-24 mb-1.5'), { color: palette.muted }]}>
+          {i18n.t('CRM.SCHEDULE_MESSAGE')}
+        </Text>
+        {whatsappCloud ? (
+          <View style={tailwind.style('flex-row mb-3')}>
+            <FilterChip
+              testID="crm-schedule-text"
+              label={i18n.t('CRM.SCHEDULE_MESSAGE_TEXT')}
+              selected={!usesTemplate}
+              onPress={() => setMode('text')}
+            />
+            <FilterChip
+              testID="crm-schedule-template"
+              label={i18n.t('CRM.SCHEDULE_MESSAGE_TEMPLATE')}
+              selected={usesTemplate}
+              onPress={() => setMode('template')}
+            />
+          </View>
+        ) : null}
+        {usesTemplate ? (
+          <View style={tailwind.style('mb-3')}>
+            {whatsappWindowClosed(windowExpiresAt, now) ? (
+              <Text
+                style={[
+                  tailwind.style('text-sm font-inter-normal-20 mb-3'),
+                  { color: CRM_TONES.error },
+                ]}>
+                {i18n.t('CRM.SCHEDULE_WINDOW_CLOSED')}
+              </Text>
+            ) : null}
+            {templates.length === 0 ? (
+              <Text
+                style={[tailwind.style('text-sm font-inter-normal-20'), { color: palette.muted }]}>
+                {i18n.t('CRM.SCHEDULE_TEMPLATE_EMPTY')}
+              </Text>
+            ) : (
+              templates.map(template => {
+                const key = templateKeyOf(template);
+                const chosen = key === selectedKey;
+                return (
+                  <Pressable
+                    key={key}
+                    testID="crm-schedule-template-option"
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: chosen }}
+                    onPress={() => {
+                      setSelectedKey(key);
+                      setTemplateValues({});
+                    }}
+                    style={[
+                      tailwind.style('flex-row items-center min-h-[44px] px-3 mb-2 rounded-2xl'),
+                      { backgroundColor: chosen ? CRM_TONES.neonTint : palette.field },
+                    ]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        tailwind.style('flex-1 text-sm font-inter-medium-24 mr-2'),
+                        { color: palette.ink },
+                      ]}>
+                      {template.name}
+                    </Text>
+                    <Text
+                      style={[
+                        tailwind.style('text-xs font-inter-normal-20'),
+                        { color: palette.muted },
+                      ]}>
+                      {template.language}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
+            {fields.map(field => (
+              <CrmField
+                key={field.id}
+                label={templateFieldLabel(field)}
+                value={templateValues[field.id] ?? ''}
+                onChangeText={value =>
+                  setTemplateValues(current => ({ ...current, [field.id]: value }))
+                }
+              />
+            ))}
+          </View>
+        ) : (
+          <CrmField
+            label={whatsappCloud ? '' : i18n.t('CRM.SCHEDULE_MESSAGE')}
+            value={customerMessage}
+            onChangeText={setCustomerMessage}
+            placeholder={i18n.t('CRM.SCHEDULE_MESSAGE_HINT')}
+            multiline
+          />
+        )}
+        {windowIssue ? (
+          <Text
+            style={[
+              tailwind.style('text-sm font-inter-normal-20 mb-3'),
+              { color: CRM_TONES.error },
+            ]}>
+            {i18n.t(
+              windowIssue === 'closed' ? 'CRM.SCHEDULE_WINDOW_CLOSED' : 'CRM.SCHEDULE_WINDOW_LIMIT',
+            )}
+          </Text>
+        ) : null}
       </View>
     </SheetBody>
   );

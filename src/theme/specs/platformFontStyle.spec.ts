@@ -38,6 +38,23 @@ describe('platformFontStyle', () => {
     expect(platformFontStyle(style, true)).toBe(style);
   });
 
+  it('gives nested weighted text its own face and drops the weight', () => {
+    expect(platformFontStyle({ fontWeight: '600', color: '#111' }, true)).toEqual({
+      color: '#111',
+      fontFamily: FONT.title,
+      ...titleTracking,
+    });
+    expect(platformFontStyle({ fontWeight: '500' }, true)).toEqual({
+      fontFamily: FONT.medium,
+      ...bodyTracking,
+    });
+    expect(platformFontStyle({ fontFamily: 'System', fontSize: 13 }, true)).toEqual({
+      fontSize: 13,
+      fontFamily: FONT.regular,
+      ...bodyTracking,
+    });
+  });
+
   it('tightens titles and keeps smaller text at 0', () => {
     expect(
       platformFontStyle({ fontFamily: FONT.title, fontWeight: '600', fontSize: 28 }, false),

@@ -9,7 +9,13 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
 import { useTailwind } from '@/theme/useTailwind';
 
-import { customRangeIssue, dateFromIsoDay, isoDayFromDate, periodDateLabel } from '../crmModel';
+import {
+  boundedRangeIssue,
+  customRangeIssue,
+  dateFromIsoDay,
+  isoDayFromDate,
+  periodDateLabel,
+} from '../crmModel';
 import { CRM_TONES, CrmButton, SheetTitle } from './crmUi';
 
 export type KanbanChoice = {
@@ -17,6 +23,10 @@ export type KanbanChoice = {
   name: string;
   official?: boolean;
 };
+
+const LIST_MAX_HEIGHT = 0.72;
+const MAX_KANBAN_ROWS_WITHOUT_SCROLL = 8;
+const LIST_BOTTOM_GAP = 16;
 
 export const KanbanPickerSheet = ({
   sheetRef,
@@ -31,50 +41,54 @@ export const KanbanPickerSheet = ({
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
+  const insets = useSafeAreaInsets();
   const choices = [{ id: null, name: i18n.t('CRM.INBOX_ALL_HINT'), official: false }, ...inboxes];
+  const scrolls = choices.length > MAX_KANBAN_ROWS_WITHOUT_SCROLL;
+
+  const rows = choices.map(choice => {
+    const selected = choice.id === activeInboxId;
+    return (
+      <Pressable
+        key={choice.id ?? 'all'}
+        testID="crm-kanban-option"
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        onPress={() => onPick(choice.id)}
+        style={({ pressed }) => [
+          tailwind.style('flex-row items-center px-5 min-h-[52px]'),
+          { backgroundColor: pressed ? palette.mist : 'transparent' },
+        ]}>
+        <Text
+          numberOfLines={1}
+          style={[tailwind.style('shrink text-base font-inter-normal-20'), { color: palette.ink }]}>
+          {choice.name}
+        </Text>
+        {choice.official ? (
+          <View style={tailwind.style('ml-1.5')}>
+            <BadgeCheckIcon size={15} color={palette.muted} />
+          </View>
+        ) : null}
+        <View style={tailwind.style('flex-1')} />
+        {selected ? (
+          <Text style={[tailwind.style('text-base'), { color: palette.check }]}>✓</Text>
+        ) : null}
+      </Pressable>
+    );
+  });
 
   return (
     <Sheet
       ref={sheetRef}
       name="crm-kanban-picker"
-      maxHeight={0.72}
-      scrollable
-      header={<SheetTitle title={i18n.t('CRM.INBOX_SECTION')} />}>
-      <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
-        {choices.map(choice => {
-          const selected = choice.id === activeInboxId;
-          return (
-            <Pressable
-              key={choice.id ?? 'all'}
-              testID="crm-kanban-option"
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              onPress={() => onPick(choice.id)}
-              style={({ pressed }) => [
-                tailwind.style('flex-row items-center px-5 min-h-[52px]'),
-                { backgroundColor: pressed ? palette.mist : 'transparent' },
-              ]}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  tailwind.style('shrink text-base font-inter-normal-20'),
-                  { color: palette.ink },
-                ]}>
-                {choice.name}
-              </Text>
-              {choice.official ? (
-                <View style={tailwind.style('ml-1.5')}>
-                  <BadgeCheckIcon size={15} color={palette.muted} />
-                </View>
-              ) : null}
-              <View style={tailwind.style('flex-1')} />
-              {selected ? (
-                <Text style={[tailwind.style('text-base'), { color: palette.check }]}>✓</Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      header={<SheetTitle title={i18n.t('CRM.INBOX_SECTION')} />}
+      {...(scrolls ? { maxHeight: LIST_MAX_HEIGHT, scrollable: true } : { autoSize: true })}>
+      {scrolls ? (
+        <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+          {rows}
+        </ScrollView>
+      ) : (
+        <View style={{ paddingBottom: Math.max(insets.bottom, LIST_BOTTOM_GAP) }}>{rows}</View>
+      )}
     </Sheet>
   );
 };
@@ -124,11 +138,19 @@ const PeriodRangeForm = ({
   initialTo,
   locale,
   onApply,
+  maxSpanDays,
+  spanMessage,
+  onReset,
+  resetLabel,
 }: {
   initialFrom: string;
   initialTo: string;
   locale: string;
   onApply: (range: { from: string; to: string }) => void;
+  maxSpanDays?: number;
+  spanMessage?: string;
+  onReset?: () => void;
+  resetLabel?: string;
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
@@ -136,7 +158,8 @@ const PeriodRangeForm = ({
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
   const [field, setField] = useState<'from' | 'to'>('from');
-  const issue = customRangeIssue(from, to);
+  const issue =
+    maxSpanDays == null ? customRangeIssue(from, to) : boundedRangeIssue(from, to, maxSpanDays);
   const current = dateFromIsoDay(field === 'from' ? from : to) ?? new Date();
 
   const applyDate = (date: Date) => {
@@ -197,7 +220,9 @@ const PeriodRangeForm = ({
             tailwind.style('mx-5 mt-1 text-sm font-inter-normal-20'),
             { color: CRM_TONES.error },
           ]}>
-          {i18n.t(issue === 'span' ? 'CRM.PERIOD_RANGE_SPAN' : 'CRM.PERIOD_RANGE_ORDER')}
+          {issue === 'span' && spanMessage
+            ? spanMessage
+            : i18n.t(issue === 'span' ? 'CRM.PERIOD_RANGE_SPAN' : 'CRM.PERIOD_RANGE_ORDER')}
         </Text>
       ) : null}
       <View style={tailwind.style('px-5 mt-3')}>
@@ -207,6 +232,18 @@ const PeriodRangeForm = ({
           disabled={issue != null}
           onPress={() => onApply({ from, to })}
         />
+        {onReset && resetLabel ? (
+          <Pressable
+            testID="crm-period-reset"
+            accessibilityRole="button"
+            onPress={onReset}
+            style={tailwind.style('items-center mt-3 py-2')}>
+            <Text
+              style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.muted }]}>
+              {resetLabel}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -219,6 +256,11 @@ export const PeriodRangeSheet = ({
   initialTo,
   locale,
   onApply,
+  maxSpanDays,
+  spanMessage,
+  onReset,
+  resetLabel,
+  name = 'crm-period-range',
 }: {
   sheetRef: React.RefObject<SheetRef | null>;
   draft: number;
@@ -226,14 +268,23 @@ export const PeriodRangeSheet = ({
   initialTo: string;
   locale: string;
   onApply: (range: { from: string; to: string }) => void;
+  maxSpanDays?: number;
+  spanMessage?: string;
+  onReset?: () => void;
+  resetLabel?: string;
+  name?: string;
 }) => (
-  <Sheet ref={sheetRef} name="crm-period-range" autoSize>
+  <Sheet ref={sheetRef} name={name} autoSize>
     <PeriodRangeForm
       key={draft}
       initialFrom={initialFrom}
       initialTo={initialTo}
       locale={locale}
       onApply={onApply}
+      maxSpanDays={maxSpanDays}
+      spanMessage={spanMessage}
+      onReset={onReset}
+      resetLabel={resetLabel}
     />
   </Sheet>
 );

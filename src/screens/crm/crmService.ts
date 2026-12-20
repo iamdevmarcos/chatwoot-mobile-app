@@ -78,27 +78,36 @@ export const fetchInboxBoards = async (inboxId: number): Promise<KanbanBoard[]> 
 
 export const fetchOpportunityPage = async (
   query: Record<string, string | number | string[]>,
+  signal?: AbortSignal,
 ): Promise<OpportunityPage> => {
   try {
     const response = await apiService.get<unknown>('kanban/opportunities', {
       ...quiet,
       params: query,
+      signal,
     });
     return normalizeOpportunityPage(camel(response.data));
   } catch (error) {
+    if (isCanceledRequest(error)) throw error;
     return fail(error, i18n.t('CRM.LOAD_ERROR'));
   }
 };
 
-export const fetchColumnPage = (input: {
-  boardId: number;
-  columnId: number;
-  page: number;
-  search: string;
-  sort: LeadSort;
-  range: LeadRange;
-  filters?: KanbanAdvancedFilters;
-}) => fetchOpportunityPage(leadQuery(input));
+export const fetchColumnPage = (
+  input: {
+    boardId: number;
+    columnId: number;
+    page: number;
+    search: string;
+    sort: LeadSort;
+    range: LeadRange;
+    filters?: KanbanAdvancedFilters;
+  },
+  signal?: AbortSignal,
+) => fetchOpportunityPage(leadQuery(input), signal);
+
+const rejectedReason = (result: PromiseSettledResult<readonly [number, number]>) =>
+  result.status === 'rejected' ? result.reason : undefined;
 
 export const fetchColumnCounts = async (
   columnIds: number[],
@@ -109,15 +118,20 @@ export const fetchColumnCounts = async (
     range: LeadRange;
     filters?: KanbanAdvancedFilters;
   },
+  signal?: AbortSignal,
 ) => {
+  if (signal?.aborted) throw new axios.CanceledError();
   const settled = await Promise.allSettled(
     columnIds.map(async columnId => {
       const page = await fetchOpportunityPage(
         leadQuery({ ...filters, columnId, page: 1, perPage: 1 }),
+        signal,
       );
       return [columnId, page.count] as const;
     }),
   );
+  const canceled = settled.map(rejectedReason).find(reason => isCanceledRequest(reason));
+  if (signal?.aborted || canceled) throw canceled ?? new axios.CanceledError();
   const counts: Record<number, number> = {};
   settled.forEach(result => {
     if (result.status === 'fulfilled') counts[result.value[0]] = result.value[1];
@@ -408,10 +422,12 @@ export const createOpportunityNote = async (opportunityId: number, content: stri
 
 export const fetchScheduledActions = async (
   params: Record<string, string>,
+  accountId?: number,
 ): Promise<ScheduledActionsPage> => {
   try {
     const response = await apiService.get<unknown>('kanban/scheduled_actions', {
       ...quiet,
+      ...(accountId != null ? { accountId } : {}),
       params,
     });
     return normalizeScheduledActions(camel(response.data));

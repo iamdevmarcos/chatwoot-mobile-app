@@ -269,6 +269,7 @@ export const saveScheduledAction = async (
     privateNote: string;
     customerMessage: string;
     reopenConversation: boolean;
+    templateParams?: Record<string, unknown> | null;
   },
 ): Promise<ScheduledAction> => {
   const body = {
@@ -278,6 +279,7 @@ export const saveScheduledAction = async (
       private_note: payload.privateNote,
       customer_message: payload.customerMessage,
       reopen_conversation: payload.reopenConversation,
+      ...(payload.templateParams ? { template_params: payload.templateParams } : {}),
     },
   };
   try {

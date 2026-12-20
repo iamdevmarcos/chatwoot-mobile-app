@@ -30,7 +30,6 @@ const markdownStyles = StyleSheet.create({
   },
   strong: {
     ...appFont('Inter-600-20'),
-    fontWeight: '600',
   },
   em: {
     fontStyle: 'italic',

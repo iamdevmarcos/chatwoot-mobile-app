@@ -62,7 +62,6 @@ const buildStyles = (variant: string, tailwind: ThemeTailwind) => {
     },
     strong: {
       ...appFont('Inter-600-20'),
-      fontWeight: '600',
     },
     em: {
       fontStyle: 'italic',
@@ -91,13 +90,13 @@ const buildStyles = (variant: string, tailwind: ThemeTailwind) => {
     bullet_list_icon: {
       marginLeft: 0,
       marginRight: 8,
-      fontWeight: '900',
+      ...appFont('Inter-600-20'),
       ...textStyle,
     },
     ordered_list_icon: {
       marginLeft: 0,
       marginRight: 8,
-      fontWeight: '900',
+      ...appFont('Inter-600-20'),
       ...textStyle,
     },
   });

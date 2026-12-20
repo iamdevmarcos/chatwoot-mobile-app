@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { resolveRequestUrl } from '@/api/resolveRequestUrl';
 import type { ApiScope } from '@/api/routes';
 import type { AuthHeaders } from '@/store/auth/authTypes';
+import { unauthorizedTargetsCurrentLogin } from '@/store/sessions/sessionRegistry';
 import { getStore } from '@/store/storeAccessor';
 import I18n from '@/i18n';
 import { connectivityMessage, isConnectivityError } from '@/utils/requestError';
@@ -157,8 +158,11 @@ class APIService {
           if (client) {
             store.dispatch({ type: 'sessions/markClientExpired', payload: { client } });
           }
-          if (!scoped?.preserveSession) {
-            store.dispatch({ type: 'auth/logout' });
+          const currentClient = store.getState().auth.headers?.client;
+          if (!scoped?.preserveSession && unauthorizedTargetsCurrentLogin(client, currentClient)) {
+            void import('@/store/sessions/sessionHandoff').then(({ handoffDeadSession }) => {
+              void handoffDeadSession(store.dispatch, client);
+            });
           }
         } else if (!scoped?.silent) {
           const quiet = scoped?.quietStatuses;

@@ -42,6 +42,19 @@ export async function activateSavedSession(
     return 'offline';
   }
 
+  return enterSavedSession(dispatch, session.user.id);
+}
+
+export async function enterSavedSession(
+  dispatch: AppDispatch,
+  userId: number,
+): Promise<'activated' | 'missing'> {
+  const state = getStore().getState();
+  const session = state.sessions.sessions.find((item: SavedSession) => item.user.id === userId);
+  if (!session) {
+    return 'missing';
+  }
+
   const pushToken = selectPushToken(state);
   if (pushToken && state.auth.headers) {
     await dispatch(settingsActions.removeDevice({ pushToken }))

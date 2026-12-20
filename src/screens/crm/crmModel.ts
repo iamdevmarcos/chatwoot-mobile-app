@@ -157,11 +157,14 @@ const conversationsOf = (value: unknown): OpportunityConversation[] =>
       displayId: integer(conversation.displayId),
       status: text(conversation.status),
       primary: conversation.primary === true,
+      inboxId: integer(inbox.id),
       inboxName: text(inbox.name),
       awaitingReplySince: text(conversation.awaitingReplySince) || null,
       assigneeName: text(record(conversation.assignee).name),
       teamName: text(record(conversation.team).name),
       botName: text(record(conversation.lastReplyAgentBot).name),
+      whatsappCloud: conversation.isWhatsappCloud === true,
+      windowExpiresAt: text(conversation.whatsappWindowExpiresAt) || null,
     };
   });
 
@@ -459,15 +462,22 @@ export const dateFromIsoDay = (value: string) => {
   return new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
 };
 
-export const customRangeIssue = (from: string, to: string): 'order' | 'span' | null => {
+export const boundedRangeIssue = (
+  from: string,
+  to: string,
+  maxSpanDays: number,
+): 'order' | 'span' | null => {
   const start = utcDay(from);
   const end = utcDay(to);
   if (!start || !end) return 'order';
   const span = Math.round((end.getTime() - start.getTime()) / DAY_MS);
   if (span < 0) return 'order';
-  if (span > MAX_DASHBOARD_SPAN_DAYS) return 'span';
+  if (span > maxSpanDays) return 'span';
   return null;
 };
+
+export const customRangeIssue = (from: string, to: string): 'order' | 'span' | null =>
+  boundedRangeIssue(from, to, MAX_DASHBOARD_SPAN_DAYS);
 
 export const hasCrmAdminAccess = (role?: string, userType?: string) =>
   userType === 'SuperAdmin' || CRM_ADMIN_ROLES.includes(role ?? '');
@@ -641,12 +651,23 @@ export const lostDraftIssue = (reason: string, notes: string): 'notes' | 'length
 const phoneDigits = (phone: string) => phone.replace(/\D/g, '');
 
 export const parseOpportunityValue = (value: string) => {
-  const raw = value.trim();
+  const raw = value.replace(/[^\d,.-]/g, '').trim();
   if (!raw) return undefined;
   const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
+
+export const maskBrlInput = (value: string) => {
+  const digits = value.replace(/\D/g, '').replace(/^0+/, '');
+  if (!digits) return '';
+  const padded = digits.padStart(3, '0');
+  const cents = padded.slice(-2);
+  const whole = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `R$ ${whole},${cents}`;
+};
+
+export const formatBrl = (value: number) => maskBrlInput(String(Math.round(Math.abs(value) * 100)));
 
 export const commercialAmount = (value: string): number | null | undefined => {
   const raw = value.trim();
@@ -664,6 +685,35 @@ export const createOpportunityIssue = (
   if (input.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) return 'email';
   if (input.value.trim() && parseOpportunityValue(input.value) === undefined) return 'value';
   return null;
+};
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const newContactIssue = (input: {
+  name: string;
+  phone: string;
+  email: string;
+}): 'name' | 'phone' | 'phone_invalid' | 'email' | null => {
+  if (!input.name.trim()) return 'name';
+  const digits = phoneDigits(input.phone);
+  if (!digits) return 'phone';
+  if (digits.length < PHONE_MIN_DIGITS || digits.length > PHONE_MAX_DIGITS) return 'phone_invalid';
+  if (input.email.trim() && !EMAIL_PATTERN.test(input.email.trim())) return 'email';
+  return null;
+};
+
+/** National numbers get Brazil's code, matching the +55 shown beside the field. */
+export const contactPhoneForApi = (phone: string) => {
+  const digits = phoneDigits(phone);
+  if (!digits) return '';
+  if (digits.length > 11) return `+${digits}`;
+  return `+55${digits}`;
+};
+
+export const contactPhoneInput = (value: string) => {
+  const digits = phoneDigits(value);
+  if (!(digits.startsWith('55') && digits.length > 11)) return value;
+  return value.replace(/^\s*\+?\s*55[\s-]*/, '').trimStart();
 };
 
 export const emptyAdvancedFilters = (): KanbanAdvancedFilters => ({
@@ -748,6 +798,42 @@ export const scheduleWindow = (now: Date) => ({
   start_at: new Date(now.getTime() - SCHEDULE_LOOKBACK_DAYS * DAY_MS).toISOString(),
   end_at: new Date(now.getTime() + SCHEDULE_LOOKAHEAD_DAYS * DAY_MS).toISOString(),
 });
+
+export const QUEUE_PREVIEW_LIMIT = 3;
+
+export const scheduleQueueQuery = (now: Date) => ({
+  ...scheduleWindow(now),
+  per_page: '1',
+});
+
+export const scheduleQueuePreviewQuery = (now: Date) => ({
+  ...scheduleWindow(now),
+  status: 'pending',
+  per_page: String(QUEUE_PREVIEW_LIMIT),
+});
+
+export type FollowUpRow = {
+  action: ScheduledActionItem;
+  overdue: boolean;
+};
+
+const scheduledAtMs = (value: string) => {
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? at : Number.NaN;
+};
+
+export const followUpRows = (
+  actions: ScheduledActionItem[],
+  now: Date,
+  limit = QUEUE_PREVIEW_LIMIT,
+): FollowUpRow[] =>
+  actions
+    .filter(action => action.status === 'pending' && action.opportunityId > 0)
+    .slice(0, limit)
+    .map(action => {
+      const at = scheduledAtMs(action.scheduledAt);
+      return { action, overdue: Number.isFinite(at) && at < now.getTime() };
+    });
 
 export const activeBoard = (boards: KanbanBoard[]) =>
   boards.find(board => board.active && board.columns.length > 0) ??

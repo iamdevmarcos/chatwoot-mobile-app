@@ -1,8 +1,8 @@
 /**
- * Liga/desliga do teste de fonte. Vale para o app inteiro.
+ * Fonte do app inteiro.
  *
  * true  — texto em Instrument Sans; títulos (semibold e bold) em Bricolage Grotesque.
- * false — fonte atual: Inter, e no iOS a fonte do sistema.
+ * false — Inter, e no iOS a fonte do sistema.
  *
  * Recarrega o app depois de mudar.
  */

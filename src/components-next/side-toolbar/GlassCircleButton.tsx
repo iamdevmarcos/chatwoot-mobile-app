@@ -16,6 +16,7 @@ type GlassCircleButtonProps = {
   showBadge?: boolean;
   iconSize?: number;
   disabled?: boolean;
+  testID?: string;
 };
 
 export const HEADER_ICON_COLOR = '#171717';
@@ -27,6 +28,7 @@ export const GlassCircleButton = ({
   showBadge,
   iconSize = 20,
   disabled = false,
+  testID,
 }: GlassCircleButtonProps) => {
   const tailwind = useTailwind();
   const Container = onPress ? Pressable : View;
@@ -42,6 +44,7 @@ export const GlassCircleButton = ({
   );
   return (
     <Container
+      testID={testID}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"

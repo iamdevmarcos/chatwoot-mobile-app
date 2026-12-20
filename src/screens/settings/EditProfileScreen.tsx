@@ -60,8 +60,12 @@ const EditProfileScreen = () => {
     }
     clearStagedAvatar();
     if (emailChanged) {
+      const result = await signOut({ whenOffline: 'drop' });
+      if (result === 'switched') {
+        navigation.goBack();
+        return;
+      }
       showToast({ message: i18n.t('SETTINGS.EMAIL_CHANGED') });
-      await signOut();
       return;
     }
     showToast({ message: i18n.t('SETTINGS.PROFILE_UPDATED') });

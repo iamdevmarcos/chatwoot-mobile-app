@@ -61,6 +61,29 @@ export function sessionIsExpired(session: SavedSession, now: number): boolean {
   return session.status === 'expired' || isPastExpiry(session.headers.expiry, now);
 }
 
+export function openReplacements(
+  sessions: SavedSession[],
+  leavingUserId: number,
+  now: number,
+): SavedSession[] {
+  return sessions.filter(
+    session => session.user.id !== leavingUserId && !sessionIsExpired(session, now),
+  );
+}
+
+export function unauthorizedTargetsCurrentLogin(
+  requestClient: string | undefined,
+  currentClient: string | undefined,
+): boolean {
+  if (!currentClient) {
+    return false;
+  }
+  if (!requestClient) {
+    return true;
+  }
+  return requestClient === currentClient;
+}
+
 export function workspaceIsOpen(account: { status?: string }): boolean {
   return account.status !== 'suspended';
 }

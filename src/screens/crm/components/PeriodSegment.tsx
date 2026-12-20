@@ -12,7 +12,7 @@ import { CRM_TONES } from './crmUi';
 const TRACK_HEIGHT = 40;
 const TRACK_PADDING = 3;
 const SEGMENT_RADIUS = 10;
-const PERIOD_FONT_SIZE = 14.5;
+const PERIOD_FONT_SIZE = 14;
 
 export const PeriodSegment = ({
   periods,

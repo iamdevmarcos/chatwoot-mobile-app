@@ -1,16 +1,18 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { formatStamp } from '@/screens/chat-screen/side-panels/sidePanelLogic';
 
 import type { OpportunityConversation, OpportunityEvent } from '../crmTypes';
-import { ChevronDownIcon, ChevronRightIcon } from './crmIcons';
+import { avatarTone, initialsOf, shortStamp } from '../opportunityFace';
+import { ChatIcon, ChevronDownIcon, ChevronRightIcon } from './crmIcons';
 import { CRM_TONES, ScalePressable } from './crmUi';
 
-const TIMELINE_DOT = 8;
+const TIMELINE_DOT = 10;
+const CARD_LINE = '#ECECF0';
+const DASH = '#B9BCC4';
 
 export const StagePill = ({
   name,
@@ -31,16 +33,16 @@ export const StagePill = ({
       disabled={!onPress}
       onPress={onPress}
       style={[
-        tailwind.style('flex-row items-center self-start h-8 pl-3 pr-2 rounded-full'),
+        tailwind.style('flex-row items-center self-start h-9 pl-3 pr-2.5 rounded-full'),
         { backgroundColor: palette.field },
       ]}>
-      <View style={[tailwind.style('w-2 h-2 rounded-full mr-2'), { backgroundColor: color }]} />
+      <View style={[tailwind.style('w-2 h-2 rounded-full mr-1.5'), { backgroundColor: color }]} />
       <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.ink }]}>
         {name}
       </Text>
       {onPress ? (
-        <View style={tailwind.style('ml-1')}>
-          <ChevronDownIcon color={palette.muted} size={14} />
+        <View style={tailwind.style('ml-1.5')}>
+          <ChevronDownIcon color={palette.ink} size={16} />
         </View>
       ) : null}
     </Pressable>
@@ -72,17 +74,21 @@ export const QuickAction = ({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[tailwind.style('flex-1 items-center'), { opacity: disabled ? 0.4 : 1 }]}>
-      <View
-        style={[
-          tailwind.style('w-14 h-14 rounded-full items-center justify-center'),
-          { backgroundColor: primary ? CRM_TONES.neon : palette.field },
-        ]}>
-        {icon}
-      </View>
+      style={[
+        tailwind.style('flex-1 h-[76px] rounded-[18px] items-center justify-center'),
+        {
+          backgroundColor: primary ? CRM_TONES.neon : palette.field,
+          opacity: disabled ? 0.4 : 1,
+          gap: 6,
+        },
+      ]}>
+      {icon}
       <Text
         numberOfLines={1}
-        style={[tailwind.style('text-xs font-inter-medium-24 mt-1.5'), { color: palette.ink }]}>
+        style={[
+          tailwind.style('text-cxs font-inter-medium-24'),
+          { color: primary ? CRM_TONES.neonInk : palette.ink },
+        ]}>
         {label}
       </Text>
     </ScalePressable>
@@ -136,12 +142,12 @@ export const SectionCard = ({
   const tailwind = useTailwind();
   const palette = useChatsPalette();
   return (
-    <View style={tailwind.style('mx-4 mt-6')}>
+    <View style={tailwind.style('mx-4 mt-5')}>
       <View style={tailwind.style('flex-row items-center justify-between mb-2 px-1')}>
         <Text
           style={[
-            tailwind.style('text-xs font-inter-semibold-20 tracking-wide uppercase'),
-            { color: palette.subtle },
+            tailwind.style('text-xs font-inter-semibold-20 uppercase'),
+            { color: palette.isDark ? palette.muted : '#444444' },
           ]}>
           {title}
         </Text>
@@ -152,7 +158,10 @@ export const SectionCard = ({
             onPress={onAction}
             style={tailwind.style('min-h-[32px] justify-center')}>
             <Text
-              style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.check }]}>
+              style={[
+                tailwind.style('text-sm font-inter-semibold-20'),
+                { color: CRM_TONES.success },
+              ]}>
               {action}
             </Text>
           </Pressable>
@@ -161,7 +170,11 @@ export const SectionCard = ({
       <View
         style={[
           tailwind.style('rounded-[20px] overflow-hidden'),
-          { borderColor: palette.hairline, borderWidth: 1, backgroundColor: palette.canvas },
+          {
+            borderColor: palette.isDark ? palette.hairline : CARD_LINE,
+            borderWidth: 1,
+            backgroundColor: palette.canvas,
+          },
         ]}>
         {children}
       </View>
@@ -169,44 +182,114 @@ export const SectionCard = ({
   );
 };
 
-export const DetailRow = ({
-  label,
-  value,
-  onPress,
-  last,
+export const OpportunityAvatar = ({
+  name,
+  seed,
+  size,
+  style,
 }: {
-  label: string;
-  value: string;
-  onPress?: () => void;
-  last?: boolean;
+  name: string;
+  seed: number;
+  size: number;
+  style?: StyleProp<ViewStyle>;
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
+  const tone = avatarTone(seed, palette.isDark);
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [
-        tailwind.style('flex-row items-center px-4 min-h-[52px]'),
-        {
-          backgroundColor: pressed ? palette.pressed : 'transparent',
-          borderBottomColor: palette.hairline,
-          borderBottomWidth: last ? 0 : 1,
-        },
+    <View
+      style={[
+        tailwind.style('rounded-full items-center justify-center'),
+        { width: size, height: size, backgroundColor: tone?.background },
+        style,
       ]}>
-      <Text style={[tailwind.style('text-sm font-inter-normal-20 w-28'), { color: palette.muted }]}>
-        {label}
-      </Text>
       <Text
-        numberOfLines={1}
         style={[
-          tailwind.style('flex-1 text-base font-inter-normal-20 text-right'),
-          { color: value ? palette.ink : palette.subtle },
+          tailwind.style('font-inter-semibold-20'),
+          { color: tone?.color, fontSize: Math.round(size * 0.36) },
         ]}>
-        {value || i18n.t('CRM.EMPTY_FIELD')}
+        {initialsOf(name)}
       </Text>
-    </Pressable>
+    </View>
+  );
+};
+
+export const DetailFields = ({
+  items,
+  onPress,
+}: {
+  items: { label: string; value: string }[];
+  onPress?: () => void;
+}) => {
+  const tailwind = useTailwind();
+  const palette = useChatsPalette();
+  const filled = items.filter(item => item.value);
+  const missing = items.filter(item => !item.value);
+  const chipInk = palette.isDark ? palette.ink : '#333333';
+  const dash = palette.isDark ? palette.line : DASH;
+  return (
+    <View style={tailwind.style('p-3.5')}>
+      {filled.length === 0 ? (
+        <Text
+          style={[
+            tailwind.style(
+              onPress && missing.length
+                ? 'text-sm font-inter-normal-20 mb-2.5'
+                : 'text-sm font-inter-normal-20',
+            ),
+            { color: palette.muted },
+          ]}>
+          {i18n.t('CRM.DETAILS_EMPTY')}
+        </Text>
+      ) : (
+        filled.map(item => (
+          <Pressable
+            key={item.label}
+            accessibilityRole={onPress ? 'button' : undefined}
+            disabled={!onPress}
+            onPress={onPress}
+            style={tailwind.style('flex-row items-center min-h-[36px]')}>
+            <Text
+              style={[
+                tailwind.style('text-sm font-inter-normal-20 mr-3'),
+                { color: palette.muted },
+              ]}>
+              {item.label}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                tailwind.style('flex-1 text-sm font-inter-medium-24 text-right'),
+                { color: palette.ink },
+              ]}>
+              {item.value}
+            </Text>
+          </Pressable>
+        ))
+      )}
+      {onPress && missing.length > 0 ? (
+        <View
+          style={tailwind.style(
+            filled.length ? 'flex-row flex-wrap gap-2 mt-2' : 'flex-row flex-wrap gap-2',
+          )}>
+          {missing.map(item => (
+            <Pressable
+              key={item.label}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              onPress={onPress}
+              style={[
+                tailwind.style('h-9 px-3.5 rounded-full items-center justify-center'),
+                { borderWidth: 1, borderStyle: 'dashed', borderColor: dash },
+              ]}>
+              <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: chipInk }]}>
+                + {item.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 };
 
@@ -233,19 +316,26 @@ export const ConversationRow = ({
       })}
       onPress={onPress}
       style={({ pressed }) => [
-        tailwind.style('flex-row items-center px-4 min-h-[60px] py-2'),
+        tailwind.style('flex-row items-center px-3.5 py-3'),
         {
           backgroundColor: pressed ? palette.pressed : 'transparent',
           borderBottomColor: palette.hairline,
           borderBottomWidth: last ? 0 : 1,
         },
       ]}>
-      <View style={tailwind.style('flex-1')}>
+      <View
+        style={[
+          tailwind.style('w-10 h-10 rounded-xl items-center justify-center mr-3'),
+          { backgroundColor: palette.field },
+        ]}>
+        <ChatIcon color={palette.ink} size={22} />
+      </View>
+      <View style={tailwind.style('flex-1 min-w-0')}>
         <View style={tailwind.style('flex-row items-center')}>
           <Text
             numberOfLines={1}
             style={[
-              tailwind.style('text-base font-inter-medium-24'),
+              tailwind.style('text-md font-inter-semibold-20'),
               { color: palette.ink, flexShrink: 1 },
             ]}>
             {conversation.inboxName || i18n.t('CRM.CONVERSATION')}
@@ -253,13 +343,13 @@ export const ConversationRow = ({
           {conversation.primary ? (
             <View
               style={[
-                tailwind.style('ml-2 px-2 h-5 rounded-full justify-center'),
-                { backgroundColor: CRM_TONES.neonTint },
+                tailwind.style('ml-2 px-2 h-[22px] rounded-full justify-center'),
+                { backgroundColor: CRM_TONES.successTint },
               ]}>
               <Text
                 style={[
-                  tailwind.style('text-[11px] font-inter-medium-24'),
-                  { color: palette.ink },
+                  tailwind.style('text-xs font-inter-semibold-20'),
+                  { color: CRM_TONES.success },
                 ]}>
                 {i18n.t('CRM.PRIMARY')}
               </Text>
@@ -268,7 +358,10 @@ export const ConversationRow = ({
         </View>
         <Text
           numberOfLines={1}
-          style={[tailwind.style('text-xs font-inter-normal-20 mt-0.5'), { color: palette.muted }]}>
+          style={[
+            tailwind.style('text-cxs font-inter-normal-20 mt-0.5'),
+            { color: palette.muted },
+          ]}>
           {meta}
         </Text>
       </View>
@@ -280,44 +373,40 @@ export const ConversationRow = ({
 export const Timeline = ({ events }: { events: OpportunityEvent[] }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
+  const locale = i18n.locale.replace('_', '-');
+  const idleDot = palette.isDark ? palette.subtle : '#C9CBD2';
   return (
-    <View style={tailwind.style('px-4 pt-4 pb-1')}>
-      {events.map((event, index) => {
-        const last = index === events.length - 1;
-        return (
-          <View key={event.id} style={tailwind.style('flex-row')}>
-            <View style={tailwind.style('items-center mr-3')}>
-              <View
-                style={{
-                  width: TIMELINE_DOT,
-                  height: TIMELINE_DOT,
-                  borderRadius: TIMELINE_DOT,
-                  marginTop: 6,
-                  backgroundColor: index === 0 ? palette.check : palette.hairline,
-                }}
-              />
-              {last ? null : (
-                <View
-                  style={[tailwind.style('flex-1 w-px'), { backgroundColor: palette.hairline }]}
-                />
-              )}
-            </View>
-            <View style={tailwind.style('flex-1 pb-4')}>
-              <Text
-                style={[tailwind.style('text-sm font-inter-normal-20'), { color: palette.ink }]}>
-                {event.content || event.eventType}
-              </Text>
-              <Text
-                style={[
-                  tailwind.style('text-xs font-inter-normal-20 mt-0.5'),
-                  { color: palette.subtle },
-                ]}>
-                {[event.userName, formatStamp(event.createdAt)].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
+    <View style={tailwind.style('px-3.5 py-4')}>
+      {events.map((event, index) => (
+        <View
+          key={event.id}
+          style={tailwind.style(index === events.length - 1 ? 'flex-row' : 'flex-row mb-4')}>
+          <View
+            style={{
+              width: TIMELINE_DOT,
+              height: TIMELINE_DOT,
+              borderRadius: TIMELINE_DOT,
+              marginTop: 5,
+              marginRight: 12,
+              backgroundColor: index === 0 ? CRM_TONES.success : idleDot,
+            }}
+          />
+          <View style={tailwind.style('flex-1')}>
+            <Text style={[tailwind.style('text-sm font-inter-medium-24'), { color: palette.ink }]}>
+              {event.content || event.eventType}
+            </Text>
+            <Text
+              style={[
+                tailwind.style('text-cxs font-inter-normal-20 mt-px'),
+                { color: palette.muted },
+              ]}>
+              {[event.userName, shortStamp(event.createdAt, locale, ', ')]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
           </View>
-        );
-      })}
+        </View>
+      ))}
     </View>
   );
 };

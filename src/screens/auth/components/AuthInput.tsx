@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-nat
 
 import { Icon } from '@/components-next';
 import { tailwind } from '@/theme';
+import { FONT } from '@/theme/fontPreset';
 
 const FIELD_HEIGHT = 54;
 const FIELD_RADIUS = 14;
@@ -90,7 +91,7 @@ export const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInpu
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>!</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 10, fontFamily: FONT.title }}>!</Text>
           </View>
           <Text style={{ color: '#C9251B', fontSize: 13, lineHeight: 18 }}>{errorMessage}</Text>
         </View>

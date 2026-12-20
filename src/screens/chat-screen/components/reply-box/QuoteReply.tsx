@@ -57,7 +57,6 @@ export const QuoteReply = () => {
     },
     strong: {
       ...appFont('Inter-600-20'),
-      fontWeight: '600',
     },
     em: {
       fontStyle: 'italic',
@@ -81,7 +80,7 @@ export const QuoteReply = () => {
     bullet_list_icon: {
       marginLeft: 0,
       marginRight: 8,
-      fontWeight: '900',
+      ...appFont('Inter-600-20'),
       ...textStyle,
     },
   });

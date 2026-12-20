@@ -1,9 +1,14 @@
 import type { KanbanColumn } from '../crmTypes';
+import type { NormalizedTemplate } from '@/types/MessageTemplate';
+
 import {
   detailsChanged,
   outcomeColumns,
   presetScheduleDate,
   samePresetDay,
+  scheduleTemplateReady,
+  scheduleWindowIssue,
+  scheduledTemplateParams,
 } from '../opportunityModel';
 
 const column = (id: number, stageCategory: string): KanbanColumn => ({
@@ -72,5 +77,57 @@ describe('detailsChanged', () => {
 
   it('detects a new value', () => {
     expect(detailsChanged(saved, { ...saved, value: 1500 })).toBe(true);
+  });
+});
+
+const template: NormalizedTemplate = {
+  id: 'boas_vindas',
+  name: 'boas_vindas',
+  platform: 'whatsapp',
+  language: 'pt_BR',
+  body: 'Olá {{1}}',
+  variables: ['1'],
+};
+
+describe('schedule window', () => {
+  const now = new Date('2026-12-19T15:00:00Z');
+
+  it('asks for a template when the WhatsApp window is already closed', () => {
+    expect(
+      scheduleWindowIssue({
+        whatsappCloud: true,
+        message: 'Oi',
+        usesTemplate: false,
+        scheduledAt: new Date('2026-12-20T12:00:00Z'),
+        expiresAt: '2026-12-19T10:00:00Z',
+        now,
+      }),
+    ).toBe('closed');
+  });
+
+  it('accepts a template even after the window closes', () => {
+    expect(
+      scheduleWindowIssue({
+        whatsappCloud: true,
+        message: 'Oi',
+        usesTemplate: true,
+        scheduledAt: new Date('2026-12-20T12:00:00Z'),
+        expiresAt: null,
+        now,
+      }),
+    ).toBeNull();
+  });
+
+  it('builds the template payload the scheduler expects', () => {
+    expect(scheduleTemplateReady(template, {})).toBe(false);
+    expect(scheduledTemplateParams(template, { 'body-1': 'Ana' })).toEqual({
+      name: 'boas_vindas',
+      language: 'pt_BR',
+      category: undefined,
+      namespace: undefined,
+      processed_params: { '1': 'Ana' },
+      component_params: { header: {}, buttons: {} },
+    });
+    expect(scheduleTemplateReady(template, { 'body-1': 'Ana' })).toBe(true);
   });
 });

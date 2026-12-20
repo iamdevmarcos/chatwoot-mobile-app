@@ -25,6 +25,8 @@ import { showToast } from '@/utils/toastUtils';
 
 import { AccountMark } from './account-switcher/AccountMark';
 import { sessionPresence, useAccountSessions } from './account-switcher/useAccountSessions';
+import { SettingsSignOut } from './components/SettingsMenu';
+import { useSignOut } from './hooks/useSignOut';
 
 const AVATAR = 40;
 
@@ -34,6 +36,7 @@ const AccountsScreen = () => {
   const dispatch = useAppDispatch();
   const tabBarHeight = useTabBarHeight();
   const { ordered, activeUserId, switchingId, pick, remove } = useAccountSessions();
+  const { isLoggingOut, confirmSignOutAll } = useSignOut();
   const activeAccountId = useAppSelector(selectCurrentUserAccountId);
   const workspaces = useAppSelector(selectAccounts);
   const orderedWorkspaces = useMemo(
@@ -246,6 +249,13 @@ const AccountsScreen = () => {
             )}
           </View>
         </View>
+        {ordered.length > 0 ? (
+          <SettingsSignOut
+            label={i18n.t('SETTINGS.LOGOUT_ALL')}
+            disabled={isLoggingOut}
+            onPress={confirmSignOutAll}
+          />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -7,9 +7,11 @@ import {
   buildAccountRows,
   hasWebSession,
   isPastExpiry,
+  openReplacements,
   parseDeviceSessions,
   publicUser,
   sessionIsExpired,
+  unauthorizedTargetsCurrentLogin,
   upsertSavedSession,
   workspaceIsOpen,
   type SavedSession,
@@ -92,6 +94,23 @@ describe('session registry', () => {
 
     expect(replaced.map(item => item.user.id)).toEqual([1, 2]);
     expect(replaced[0].headers.client).toBe('phone-c');
+  });
+
+  it('keeps later open logins and skips the one that is leaving or expired', () => {
+    expect(
+      openReplacements(
+        [session(2, 'newer'), session(1, 'older', 'expired'), session(3, 'rest')],
+        2,
+        now,
+      ).map(item => item.user.id),
+    ).toEqual([3]);
+  });
+
+  it('treats a 401 as the current login only when the client matches', () => {
+    expect(unauthorizedTargetsCurrentLogin('phone', 'phone')).toBe(true);
+    expect(unauthorizedTargetsCurrentLogin(undefined, 'phone')).toBe(true);
+    expect(unauthorizedTargetsCurrentLogin('old', 'phone')).toBe(false);
+    expect(unauthorizedTargetsCurrentLogin('phone', undefined)).toBe(false);
   });
 
   it('treats a past expiry or a rejected token as expired', () => {
