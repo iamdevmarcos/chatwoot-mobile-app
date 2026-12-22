@@ -1,12 +1,19 @@
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  RefreshControl,
+  Text,
+  View,
+} from 'react-native';
 import {
   NavigationProp,
   ParamListBase,
   StackActions,
   useNavigation,
 } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import NetInfo from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,7 +45,6 @@ import {
   setFilters,
 } from '@/store/conversation/conversationFilterSlice';
 import type { FilterState } from '@/store/conversation/conversationFilterSlice';
-import { toggleSortDirection } from '@/store/conversation/conversationSort';
 import type { ConversationPayload } from '@/store/conversation/conversationTypes';
 import { selectAllInboxes } from '@/store/inbox/inboxSelectors';
 import { selectAllLabels } from '@/store/label/labelSelectors';
@@ -51,32 +57,28 @@ import {
   NewConversationModal,
 } from '@/screens/chats/new-conversation/NewConversationModal';
 import { ConversationRowContainer } from '@/screens/chats/ConversationRowContainer';
-import { ActiveFilterChips } from '@/screens/chats/ActiveFilterChips';
 import { ConversationFiltersSheet } from '@/screens/chats/ConversationFiltersSheet';
 import type { ListFilterDraft } from '@/screens/chats/ConversationFiltersSheet';
 import {
   ConversationSearchField,
   ConversationSearchResults,
+  SearchTabs,
 } from '@/screens/chats/ConversationListSearchPanel';
 import { CONVERSATION_SEARCH_MIN_LENGTH } from '@/screens/chats/conversationListSearch';
+import type { SearchTab } from '@/screens/chats/searchResultModel';
 import { useConversationListSearch } from '@/screens/chats/useConversationListSearch';
-import { activeFilterChips, presentedFilterChips } from '@/screens/chats/conversationFilterModel';
-import type { ActiveFilterChip } from '@/screens/chats/conversationFilterModel';
+import { activeFilterCount } from '@/screens/chats/conversationFilterModel';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { CaretBottomSmall, FilterIcon } from '@/svg-icons';
 import { AccountMark } from '@/screens/settings/account-switcher/AccountMark';
-import { AccountSwitcherSheet } from '@/screens/settings/account-switcher/AccountSwitcherSheet';
+import { ChatsScopeSheet } from '@/screens/chats/ChatsScopeSheet';
 import { useAccountSessions } from '@/screens/settings/account-switcher/useAccountSessions';
 import i18n from '@/i18n';
 import { workspaceIsOpen } from '@/store/sessions/sessionRegistry';
 import type { Account } from '@/types/Account';
 import { switchAccount } from '@/utils/accountUtils';
 import { showToast } from '@/utils/toastUtils';
-import {
-  AssigneeFilter,
-  DEFAULT_INBOX_VIEW,
-  InboxView,
-} from '@/screens/auth/login-preview/inboxCatalog';
+import type { AssigneeFilter } from '@/screens/auth/login-preview/inboxCatalog';
 import {
   assigneeTabOrFallback,
   listRole,
@@ -84,9 +86,13 @@ import {
 } from '@/screens/chats/assigneeInboxTabs';
 import {
   channelsFromInboxes,
-  conversationMatchesView,
+  type ConversationScope,
+  conversationMatchesScope,
+  EMPTY_SCOPE,
   labelsOnSidebar,
-  queryFromInboxView,
+  queryFromScope,
+  sameScope,
+  scopeSummary,
 } from '@/screens/chats/conversationListFilters';
 import { LiquidGlass, liquidGlassEnabled } from '@/screens/auth/login-preview/LiquidGlass';
 import { EmptyConversations } from '@/screens/auth/login-preview/EmptyConversations';
@@ -103,7 +109,12 @@ import { ConversationContextMenuSheet } from '@/screens/conversations/components
 import { selectSingleConversation } from '@/store/conversation/conversationSelectedSlice';
 
 const ACTION_SIZE = 36;
-const TITLE_GAP_TOP = 12;
+const HEADER_GAP_TOP = 8;
+const SWITCHER_MIN_HEIGHT = 44;
+const SEARCH_END_THRESHOLD = 0.5;
+const NO_ROWS: Conversation[] = [];
+
+type AccountScope = { accountId: number | undefined; scope: ConversationScope };
 
 function assigneeFilterToRedux(filter: AssigneeFilter): FilterState['assignee_type'] {
   if (filter === 'mine') return 'me';
@@ -153,126 +164,107 @@ function ConversationHomeHeader({
   accountName,
   accountImage,
   accountExpired,
-  onOpenAccounts,
+  summary,
+  canOpenScope,
+  onOpenScope,
   onRelogin,
   searchText,
   onSearchText,
+  searchTabs,
   assignee,
   assigneeTabs,
   counts,
   onAssignee,
-  filterChips,
-  filtersRevealed,
+  filterCount,
   onOpenFilters,
-  onRemoveChip,
-  onToggleSort,
-  onClearChips,
   onNewConversation,
 }: {
   accountName: string;
   accountImage?: string;
   accountExpired: boolean;
-  onOpenAccounts: () => void;
+  summary: string | null;
+  canOpenScope: boolean;
+  onOpenScope: () => void;
   onRelogin: () => void;
   searchText: string;
   onSearchText: (value: string) => void;
+  searchTabs: React.ReactNode;
   assignee: AssigneeFilter;
   assigneeTabs: readonly AssigneeFilter[];
   counts: Record<AssigneeFilter, number>;
   onAssignee: (next: AssigneeFilter) => void;
-  filterChips: ActiveFilterChip[];
-  filtersRevealed: boolean;
+  filterCount: number;
   onOpenFilters: () => void;
-  onRemoveChip: (id: ActiveFilterChip['id']) => void;
-  onToggleSort: () => void;
-  onClearChips: () => void;
   onNewConversation: () => void;
 }) {
   const palette = useChatsPalette();
 
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={i18n.t('SETTINGS.ACCOUNTS')}
-        testID="account-switcher"
-        onPress={onOpenAccounts}
+      <View
         style={{
-          alignSelf: 'flex-start',
-          marginTop: 8,
+          marginTop: HEADER_GAP_TOP,
           marginHorizontal: 16,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingVertical: 4,
-          paddingRight: 6,
+          justifyContent: 'space-between',
+          gap: 12,
         }}>
-        <AccountMark
-          name={accountName}
-          image={accountImage}
-          expired={accountExpired}
-          size={28}
-          fill={palette.field}
-          ink={palette.ink}
-          ring={palette.canvas}
-        />
-        <Text
-          numberOfLines={1}
-          style={{
-            marginLeft: 8,
-            maxWidth: 220,
-            color: palette.ink,
-            fontSize: 15,
-            fontFamily: 'Inter-500-24',
-          }}>
-          {accountName}
-        </Text>
-        <Icon
-          icon={<CaretBottomSmall fill={palette.muted} />}
-          size={10}
-          style={{ marginLeft: 6 }}
-        />
-      </Pressable>
-      {accountExpired ? (
         <Pressable
           accessibilityRole="button"
-          testID="account-expired-banner"
-          onPress={onRelogin}
+          accessibilityLabel={summary ? `${accountName}, ${summary}` : accountName}
+          disabled={!canOpenScope}
+          testID="account-switcher"
+          onPress={onOpenScope}
           style={{
-            marginTop: 8,
-            marginHorizontal: 16,
-            borderRadius: 12,
-            backgroundColor: palette.isDark ? '#3A2E12' : '#FFF6E0',
-            paddingHorizontal: 14,
-            paddingVertical: 12,
+            flexShrink: 1,
+            minHeight: SWITCHER_MIN_HEIGHT,
             flexDirection: 'row',
             alignItems: 'center',
           }}>
-          <Text style={{ flex: 1, color: palette.ink, fontSize: 14, fontFamily: 'Inter-420-20' }}>
-            {i18n.t('SETTINGS.ACCOUNTS_BANNER')}
-          </Text>
-          <Text style={{ color: palette.ink, fontSize: 14, fontFamily: 'Inter-500-24' }}>
-            {i18n.t('SETTINGS.ACCOUNTS_RELOGIN')}
-          </Text>
+          <AccountMark
+            name={accountName}
+            image={accountImage}
+            expired={accountExpired}
+            size={ACTION_SIZE}
+            fill={palette.field}
+            ink={palette.ink}
+            ring={palette.canvas}
+          />
+          <View style={{ flexShrink: 1, marginLeft: 10 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                color: palette.ink,
+                fontSize: summary ? 17 : 22,
+                lineHeight: summary ? 22 : 28,
+                letterSpacing: -0.3,
+                fontFamily: 'Inter-600-20',
+              }}>
+              {accountName}
+            </Text>
+            {summary ? (
+              <Text
+                numberOfLines={1}
+                testID="chats-scope-summary"
+                style={{
+                  color: palette.check,
+                  fontSize: 13,
+                  lineHeight: 18,
+                  fontFamily: 'Inter-500-24',
+                }}>
+                {summary}
+              </Text>
+            ) : null}
+          </View>
+          {canOpenScope ? (
+            <Icon
+              icon={<CaretBottomSmall fill={palette.muted} />}
+              size={12}
+              style={{ marginLeft: 8 }}
+            />
+          ) : null}
         </Pressable>
-      ) : null}
-      <View
-        style={{
-          marginTop: TITLE_GAP_TOP,
-          marginHorizontal: 16,
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}>
-        <Text
-          style={{
-            flex: 1,
-            color: palette.ink,
-            fontSize: 34,
-            lineHeight: 40,
-            letterSpacing: -0.6,
-            fontFamily: 'Inter-600-20',
-          }}>
-          Conversas
-        </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <NewConversationButton onPress={onNewConversation} />
           <View style={{ marginLeft: 8 }}>
@@ -281,7 +273,7 @@ function ConversationHomeHeader({
                 <FilterIcon stroke={palette.ink} />
               </View>
             </CircleAction>
-            {filtersRevealed && filterChips.length > 0 ? (
+            {filterCount > 0 ? (
               <View
                 pointerEvents="none"
                 style={{
@@ -305,23 +297,47 @@ function ConversationHomeHeader({
                     lineHeight: 12,
                     fontFamily: 'Inter-600-20',
                   }}>
-                  {filterChips.length}
+                  {filterCount}
                 </Text>
               </View>
             ) : null}
           </View>
         </View>
       </View>
+      {accountExpired ? (
+        <Pressable
+          accessibilityRole="button"
+          testID="account-expired-banner"
+          onPress={onRelogin}
+          style={{
+            marginTop: 8,
+            marginHorizontal: 16,
+            borderRadius: 12,
+            backgroundColor: palette.isDark ? '#3A2E12' : '#FFF6E0',
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}>
+          <Text style={{ flex: 1, color: palette.ink, fontSize: 14, fontFamily: 'Inter-420-20' }}>
+            {i18n.t('SETTINGS.ACCOUNTS_BANNER')}
+          </Text>
+          <Text style={{ color: palette.ink, fontSize: 14, fontFamily: 'Inter-500-24' }}>
+            {i18n.t('SETTINGS.ACCOUNTS_RELOGIN')}
+          </Text>
+        </Pressable>
+      ) : null}
       <ConversationSearchField value={searchText} onChangeText={onSearchText} />
       <View style={{ marginTop: 14, marginBottom: 4 }}>
-        <AssigneeChips value={assignee} tabs={assigneeTabs} counts={counts} onChange={onAssignee} />
+        {searchTabs ?? (
+          <AssigneeChips
+            value={assignee}
+            tabs={assigneeTabs}
+            counts={counts}
+            onChange={onAssignee}
+          />
+        )}
       </View>
-      <ActiveFilterChips
-        chips={filterChips}
-        onRemove={onRemoveChip}
-        onToggleSort={onToggleSort}
-        onClear={onClearChips}
-      />
     </View>
   );
 }
@@ -334,6 +350,7 @@ const ChatsHomeScreen = () => {
   const dispatch = useAppDispatch();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const accountSheetRef = useRef<SheetRef>(null);
+  const listRef = useRef<FlashListRef<Conversation>>(null);
   const { active, activeExpired } = useAccountSessions();
   const workspaces = useAppSelector(selectAccounts) ?? [];
 
@@ -348,7 +365,7 @@ const ChatsHomeScreen = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [filtersRevealed, setFiltersRevealed] = useState(false);
-  const [view, setView] = useState<InboxView>(DEFAULT_INBOX_VIEW);
+  const [accountScope, setAccountScope] = useState<AccountScope | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
   const [isFlashListReady, setFlashListReady] = useState(false);
@@ -385,6 +402,8 @@ const ChatsHomeScreen = () => {
 
   const userId = useAppSelector(selectUserId);
   const accountId = useAppSelector(selectCurrentUserAccountId);
+  const scope =
+    accountScope && accountScope.accountId === accountId ? accountScope.scope : EMPTY_SCOPE;
   const account = useAppSelector(selectCurrentUserAccount);
   const accountFeatures = useAppSelector(state => state.account.features);
   const filters = useAppSelector(selectFilters);
@@ -405,7 +424,7 @@ const ChatsHomeScreen = () => {
   const isLoading = useAppSelector(selectConversationsLoading);
   const isAllConversationsFetched = useAppSelector(selectIsAllConversationsFetched);
   const listMeta = useAppSelector(selectConversationsState).meta;
-  const listQuery = useMemo(() => queryFromInboxView(view), [view]);
+  const listQuery = useMemo(() => queryFromScope(scope), [scope]);
   const listSearch = useConversationListSearch(listQuery.inboxId > 0 ? listQuery.inboxId : null);
   const searching = listSearch.text.trim().length >= CONVERSATION_SEARCH_MIN_LENGTH;
 
@@ -492,8 +511,8 @@ const ChatsHomeScreen = () => {
   );
 
   const rows = useMemo(() => {
-    return allConversations.filter(conversation => conversationMatchesView(conversation, view));
-  }, [allConversations, view]);
+    return allConversations.filter(conversation => conversationMatchesScope(conversation, scope));
+  }, [allConversations, scope]);
 
   const listFooter = useMemo(() => {
     if (isAllConversationsFetched || !isFlashListReady || rows.length === 0) {
@@ -511,20 +530,9 @@ const ChatsHomeScreen = () => {
     [listMeta.allCount, listMeta.mineCount, listMeta.unassignedCount, rows.length],
   );
 
-  const filterChips = useMemo(
-    () =>
-      presentedFilterChips(
-        activeFilterChips({
-          status: filters.status,
-          sortBy: filters.sort_by,
-          view,
-          channels,
-          labels: filterLabels,
-        }),
-        filtersRevealed,
-      ),
-    [channels, filterLabels, filters.sort_by, filters.status, filtersRevealed, view],
-  );
+  const filterCount = filtersRevealed
+    ? activeFilterCount({ status: filters.status, unattended: scope.unattended })
+    : 0;
   const showLoading = shouldShowConversationSkeleton(isLoading, rows.length);
 
   const onAssignee = useCallback(
@@ -541,6 +549,15 @@ const ChatsHomeScreen = () => {
     void clearAndFetch().finally(() => setIsRefreshing(false));
   };
 
+  const applyScope = useCallback(
+    (next: ConversationScope) => {
+      if (sameScope(scope, next)) return;
+      dispatch(applyListFilters({ inbox_id: next.channelId ?? '0' }));
+      setAccountScope({ accountId, scope: next });
+    },
+    [accountId, dispatch, scope],
+  );
+
   const onApplyFilters = useCallback(
     (next: ListFilterDraft) => {
       tap?.();
@@ -548,50 +565,31 @@ const ChatsHomeScreen = () => {
         applyListFilters({
           status: next.status,
           sort_by: next.sortBy,
-          inbox_id: next.view.kind === 'channel' ? next.view.id : '0',
         }),
       );
-      setView(next.view);
+      applyScope({ ...scope, unattended: next.unattended });
       setFiltersRevealed(true);
       setFiltersOpen(false);
     },
-    [dispatch, tap],
+    [applyScope, dispatch, scope, tap],
   );
 
-  const onRemoveChip = useCallback(
-    (id: ActiveFilterChip['id']) => {
-      tap?.();
-      if (id === 'status') {
-        dispatch(applyListFilters({ status: 'all' }));
-        return;
-      }
-      if (id === 'channel') {
-        dispatch(applyListFilters({ inbox_id: '0' }));
-      }
-      setView(DEFAULT_INBOX_VIEW);
-    },
-    [dispatch, tap],
-  );
-
-  const onToggleSort = useCallback(() => {
-    tap?.();
-    dispatch(applyListFilters({ sort_by: toggleSortDirection(filters.sort_by) }));
-  }, [dispatch, filters.sort_by, tap]);
-
-  const onClearChips = useCallback(() => {
+  const onClearFilters = useCallback(() => {
     tap?.();
     dispatch(
       applyListFilters({
         status: defaultFilterState.status,
         sort_by: defaultFilterState.sort_by,
-        inbox_id: '0',
       }),
     );
-    setView(DEFAULT_INBOX_VIEW);
+    applyScope({ ...scope, unattended: false });
     setFiltersRevealed(false);
-  }, [dispatch, tap]);
+    setFiltersOpen(false);
+  }, [applyScope, dispatch, scope, tap]);
 
   const accountName = account?.name || i18n.t('SETTINGS.ACCOUNTS');
+  const summary = scopeSummary(scope, channels);
+  const canOpenScope = workspaces.length > 1 || channels.length > 1 || filterLabels.length > 0;
 
   const onPickWorkspace = useCallback(
     (workspace: Account) => {
@@ -606,12 +604,35 @@ const ChatsHomeScreen = () => {
     [accountId, dispatch],
   );
 
+  const { setTab: setSearchTab, loadMore: loadMoreResults } = listSearch;
+  const searchPageFailed = listSearch.tab !== 'all' && listSearch.sections[listSearch.tab].hasError;
+  const openSearchTab = useCallback(
+    (tab: SearchTab) => {
+      setSearchTab(tab);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    },
+    [setSearchTab],
+  );
+  const onSearchScroll = useCallback(
+    ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (searchPageFailed) return;
+      const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+      const remaining = contentSize.height - contentOffset.y - layoutMeasurement.height;
+      if (contentOffset.y > 0 && remaining < layoutMeasurement.height * SEARCH_END_THRESHOLD) {
+        loadMoreResults();
+      }
+    },
+    [loadMoreResults, searchPageFailed],
+  );
+
   const listHeader = useMemo(
     () => (
       <ConversationHomeHeader
         accountName={accountName}
         accountExpired={activeExpired}
-        onOpenAccounts={() => accountSheetRef.current?.present()}
+        summary={summary}
+        canOpenScope={canOpenScope}
+        onOpenScope={() => accountSheetRef.current?.present()}
         onRelogin={() => {
           if (active?.user.email) {
             openAccountScreen('AddAccount', { email: active.user.email });
@@ -619,19 +640,24 @@ const ChatsHomeScreen = () => {
         }}
         searchText={listSearch.text}
         onSearchText={listSearch.setText}
+        searchTabs={
+          searching ? (
+            <SearchTabs
+              tab={listSearch.tab}
+              sections={listSearch.sections}
+              onChange={openSearchTab}
+            />
+          ) : null
+        }
         assignee={assignee}
         assigneeTabs={assigneeTabs}
         counts={counts}
         onAssignee={onAssignee}
-        filterChips={filterChips}
-        filtersRevealed={filtersRevealed}
+        filterCount={filterCount}
         onOpenFilters={() => {
           tap?.();
           setFiltersOpen(true);
         }}
-        onRemoveChip={onRemoveChip}
-        onToggleSort={onToggleSort}
-        onClearChips={onClearChips}
         onNewConversation={() => {
           tap?.();
           setComposeOpen(true);
@@ -642,20 +668,29 @@ const ChatsHomeScreen = () => {
       assignee,
       assigneeTabs,
       counts,
-      filterChips,
-      filtersRevealed,
+      filterCount,
       listSearch.setText,
       listSearch.text,
+      listSearch.tab,
+      listSearch.sections,
+      openSearchTab,
+      searching,
       onAssignee,
-      onClearChips,
-      onRemoveChip,
-      onToggleSort,
       tap,
       accountName,
+      summary,
+      canOpenScope,
       activeExpired,
       active,
       openAccountScreen,
     ],
+  );
+
+  const idleState = showLoading ? <ConversationListSkeleton /> : <EmptyConversations />;
+  const emptyState = searching ? (
+    <ConversationSearchResults {...listSearch} onOpenTab={openSearchTab} />
+  ) : (
+    idleState
   );
 
   return (
@@ -665,53 +700,45 @@ const ChatsHomeScreen = () => {
         { backgroundColor: palette.canvas, paddingTop: insets.top },
       ]}>
       <View style={[tailwind.style('flex-1'), { marginBottom: tabBarHeight }]}>
-        {searching ? (
-          <ScrollView
-            style={tailwind.style('flex-1')}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }}>
-            {listHeader}
-            <ConversationSearchResults
-              text={listSearch.text}
-              sections={listSearch.sections}
-              isLoading={listSearch.isLoading}
-              isCompleted={listSearch.isCompleted}
-              globalFallback={listSearch.globalFallback}
+        <FlashList
+          ref={listRef}
+          data={searching ? NO_ROWS : rows}
+          renderItem={renderConversation}
+          keyExtractor={item => String(item.id)}
+          ListHeaderComponent={listHeader}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onScroll={searching ? onSearchScroll : undefined}
+          onEndReached={searching ? undefined : loadNextPage}
+          onEndReachedThreshold={0.5}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={
+            <RefreshControl
+              enabled={!searching}
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              tintColor={palette.ink}
             />
-          </ScrollView>
-        ) : (
-          <FlashList
-            data={rows}
-            renderItem={renderConversation}
-            keyExtractor={item => String(item.id)}
-            ListHeaderComponent={listHeader}
-            onScrollBeginDrag={onScrollBeginDrag}
-            onEndReached={loadNextPage}
-            onEndReachedThreshold={0.5}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              <RefreshControl
-                refreshing={isRefreshing}
-                onRefresh={onRefresh}
-                tintColor={palette.ink}
-              />
-            }
-            ListEmptyComponent={showLoading ? <ConversationListSkeleton /> : <EmptyConversations />}
-            ListFooterComponent={showLoading ? null : listFooter}
-            contentContainerStyle={{
-              flexGrow: 1,
-              paddingBottom: 12,
-            }}
-          />
-        )}
+          }
+          ListEmptyComponent={emptyState}
+          ListFooterComponent={showLoading || searching ? null : listFooter}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingBottom: 12,
+          }}
+        />
       </View>
 
-      <AccountSwitcherSheet
+      <ChatsScopeSheet
         sheetRef={accountSheetRef}
+        accountName={accountName}
         workspaces={workspaces}
         activeAccountId={accountId}
-        onPick={onPickWorkspace}
+        channels={channels}
+        labels={filterLabels}
+        scope={scope}
+        onApply={applyScope}
+        onPickAccount={onPickWorkspace}
         onManage={() => openAccountScreen('Accounts')}
       />
       <NewConversationModal
@@ -725,12 +752,10 @@ const ChatsHomeScreen = () => {
       />
       <ConversationFiltersSheet
         visible={filtersOpen}
-        draft={{ status: filters.status, sortBy: filters.sort_by, view }}
-        channels={channels}
-        labels={filterLabels}
+        draft={{ status: filters.status, sortBy: filters.sort_by, unattended: scope.unattended }}
         onClose={() => setFiltersOpen(false)}
         onApply={onApplyFilters}
-        onClear={onClearChips}
+        onClear={onClearFilters}
       />
       <ActionBottomSheet />
       <ConversationContextMenuSheet

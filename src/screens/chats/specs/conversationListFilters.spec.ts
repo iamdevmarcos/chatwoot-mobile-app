@@ -6,10 +6,14 @@ import {
   channelMarkFor,
   channelsFromInboxes,
   conversationIsNew,
-  conversationMatchesView,
+  conversationMatchesScope,
+  EMPTY_SCOPE,
   inboxViewCaption,
   labelsOnSidebar,
-  queryFromInboxView,
+  queryFromScope,
+  sameScope,
+  scopeSummary,
+  toggleScopeLabel,
 } from '../conversationListFilters';
 
 const inbox = (overrides: Partial<Inbox>): Inbox => ({
@@ -116,51 +120,62 @@ describe('conversation list filters', () => {
     ]);
   });
 
-  it('builds the conversation query for channel, label and unattended', () => {
-    expect(queryFromInboxView({ kind: 'channel', id: '4' })).toEqual({ inboxId: 4 });
-    expect(queryFromInboxView({ kind: 'label', id: 'cliente' })).toEqual({
-      inboxId: 0,
-      labels: ['cliente'],
-    });
-    expect(queryFromInboxView({ kind: 'conversations', id: 'unattended' })).toEqual({
-      inboxId: 0,
-      conversationType: 'unattended',
-    });
-    expect(queryFromInboxView({ kind: 'conversations', id: 'all' })).toEqual({ inboxId: 0 });
-  });
-
-  it('drops a channel id or label that cannot be sent to the API', () => {
-    expect(queryFromInboxView({ kind: 'channel', id: 'auth' })).toEqual({ inboxId: 0 });
-    expect(queryFromInboxView({ kind: 'label', id: '' })).toEqual({ inboxId: 0 });
-  });
-
-  it('keeps a conversation that matches the selected view', () => {
-    expect(conversationMatchesView(conversation, { kind: 'conversations', id: 'all' })).toBe(true);
-    expect(conversationMatchesView(conversation, { kind: 'channel', id: '7' })).toBe(true);
-    expect(conversationMatchesView(conversation, { kind: 'label', id: 'cliente' })).toBe(true);
+  it('sends channel, labels and unattended in the same query', () => {
+    expect(queryFromScope(EMPTY_SCOPE)).toEqual({ inboxId: 0 });
     expect(
-      conversationMatchesView(
-        { ...conversation, firstReplyCreatedAt: null },
-        { kind: 'conversations', id: 'unattended' },
-      ),
+      queryFromScope({ channelId: '4', labelIds: ['cliente', 'lead'], unattended: true }),
+    ).toEqual({ inboxId: 4, labels: ['cliente', 'lead'], conversationType: 'unattended' });
+  });
+
+  it('drops a channel id that cannot be sent to the API', () => {
+    expect(queryFromScope({ ...EMPTY_SCOPE, channelId: 'auth' })).toEqual({ inboxId: 0 });
+  });
+
+  it('keeps a conversation in the channel with any of the labels', () => {
+    expect(conversationMatchesScope(conversation, EMPTY_SCOPE)).toBe(true);
+    expect(
+      conversationMatchesScope(conversation, {
+        channelId: '7',
+        labelIds: ['lead', 'cliente'],
+        unattended: false,
+      }),
     ).toBe(true);
     expect(
-      conversationMatchesView(
+      conversationMatchesScope(
         { ...conversation, waitingSince: 20 },
-        { kind: 'conversations', id: 'unattended' },
+        { ...EMPTY_SCOPE, unattended: true },
       ),
     ).toBe(true);
   });
 
-  it('rejects a conversation outside the selected channel, label or attendance', () => {
-    expect(conversationMatchesView(conversation, { kind: 'channel', id: '8' })).toBe(false);
-    expect(conversationMatchesView(conversation, { kind: 'label', id: 'lead' })).toBe(false);
+  it('rejects a conversation that misses any part of the scope', () => {
+    const scope = { channelId: '7', labelIds: ['cliente'], unattended: false };
+    expect(conversationMatchesScope({ ...conversation, inboxId: 8 }, scope)).toBe(false);
+    expect(conversationMatchesScope({ ...conversation, labels: null }, scope)).toBe(false);
+    expect(conversationMatchesScope(conversation, { ...scope, unattended: true })).toBe(false);
+  });
+
+  it('compares scopes regardless of the label order', () => {
+    const scope = { channelId: '7', labelIds: ['a', 'b'], unattended: false };
+    expect(sameScope(scope, { ...scope, labelIds: ['b', 'a'] })).toBe(true);
+    expect(sameScope(scope, { ...scope, labelIds: ['a'] })).toBe(false);
+    expect(sameScope(scope, { ...scope, channelId: null })).toBe(false);
+  });
+
+  it('turns a label on and off without touching the channel', () => {
+    const scope = { ...EMPTY_SCOPE, channelId: '7' };
+    const selected = toggleScopeLabel(scope, 'lead');
+    expect(selected).toEqual({ ...scope, labelIds: ['lead'] });
+    expect(toggleScopeLabel(selected, 'lead')).toEqual(scope);
+  });
+
+  it('summarizes the channel and labels in one line', () => {
+    const channels = channelsFromInboxes([inbox({ id: 7, name: 'Com. Brasil' })]);
+    expect(scopeSummary(EMPTY_SCOPE, channels)).toBeNull();
+    expect(scopeSummary({ ...EMPTY_SCOPE, channelId: '99' }, channels)).toBeNull();
     expect(
-      conversationMatchesView({ ...conversation, labels: [] }, { kind: 'label', id: 'cliente' }),
-    ).toBe(false);
-    expect(conversationMatchesView(conversation, { kind: 'conversations', id: 'unattended' })).toBe(
-      false,
-    );
+      scopeSummary({ ...EMPTY_SCOPE, channelId: '7', labelIds: ['quente', 'lead'] }, channels),
+    ).toBe('Com. Brasil · quente +1');
   });
 
   it('builds a caption with view, status and sort segments', () => {

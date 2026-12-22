@@ -19,11 +19,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import type { InboxView } from '@/screens/auth/login-preview/inboxCatalog';
-import { DEFAULT_INBOX_VIEW, sameInboxView } from '@/screens/auth/login-preview/inboxCatalog';
-import { FilterChannelIcon } from '@/screens/chats/FilterChannelIcon';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { BadgeCheckIcon } from '@/svg-icons/common/BadgeCheck';
 import { defaultFilterState } from '@/store/conversation/conversationFilterSlice';
 import {
   sortApiFromSelection,
@@ -32,13 +28,7 @@ import {
   type SortField,
 } from '@/store/conversation/conversationSort';
 
-import {
-  channelSummary,
-  FILTER_SORT_FIELDS,
-  FILTER_STATUS_OPTIONS,
-  refineSummary,
-} from './conversationFilterModel';
-import type { FilterChannel, FilterLabel } from './conversationListFilters';
+import { FILTER_SORT_FIELDS, FILTER_STATUS_OPTIONS } from './conversationFilterModel';
 
 const SHEET_RADIUS = 28;
 const APPLY_INK = '#0C0C0C';
@@ -52,10 +42,8 @@ const CLOSE_EASING = Easing.in(Easing.cubic);
 export type ListFilterDraft = {
   status: string;
   sortBy: string;
-  view: InboxView;
+  unattended: boolean;
 };
-
-type SheetPage = 'main' | 'channels' | 'labels';
 
 function CheckGlyph({ color }: { color: string }) {
   return (
@@ -67,15 +55,6 @@ function CheckGlyph({ color }: { color: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </Svg>
-  );
-}
-
-function Chevron({ color, direction = 'right' }: { color: string; direction?: 'right' | 'left' }) {
-  const d = direction === 'left' ? 'M14.5 6.5L9 12l5.5 5.5' : 'M9.5 6.5L15 12l-5.5 5.5';
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d={d} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -144,111 +123,15 @@ function ChoicePill({
   );
 }
 
-function FilterOptionRow({
-  label,
-  selected,
-  last,
-  onPress,
-  leading,
-  official,
-}: {
-  label: string;
-  selected: boolean;
-  last?: boolean;
-  onPress: () => void;
-  leading?: React.ReactNode;
-  official?: boolean;
-}) {
-  const palette = useChatsPalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 48,
-        paddingHorizontal: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: pressed ? palette.pressed : palette.canvas,
-        borderBottomWidth: last ? 0 : 0.5,
-        borderBottomColor: palette.line,
-      })}>
-      {leading ? <View style={{ marginRight: 12 }}>{leading}</View> : null}
-      <Text
-        numberOfLines={1}
-        style={{
-          flexShrink: 1,
-          color: palette.ink,
-          fontSize: 16,
-          lineHeight: 22,
-          fontFamily: selected ? 'Inter-600-20' : 'Inter-400-20',
-        }}>
-        {label}
-      </Text>
-      {official ? (
-        <View style={{ marginLeft: 4 }}>
-          <BadgeCheckIcon size={15} color="#2563EB" />
-        </View>
-      ) : null}
-      <View style={{ flex: 1 }} />
-      {selected ? <CheckGlyph color={palette.check} /> : null}
-    </Pressable>
-  );
-}
-
-function RefineRow({
-  title,
-  value,
-  onPress,
-}: {
-  title: string;
-  value: string;
-  onPress: () => void;
-}) {
-  const palette = useChatsPalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{
-        minHeight: 52,
-        marginBottom: 10,
-        paddingHorizontal: 14,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: palette.line,
-        flexDirection: 'row',
-        alignItems: 'center',
-      }}>
-      <Text style={{ flex: 1, color: palette.ink, fontSize: 16, fontFamily: 'Inter-500-24' }}>
-        {title}
-      </Text>
-      <Text
-        numberOfLines={1}
-        style={{ maxWidth: 160, color: palette.muted, fontSize: 15, fontFamily: 'Inter-400-20' }}>
-        {value}
-      </Text>
-      <View style={{ marginLeft: 4 }}>
-        <Chevron color={palette.subtle} />
-      </View>
-    </Pressable>
-  );
-}
-
 export function ConversationFiltersSheet({
   visible,
   draft,
-  channels,
-  labels,
   onClose,
   onApply,
   onClear,
 }: {
   visible: boolean;
   draft: ListFilterDraft;
-  channels: readonly FilterChannel[];
-  labels: readonly FilterLabel[];
   onClose: () => void;
   onApply: (next: ListFilterDraft) => void;
   onClear: () => void;
@@ -256,7 +139,6 @@ export function ConversationFiltersSheet({
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [page, setPage] = useState<SheetPage>('main');
   const [local, setLocal] = useState(draft);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -266,7 +148,6 @@ export function ConversationFiltersSheet({
       return;
     }
     setLocal(draftRef.current);
-    setPage('main');
   }, [visible]);
 
   const selection = sortSelectionFromApi(local.sortBy);
@@ -287,9 +168,8 @@ export function ConversationFiltersSheet({
     setLocal({
       status: defaultFilterState.status,
       sortBy: defaultFilterState.sort_by,
-      view: DEFAULT_INBOX_VIEW,
+      unattended: false,
     });
-    setPage('main');
     onClear();
   };
 
@@ -413,35 +293,15 @@ export function ConversationFiltersSheet({
                   paddingRight: 88,
                   justifyContent: 'center',
                 }}>
-                {page === 'main' ? (
-                  <Text
-                    style={{
-                      color: palette.ink,
-                      fontSize: 22,
-                      lineHeight: 28,
-                      fontFamily: 'Inter-600-20',
-                    }}>
-                    Filtros
-                  </Text>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Voltar"
-                    onPress={() => setPage('main')}
-                    style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' }}>
-                    <Chevron color={palette.ink} direction="left" />
-                    <Text
-                      style={{
-                        marginLeft: 6,
-                        color: palette.ink,
-                        fontSize: 22,
-                        lineHeight: 28,
-                        fontFamily: 'Inter-600-20',
-                      }}>
-                      {page === 'channels' ? 'Canais' : 'Etiquetas'}
-                    </Text>
-                  </Pressable>
-                )}
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontSize: 22,
+                    lineHeight: 28,
+                    fontFamily: 'Inter-600-20',
+                  }}>
+                  Filtros
+                </Text>
               </View>
             </View>
           </GestureDetector>
@@ -466,188 +326,80 @@ export function ConversationFiltersSheet({
             nestedScrollEnabled
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}
             showsVerticalScrollIndicator={false}>
-            {page === 'main' ? (
-              <>
-                <SectionLabel title="STATUS" />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                  {FILTER_STATUS_OPTIONS.map(option => (
-                    <ChoicePill
-                      key={option.id}
-                      label={option.label}
-                      selected={local.status === option.id}
-                      onPress={() => setLocal(current => ({ ...current, status: option.id }))}
-                    />
-                  ))}
-                </View>
-                <SectionLabel title="ORDENAR POR" />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                  {FILTER_SORT_FIELDS.map(option => (
-                    <ChoicePill
-                      key={option.id}
-                      label={option.label}
-                      selected={selection.field === option.id}
-                      onPress={() => setField(option.id)}
-                    />
-                  ))}
-                </View>
-                <View
-                  style={{
-                    alignSelf: 'flex-start',
-                    marginTop: 4,
-                    padding: 3,
-                    borderRadius: 12,
-                    backgroundColor: palette.field,
-                    flexDirection: 'row',
-                  }}>
-                  {(
-                    [
-                      { id: 'desc', label: 'Recentes primeiro' },
-                      { id: 'asc', label: 'Antigas primeiro' },
-                    ] as const
-                  ).map(option => {
-                    const selected = selection.direction === option.id;
-                    return (
-                      <Pressable
-                        key={option.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        onPress={() => setDirection(option.id)}
-                        style={{
-                          minHeight: 36,
-                          paddingHorizontal: 12,
-                          borderRadius: 10,
-                          backgroundColor: selected ? palette.canvas : 'transparent',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <Text
-                          style={{
-                            color: selected ? palette.ink : palette.muted,
-                            fontSize: 14,
-                            fontFamily: selected ? 'Inter-600-20' : 'Inter-500-24',
-                          }}>
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <SectionLabel title="REFINAR" />
-                <RefineRow
-                  title="Canais"
-                  value={channelSummary(local.view, channels)}
-                  onPress={() => setPage('channels')}
+            <SectionLabel title="STATUS" />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {FILTER_STATUS_OPTIONS.map(option => (
+                <ChoicePill
+                  key={option.id}
+                  label={option.label}
+                  selected={local.status === option.id}
+                  onPress={() => setLocal(current => ({ ...current, status: option.id }))}
                 />
-                <RefineRow
-                  title="Mais filtros"
-                  value={refineSummary(local.view, labels)}
-                  onPress={() => setPage('labels')}
+              ))}
+            </View>
+            <SectionLabel title="ORDENAR POR" />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {FILTER_SORT_FIELDS.map(option => (
+                <ChoicePill
+                  key={option.id}
+                  label={option.label}
+                  selected={selection.field === option.id}
+                  onPress={() => setField(option.id)}
                 />
-              </>
-            ) : null}
-
-            {page === 'channels' ? (
-              <View
-                style={{
-                  marginTop: 12,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: palette.line,
-                  overflow: 'hidden',
-                }}>
-                <FilterOptionRow
-                  label="Todos"
-                  selected={local.view.kind !== 'channel'}
-                  last={channels.length === 0}
-                  onPress={() =>
-                    setLocal(current => ({
-                      ...current,
-                      view:
-                        current.view.kind === 'label' || current.view.id === 'unattended'
-                          ? current.view
-                          : DEFAULT_INBOX_VIEW,
-                    }))
-                  }
-                />
-                {channels.map((channel, index) => {
-                  const item: InboxView = { kind: 'channel', id: channel.id };
-                  return (
-                    <FilterOptionRow
-                      key={channel.id}
-                      label={channel.name}
-                      selected={sameInboxView(local.view, item)}
-                      last={index === channels.length - 1}
-                      official={channel.officialWhatsAppApi}
-                      onPress={() => setLocal(current => ({ ...current, view: item }))}
-                      leading={
-                        <FilterChannelIcon
-                          channelType={channel.channelType}
-                          medium={channel.medium}
-                        />
-                      }
-                    />
-                  );
-                })}
-              </View>
-            ) : null}
-
-            {page === 'labels' ? (
-              <View
-                style={{
-                  marginTop: 12,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: palette.line,
-                  overflow: 'hidden',
-                }}>
-                <FilterOptionRow
-                  label="Não atendidas"
-                  selected={local.view.kind === 'conversations' && local.view.id === 'unattended'}
-                  onPress={() =>
-                    setLocal(current => ({
-                      ...current,
-                      view: { kind: 'conversations', id: 'unattended' },
-                    }))
-                  }
-                />
-                <FilterOptionRow
-                  label="Todas as etiquetas"
-                  selected={
-                    local.view.kind !== 'label' &&
-                    !(local.view.kind === 'conversations' && local.view.id === 'unattended')
-                  }
-                  last={labels.length === 0}
-                  onPress={() =>
-                    setLocal(current => ({
-                      ...current,
-                      view: current.view.kind === 'channel' ? current.view : DEFAULT_INBOX_VIEW,
-                    }))
-                  }
-                />
-                {labels.map((label, index) => {
-                  const item: InboxView = { kind: 'label', id: label.id };
-                  return (
-                    <FilterOptionRow
-                      key={label.id}
-                      label={label.name}
-                      selected={sameInboxView(local.view, item)}
-                      last={index === labels.length - 1}
-                      onPress={() => setLocal(current => ({ ...current, view: item }))}
-                      leading={
-                        <View
-                          style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 4,
-                            backgroundColor: label.color,
-                          }}
-                        />
-                      }
-                    />
-                  );
-                })}
-              </View>
-            ) : null}
+              ))}
+            </View>
+            <View
+              style={{
+                alignSelf: 'flex-start',
+                marginTop: 4,
+                padding: 3,
+                borderRadius: 12,
+                backgroundColor: palette.field,
+                flexDirection: 'row',
+              }}>
+              {(
+                [
+                  { id: 'desc', label: 'Recentes primeiro' },
+                  { id: 'asc', label: 'Antigas primeiro' },
+                ] as const
+              ).map(option => {
+                const selected = selection.direction === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setDirection(option.id)}
+                    style={{
+                      minHeight: 36,
+                      paddingHorizontal: 12,
+                      borderRadius: 10,
+                      backgroundColor: selected ? palette.canvas : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text
+                      style={{
+                        color: selected ? palette.ink : palette.muted,
+                        fontSize: 14,
+                        fontFamily: selected ? 'Inter-600-20' : 'Inter-500-24',
+                      }}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <SectionLabel title="REFINAR" />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              <ChoicePill
+                label="Não atendidas"
+                selected={local.unattended}
+                onPress={() =>
+                  setLocal(current => ({ ...current, unattended: !current.unattended }))
+                }
+              />
+            </View>
           </ScrollView>
 
           <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>

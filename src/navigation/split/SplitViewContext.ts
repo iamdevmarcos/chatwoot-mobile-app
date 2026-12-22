@@ -10,7 +10,6 @@ export type SplitViewContextValue = {
   secondary: SecondaryColumn | null;
   isSecondaryOpen: boolean;
   openContact: () => void;
-  openActions: () => void;
   openMacros: () => void;
   openCompose: () => void;
   openDashboard: (params: DashboardColumnParams) => void;
@@ -32,7 +31,6 @@ export type EmailColumnParams = {
 
 export type SecondaryColumn =
   | { kind: 'contact' }
-  | { kind: 'actions' }
   | { kind: 'macros' }
   | { kind: 'compose' }
   | ({ kind: 'dashboard' } & DashboardColumnParams)

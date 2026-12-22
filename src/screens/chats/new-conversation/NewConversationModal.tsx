@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { Icon } from '@/components-next/common/icon';
 import i18n from '@/i18n';
 import { useAppSelector } from '@/hooks';
 import { PlusGlyph, SearchGlyph } from '@/screens/auth/login-preview/glyphs';
@@ -23,6 +24,7 @@ import { useChatsPalette, type ChatsPalette } from '@/screens/chats/chatsPalette
 import WhatsAppTemplateForm from '@/screens/chat-screen/components/whatsapp-templates/WhatsAppTemplateForm';
 import WhatsAppTemplateItem from '@/screens/chat-screen/components/whatsapp-templates/WhatsAppTemplateItem';
 import TemplateSearchBar from '@/screens/chat-screen/components/whatsapp-templates/TemplateSearchBar';
+import { NewChatIcon } from '@/svg-icons';
 import { selectCurrentUserAccount, selectUserId } from '@/store/auth/authSelectors';
 import { selectAllInboxes } from '@/store/inbox/inboxSelectors';
 import type { NormalizedTemplate } from '@/types';
@@ -91,6 +93,7 @@ type Step = 'contact' | 'inbox' | 'compose' | 'template';
 
 type NewConversationModalProps = {
   visible: boolean;
+  initialContact?: ComposeContact;
   onClose: () => void;
   onCreated: (conversationId: number) => void;
 };
@@ -166,7 +169,7 @@ export function NewConversationButton({ onPress }: { onPress: () => void }) {
         backgroundColor: liquidGlassEnabled ? 'transparent' : NEON,
       }}>
       <LiquidGlass radius={ACTION_SIZE / 2} tintColor={NEON} />
-      <PlusGlyph color={NEON_INK} />
+      <Icon icon={<NewChatIcon stroke={NEON_INK} strokeWidth={1.8} />} size={21} />
     </Pressable>
   );
 }
@@ -267,7 +270,12 @@ function Avatar({
   );
 }
 
-export function NewConversationModal({ visible, onClose, onCreated }: NewConversationModalProps) {
+export function NewConversationModal({
+  visible,
+  initialContact,
+  onClose,
+  onCreated,
+}: NewConversationModalProps) {
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const userId = useAppSelector(selectUserId);
@@ -334,11 +342,6 @@ export function NewConversationModal({ visible, onClose, onCreated }: NewConvers
     setTemplateQuery('');
     setPickedTemplate(null);
   };
-
-  useEffect(() => {
-    if (visible && !wasVisible.current) reset();
-    wasVisible.current = visible;
-  }, [visible]);
 
   useEffect(() => {
     if (!visible || step !== 'contact') return undefined;
@@ -462,6 +465,15 @@ export function NewConversationModal({ visible, onClose, onCreated }: NewConvers
     }
   };
 
+  useEffect(() => {
+    if (visible && !wasVisible.current) {
+      reset();
+      if (initialContact) void chooseContact(initialContact);
+    }
+    wasVisible.current = visible;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
   const createContact = async () => {
     setCreatingContact(true);
     setError(null);
@@ -562,12 +574,12 @@ export function NewConversationModal({ visible, onClose, onCreated }: NewConvers
       setTemplateQuery('');
       return;
     }
-    if (step === 'compose') {
+    if (step === 'compose' && (inboxes.length > 1 || !initialContact)) {
       clearCompose();
       setStep(inboxes.length > 1 ? 'inbox' : 'contact');
       return;
     }
-    if (step === 'inbox') {
+    if (step === 'inbox' && !initialContact) {
       setStep('contact');
       return;
     }
@@ -610,7 +622,10 @@ export function NewConversationModal({ visible, onClose, onCreated }: NewConvers
             onPress={goBack}
           />
           {error ? <ErrorBanner message={error} palette={palette} /> : null}
-          {step === 'contact' ? (
+          {step === 'contact' && initialContact && !error ? (
+            <ActivityIndicator color={palette.ink} style={{ marginTop: 32 }} />
+          ) : null}
+          {step === 'contact' && !initialContact ? (
             <ContactStep
               palette={palette}
               installationUrl={installationUrl}

@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSlaPillVisibility } from '../../SlaPillVisibility';
+import { useFloatingHeaderInset } from '../../useFloatingHeaderInset';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { useAppKeyboardAnimation } from '@/utils';
 import { Message } from '@/types';
@@ -70,6 +71,7 @@ export const MessagesList = ({
   const { progress, height } = useAppKeyboardAnimation();
   const { messageListRef } = useRefsContext();
   const slaPill = useSlaPillVisibility();
+  const headerInset = useFloatingHeaderInset();
   const isPillShown = useSharedValue(1);
   const onScroll = useAnimatedScrollHandler({
     onScroll: event => {
@@ -161,7 +163,7 @@ export const MessagesList = ({
         onStartReached={onStartReached}
         onStartReachedThreshold={0.1}
         data={messages}
-        contentContainerStyle={tailwind.style('px-3')}
+        contentContainerStyle={[tailwind.style('px-3'), { paddingBottom: headerInset }]}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item: { date: string } | Message) => {
           if ('date' in item) {

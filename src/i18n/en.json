@@ -108,7 +108,6 @@
         "ERROR_DESCRIPTION": "We couldn't reach the AI service. Check your connection and try again.",
         "RETRY": "Try again"
       },
-      "BACK_TO_MESSAGES": "Back to messages",
       "BACK": "Back",
       "VOICE_CALL_FAILED": "Could not start the call.",
       "WHATSAPP_CALL_FAILED": "Could not start the WhatsApp call.",
@@ -843,6 +842,70 @@
     "CONVERSATION_ID": "Conversation ID",
     "CLIPBOARD_SUCCESS": "Copied to clipboard"
   },
+  "CONTACT_PAGE": {
+    "TITLE": "Contact",
+    "MORE": "More options",
+    "TABS": {
+      "SERVICE": "Service",
+      "CONTACT": "Contact",
+      "CONVERSATIONS": "Conversations"
+    },
+    "STATUS": {
+      "OPEN": "Open",
+      "PENDING": "Pending",
+      "SNOOZED": "Snoozed",
+      "RESOLVED": "Resolved"
+    },
+    "SET_STATUS": {
+      "OPEN": "Open",
+      "PENDING": "Pending",
+      "SNOOZED": "Snooze",
+      "RESOLVED": "Resolve"
+    },
+    "CONVERSATION_STATUS": "Conversation status",
+    "CONVERSATION_LABELS": "Conversation labels",
+    "CONTACT_LABELS": "Contact labels",
+    "LABEL": "Label",
+    "ADD_LABEL": "Add label",
+    "AGENT": "Agent",
+    "NO_AGENT": "No agent",
+    "TEAM": "Team",
+    "NO_TEAM": "No team",
+    "PARTICIPANTS": "Participants",
+    "ADD": "+ Add",
+    "REMOVE_PARTICIPANT": "Remove %{name}",
+    "DATA": "Details",
+    "CALL": "Call",
+    "IDENTIFIER": "Identifier",
+    "BIO": "About",
+    "FILL": "+ Fill in",
+    "COPY_FIELD": "Copy %{field}: %{value}",
+    "ATTRIBUTES": "Attributes",
+    "NOTES": "Notes",
+    "ADD_NOTE": "+ Note",
+    "NEW_NOTE": "New note",
+    "NOTE_HINT": "Only your team sees contact notes.",
+    "NOTES_EMPTY": "No notes yet",
+    "NOTES_ERROR": "Could not load the notes",
+    "DELETE_NOTE": "Delete note",
+    "DELETE_NOTE_CONFIRM": "This note will be deleted for the whole team.",
+    "CURRENT": "Current conversation",
+    "PREVIOUS": "Previous",
+    "ALL": "All",
+    "CONVERSATIONS_EMPTY": "No conversations yet",
+    "CONVERSATIONS_ERROR": "Could not load the conversations",
+    "OPEN_CONVERSATION": "Open conversation %{id} in %{inbox}",
+    "CONVERSATION_NUMBER": "conversation #%{id}",
+    "SINCE": "Contact since %{date}",
+    "EDIT_TITLE": "Edit contact",
+    "MERGE": "Merge with another contact",
+    "MERGE_HINT": "The chosen contact will be merged into this one.",
+    "MERGE_EMPTY": "No contacts found",
+    "SHARE": "Share conversation",
+    "CLEAR": "Clear value",
+    "LOADING": "Loading…",
+    "RETRY": "Try again"
+  },
   "CONTACT_DETAILS": {
     "TITLE": "Contact Details",
     "EMAIL": "Email",
@@ -881,6 +944,23 @@
       "SNOOZED": "Snooze",
       "RESOLVED": "resolve"
     }
+  },
+  "CAMERA_CAPTURE": {
+    "OPEN": "Open camera",
+    "CLOSE": "Close camera",
+    "TAKE_PHOTO": "Take photo",
+    "FLIP": "Switch camera",
+    "FLASH_ON": "Turn flash on",
+    "FLASH_OFF": "Turn flash off",
+    "OPEN_GALLERY": "Open gallery",
+    "RECENT_PHOTO": "Recent photo %{position}",
+    "SHOW_RECENT": "Show recent photos",
+    "CHOOSE_MORE": "Choose more",
+    "OPEN_SETTINGS": "Open settings",
+    "CAMERA_DENIED": "Allow camera access in your phone settings to take photos here.",
+    "CAMERA_UNAVAILABLE": "The camera could not be opened. You can still pick a photo from the gallery.",
+    "CAPTURE_FAILED": "The photo could not be taken. Try again.",
+    "PHOTO_FAILED": "This photo could not be used. Try another one."
   },
   "CONVERSATION_ATTACHMENT": {
     "OPTIONS": {
@@ -1027,7 +1107,24 @@
       "CONTACTS": "Contacts",
       "CONVERSATIONS": "Conversations",
       "MESSAGES": "Messages"
-    }
+    },
+    "TABS": {
+      "ALL": "All",
+      "CONVERSATIONS": "Conversations",
+      "CONTACTS": "Contacts",
+      "MESSAGES": "Messages"
+    },
+    "FIELD_PLACEHOLDER": "Search conversations, contacts and messages",
+    "CLEAR": "Clear",
+    "CLEAR_SEARCH": "Clear search",
+    "LOAD_MORE": "Load more",
+    "GLOBAL_RESULTS": "Results from all inboxes",
+    "EMPTY_STATE_INBOX": "No content found in the selected inbox for query '{{query}}'",
+    "EMPTY_STATE_FULL": "No results found for query '{{query}}'",
+    "TRY_DIFFERENT": "Try a different search term",
+    "EXTERNAL_PLATFORM": "External Platform",
+    "UNASSIGNED": "Unassigned",
+    "NO_CONTACT_DETAILS": "No phone or email"
   },
   "COPILOT": {
     "IMPROVE_REPLY": "Improve reply",
@@ -1624,6 +1721,17 @@
     "UNTITLED": "Untitled opportunity",
     "CUSTOMER_MESSAGE": "Customer message",
     "SCHEDULE_SAVE_ERROR": "Could not save the scheduled action"
+  },
+  "CHATS_SCOPE": {
+    "ALL_CHANNELS": "All channels",
+    "CHANNELS": "Channels",
+    "LABELS": "Labels",
+    "SWITCH_ACCOUNT": "Switch account",
+    "ACCOUNTS": "Accounts",
+    "BACK": "Back",
+    "CLEAR": "Clear",
+    "CLOSE": "Close",
+    "APPLY": "Apply filters"
   },
   "NEW_CONVERSATION": {
     "TITLE": "New conversation",

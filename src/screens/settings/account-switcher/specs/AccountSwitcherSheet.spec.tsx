@@ -48,25 +48,28 @@ jest.mock('@/components-next/common/sheet/Sheet', () => {
   return { Sheet };
 });
 
-const account = (id: number): Account => ({
+const account = (id: number, name = `Conta ${id}`): Account => ({
   active_at: '',
   auto_offline: false,
   availability: 'online',
   availability_status: 'online',
   id,
-  name: `Conta ${id}`,
+  name,
   permissions: [],
   role: 'administrator',
   status: 'active',
 });
 
-const renderSheet = (count: number) => {
+const accountsUpTo = (count: number) =>
+  Array.from({ length: count }, (_, index) => account(index + 1));
+
+const renderSheet = (workspaces: Account[]) => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
       <AccountSwitcherSheet
         sheetRef={{ current: null }}
-        workspaces={Array.from({ length: count }, (_, index) => account(index + 1))}
+        workspaces={workspaces}
         activeAccountId={1}
         onPick={jest.fn()}
         onManage={jest.fn()}
@@ -78,7 +81,7 @@ const renderSheet = (count: number) => {
 
 describe('AccountSwitcherSheet', () => {
   it('hugs the list height when there are few accounts', () => {
-    const renderer = renderSheet(1);
+    const renderer = renderSheet(accountsUpTo(1));
     const sheet = renderer.root.findByProps({ testID: 'account-switcher-sheet' });
     expect(sheet.props.autoSize).toBe(true);
     expect(sheet.props.scrollable).toBeFalsy();
@@ -86,11 +89,29 @@ describe('AccountSwitcherSheet', () => {
   });
 
   it('caps and scrolls the sheet when the account list is long', () => {
-    const renderer = renderSheet(8);
+    const renderer = renderSheet(accountsUpTo(8));
     const sheet = renderer.root.findByProps({ testID: 'account-switcher-sheet' });
     expect(sheet.props.autoSize).toBeFalsy();
     expect(sheet.props.scrollable).toBe(true);
     expect(sheet.props.maxHeight).toBe(0.72);
     expect(renderer.root.findAllByType(ScrollView).length).toBeGreaterThan(0);
+  });
+
+  it('lists accounts alphabetically without lifting the active one', () => {
+    const renderer = renderSheet([
+      account(1, 'EMC LTDA'),
+      account(2, 'honda'),
+      account(3, '10. Loja'),
+      account(4, '2. Loja'),
+      account(5, 'Ágil'),
+    ]);
+    const marks = renderer.root.findAll(node => String(node.type) === 'AccountMark');
+    expect(marks.map(mark => mark.props.name)).toEqual([
+      '2. Loja',
+      '10. Loja',
+      'Ágil',
+      'EMC LTDA',
+      'honda',
+    ]);
   });
 });

@@ -10,6 +10,7 @@ type HighlightedTextProps = {
   searchQuery: string;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  highlightStyle?: StyleProp<TextStyle>;
 };
 
 export const HighlightedText = ({
@@ -17,6 +18,7 @@ export const HighlightedText = ({
   searchQuery,
   style,
   numberOfLines,
+  highlightStyle,
 }: HighlightedTextProps) => {
   const tailwind = useTailwind();
   const HIGHLIGHT_STYLE = tailwind.style(
@@ -50,7 +52,9 @@ export const HighlightedText = ({
   return (
     <Text style={style} numberOfLines={numberOfLines}>
       {validSegments.map((segment, index) => (
-        <Text key={index} style={segment.isHighlight ? HIGHLIGHT_STYLE : undefined}>
+        <Text
+          key={index}
+          style={segment.isHighlight ? (highlightStyle ?? HIGHLIGHT_STYLE) : undefined}>
           {segment.text}
         </Text>
       ))}

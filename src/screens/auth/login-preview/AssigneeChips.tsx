@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -9,9 +9,28 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { ASSIGNEE_FILTERS, AssigneeFilter } from './inboxCatalog';
 
 const CHIP_HEIGHT = 36;
+const CHIP_PADDING = 14;
+const DENSE_CHIP_PADDING = 10;
+const CHIP_GAP = 8;
+const DENSE_CHIP_GAP = 6;
 const COUNT_HEIGHT = 18;
 const FADE_WIDTH = 28;
 const SCROLL_EDGE_EPSILON = 4;
+
+export interface CountChipItem<Id extends string> {
+  id: Id;
+  label: string;
+  count?: number | string;
+}
+
+interface CountChipsProps<Id extends string> {
+  value: Id;
+  items: CountChipItem<Id>[];
+  onChange: (value: Id) => void;
+  dense?: boolean;
+  compact?: boolean;
+  endPadding?: number;
+}
 
 interface AssigneeChipsProps {
   value: AssigneeFilter;
@@ -22,7 +41,7 @@ interface AssigneeChipsProps {
   endPadding?: number;
 }
 
-function CountPill({ count, selected }: { count: number; selected: boolean }) {
+function CountPill({ count, selected }: { count: number | string; selected: boolean }) {
   const palette = useChatsPalette();
 
   return (
@@ -52,15 +71,17 @@ function CountPill({ count, selected }: { count: number; selected: boolean }) {
   );
 }
 
-function AssigneeChip({
+function CountChip({
   label,
   count,
   selected,
+  dense,
   onPress,
 }: {
   label: string;
-  count: number;
+  count?: number | string;
   selected: boolean;
+  dense: boolean;
   onPress: () => void;
 }) {
   const palette = useChatsPalette();
@@ -75,12 +96,12 @@ function AssigneeChip({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        accessibilityLabel={`${label}, ${count}`}
+        accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
         onPress={onPress}
         {...handlers}
         style={{
           height: CHIP_HEIGHT,
-          paddingHorizontal: 14,
+          paddingHorizontal: dense ? DENSE_CHIP_PADDING : CHIP_PADDING,
           borderRadius: CHIP_HEIGHT / 2,
           borderWidth: 1,
           borderColor: selected ? palette.chip : palette.line,
@@ -98,7 +119,7 @@ function AssigneeChip({
           }}>
           {label}
         </Text>
-        <CountPill count={count} selected={selected} />
+        {count === undefined ? null : <CountPill count={count} selected={selected} />}
       </Pressable>
     </Animated.View>
   );
@@ -146,20 +167,28 @@ function ScrollEdgeFade({
   );
 }
 
-export function AssigneeChips({
+export function CountChips<Id extends string>({
   value,
-  counts,
+  items,
   onChange,
-  tabs,
+  dense = false,
   compact = false,
   endPadding = 16,
-}: AssigneeChipsProps) {
-  const visibleTabs = tabs ?? ASSIGNEE_FILTERS.map(filter => filter.id);
+}: CountChipsProps<Id>) {
   const palette = useChatsPalette();
   const gradientBaseId = useId().replace(/:/g, '');
   const [layoutWidth, setLayoutWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
   const [scrollX, setScrollX] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const isFirstSelected = items[0]?.id === value;
+  const isLastSelected = items[items.length - 1]?.id === value;
+
+  useEffect(() => {
+    if (!dense) return;
+    if (isFirstSelected) scrollRef.current?.scrollTo({ x: 0 });
+    if (isLastSelected) scrollRef.current?.scrollToEnd();
+  }, [dense, isFirstSelected, isLastSelected]);
 
   const hasOverflow = contentWidth > layoutWidth + 1;
   const maxScrollX = Math.max(0, contentWidth - layoutWidth);
@@ -179,6 +208,7 @@ export function AssigneeChips({
       }}
       onLayout={event => setLayoutWidth(event.nativeEvent.layout.width)}>
       <ScrollView
+        ref={scrollRef}
         horizontal
         nestedScrollEnabled
         directionalLockEnabled
@@ -191,16 +221,17 @@ export function AssigneeChips({
         contentContainerStyle={{
           paddingLeft: 16,
           paddingRight: hasOverflow ? endPadding + 4 : endPadding,
-          gap: 8,
+          gap: dense ? DENSE_CHIP_GAP : CHIP_GAP,
           alignItems: 'center',
         }}>
-        {ASSIGNEE_FILTERS.filter(filter => visibleTabs.includes(filter.id)).map(filter => (
-          <AssigneeChip
-            key={filter.id}
-            label={filter.label}
-            count={counts[filter.id]}
-            selected={value === filter.id}
-            onPress={() => onChange(filter.id)}
+        {items.map(item => (
+          <CountChip
+            key={item.id}
+            label={item.label}
+            count={item.count}
+            dense={dense}
+            selected={value === item.id}
+            onPress={() => onChange(item.id)}
           />
         ))}
       </ScrollView>
@@ -218,4 +249,11 @@ export function AssigneeChips({
       />
     </View>
   );
+}
+
+export function AssigneeChips({ counts, tabs, ...props }: AssigneeChipsProps) {
+  const items = ASSIGNEE_FILTERS.filter(filter => !tabs || tabs.includes(filter.id)).map(
+    filter => ({ id: filter.id, label: filter.label, count: counts[filter.id] }),
+  );
+  return <CountChips {...props} items={items} />;
 }

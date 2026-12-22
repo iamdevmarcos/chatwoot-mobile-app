@@ -26,8 +26,8 @@ jest.mock('@/theme/useTailwind', () => ({
     isDark: paletteState.isDark,
   }),
 }));
-jest.mock('@/screens/chats/chatsPalette', () => ({
-  useChatsPalette: () => ({
+jest.mock('@/screens/chats/chatsPalette', () => {
+  const palette = () => ({
     canvas: paletteState.isDark ? '#111113' : '#FFFFFF',
     ink: paletteState.isDark ? '#F2F2F2' : '#0C0C0C',
     muted: '#5C5C5C',
@@ -35,8 +35,9 @@ jest.mock('@/screens/chats/chatsPalette', () => ({
     hairline: '#E6E6E6',
     field: '#F2F2F7',
     isDark: paletteState.isDark,
-  }),
-}));
+  });
+  return { useChatsPalette: palette, useSheetPalette: palette };
+});
 jest.mock('@/i18n', () => ({
   t: (key: string) => key,
   locale: 'pt_BR',

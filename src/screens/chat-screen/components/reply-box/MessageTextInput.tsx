@@ -366,7 +366,7 @@ export const MessageTextInput = ({
         <Animated.View
           style={[
             // Pre calculated value to position the lock
-            tailwind.style('absolute right-13px]'),
+            tailwind.style('absolute right-2'),
             lockIconAnimatedPosition,
           ]}>
           <Pressable hitSlop={5} onPress={toggleReplyMode}>

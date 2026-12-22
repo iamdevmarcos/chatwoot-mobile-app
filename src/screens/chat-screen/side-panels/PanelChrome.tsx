@@ -65,37 +65,6 @@ export const PanelHeader = ({ title, onClose, onBack, onMore }: PanelHeaderProps
   );
 };
 
-type AccordionCardProps = {
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-  bleed?: boolean;
-  children?: React.ReactNode;
-};
-
-export const AccordionCard = ({
-  title,
-  open,
-  onToggle,
-  bleed = false,
-  children,
-}: AccordionCardProps) => {
-  const tailwind = useTailwind();
-  return (
-    <View style={tailwind.style('bg-gray-100 rounded-2xl overflow-hidden')}>
-      <Pressable
-        onPress={onToggle}
-        style={tailwind.style('flex-row items-center justify-between px-4 py-3.5')}>
-        <Text style={tailwind.style('text-[15px] font-inter-420-20 text-gray-950')}>{title}</Text>
-        <Text style={tailwind.style('text-lg font-inter-medium-24 text-blue-800')}>
-          {open ? '−' : '+'}
-        </Text>
-      </Pressable>
-      {open ? <View style={tailwind.style(bleed ? 'pb-3' : 'px-3 pb-3')}>{children}</View> : null}
-    </View>
-  );
-};
-
 export const PanelSpinner = () => {
   const tailwind = useTailwind();
   return (

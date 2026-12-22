@@ -1,3 +1,4 @@
+import { useIsOnSheet } from '@/components-next/common/sheet/SheetSurface';
 import { useTailwind } from '@/theme/useTailwind';
 
 const LIGHT = {
@@ -40,7 +41,23 @@ const DARK = {
 
 export type ChatsPalette = typeof LIGHT & { isDark: boolean };
 
-export function useChatsPalette(): ChatsPalette {
+const DARK_SHEET = {
+  ...DARK,
+  canvas: DARK.field,
+  field: DARK.mist,
+  line: DARK.handle,
+};
+
+function usePalette(onSheet: boolean): ChatsPalette {
   const isDark = useTailwind().isDark;
-  return { ...(isDark ? DARK : LIGHT), isDark };
+  if (!isDark) return { ...LIGHT, isDark };
+  return { ...(onSheet ? DARK_SHEET : DARK), isDark };
+}
+
+export function useChatsPalette(): ChatsPalette {
+  return usePalette(useIsOnSheet());
+}
+
+export function useSheetPalette(): ChatsPalette {
+  return usePalette(true);
 }

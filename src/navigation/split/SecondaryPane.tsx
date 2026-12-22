@@ -9,10 +9,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ContactDetailsScreen from '@/screens/contact-details/ContactDetailsScreen';
 import DashboardScreen from '@/screens/dashboard/DashboardScreen';
 import EmailMessageScreen from '@/screens/email-message/EmailMessageScreen';
-import { ConversationActions } from '@/screens/chat-screen/conversation-actions';
 import { MacrosPane } from '@/screens/chat-screen/components/macros/MacrosPane';
 import { ReplyBoxContainer } from '@/screens/chat-screen/components/reply-box/ReplyBoxContainer';
-import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { ChatWindowProvider, RefsProvider } from '@/context';
 import { useAppSelector } from '@/hooks';
 import { selectIsPrivateMessage } from '@/store/conversation/sendMessageSlice';
@@ -58,17 +56,6 @@ export const SecondaryPane = ({
           <ContactDetailsScreen route={route} navigation={navigation} />
         </DetailPaneContext.Provider>
       </ContactPaneContext.Provider>
-    );
-  } else if (column.kind === 'actions') {
-    content = (
-      <DetailPaneContext.Provider value={true}>
-        <RefsProvider>
-          <ChatWindowProvider conversationId={conversationId}>
-            <ConversationActions />
-            <ActionBottomSheet />
-          </ChatWindowProvider>
-        </RefsProvider>
-      </DetailPaneContext.Provider>
     );
   } else if (column.kind === 'macros') {
     content = <MacrosPane conversationId={conversationId} />;

@@ -11,6 +11,8 @@ import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet';
 
 import { tailwind } from '@/theme';
 
+import { SheetSurfaceContext } from './SheetSurface';
+
 /**
  * Imperative API exposed to call sites. present/dismiss/resize mirror TrueSheet
  * but swallow the SHEET_NOT_FOUND rejection that TrueSheet throws when a method
@@ -118,37 +120,45 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
     maxHeight === undefined ? undefined : maxHeight <= 1 ? maxHeight * windowHeight : maxHeight;
 
   return (
-    <TrueSheet
-      ref={innerRef}
-      name={name}
-      detents={resolvedDetents}
-      maxContentHeight={maxContentHeight}
-      maxContentWidth={maxWidth}
-      scrollable={scrollable}
-      dimmed={dimmed}
-      dismissible={dismissible}
-      cornerRadius={26}
-      backgroundColor={tailwind.color('bg-white') as string}
-      grabber
-      grabberOptions={{ ...GRABBER_OPTIONS, color: tailwind.color('text-gray-700') as string }}
-      header={
-        <View style={styles.header}>
-          <View style={styles.grabberClearance} />
-          {header}
-        </View>
-      }
-      footer={footer}
-      style={contentStyle}
-      onDidDismiss={onDismiss}
-      onDidPresent={onPresent}>
-      {children}
-    </TrueSheet>
+    <SheetSurfaceContext.Provider value>
+      <View pointerEvents="none" style={styles.host}>
+        <TrueSheet
+          ref={innerRef}
+          name={name}
+          detents={resolvedDetents}
+          maxContentHeight={maxContentHeight}
+          maxContentWidth={maxWidth}
+          scrollable={scrollable}
+          dimmed={dimmed}
+          dismissible={dismissible}
+          cornerRadius={26}
+          backgroundColor={tailwind.color('bg-white') as string}
+          grabber
+          grabberOptions={{ ...GRABBER_OPTIONS, color: tailwind.color('text-gray-700') as string }}
+          header={
+            <View style={styles.header}>
+              <View style={styles.grabberClearance} />
+              {header}
+            </View>
+          }
+          footer={footer}
+          style={contentStyle}
+          onDidDismiss={onDismiss}
+          onDidPresent={onPresent}>
+          {children}
+        </TrueSheet>
+      </View>
+    </SheetSurfaceContext.Provider>
   );
 });
 
 Sheet.displayName = 'Sheet';
 
 const styles = StyleSheet.create({
+  host: {
+    ...StyleSheet.absoluteFill,
+    zIndex: -1,
+  },
   header: {
     width: '100%',
   },

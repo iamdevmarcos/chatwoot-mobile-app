@@ -40,12 +40,6 @@ export function sortApiFromSelection(field: SortField, direction: SortDirection)
   return SORT_API[field][direction];
 }
 
-export function toggleSortDirection(sortBy: string): string {
-  const selection = sortSelectionFromApi(sortBy);
-  const next: SortDirection = selection.direction === 'desc' ? 'asc' : 'desc';
-  return sortApiFromSelection(selection.field, next);
-}
-
 export function compareConversations(
   sortBy: string,
   left: Conversation,

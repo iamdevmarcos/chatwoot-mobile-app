@@ -33,7 +33,7 @@ const DropdownMenuTrigger = DropdownMenu.create<React.ComponentProps<typeof Drop
 
 type ChatDropdownMenuProps = {
   dropdownMenuList: DashboardList[];
-  children: React.ReactNode | JSX.Element;
+  children: React.ReactNode | React.JSX.Element;
   plainTrigger?: boolean;
 };
 
@@ -52,7 +52,10 @@ export const ChatDropdownMenu = (props: PropsWithChildren<ChatDropdownMenuProps>
   if (Platform.OS === 'android') {
     return (
       <React.Fragment>
-        <Pressable onPress={openSheet} style={tailwind.style('ml-4')} hitSlop={8}>
+        <Pressable
+          onPress={openSheet}
+          style={props.plainTrigger ? undefined : tailwind.style('ml-4')}
+          hitSlop={props.plainTrigger ? undefined : 8}>
           {children}
         </Pressable>
         <Sheet ref={contextMenuSheetRef} autoSize>

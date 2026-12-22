@@ -132,11 +132,13 @@ export const SectionCard = ({
   title,
   action,
   onAction,
+  plain = false,
   children,
 }: {
   title: string;
   action?: string;
   onAction?: () => void;
+  plain?: boolean;
   children: ReactNode;
 }) => {
   const tailwind = useTailwind();
@@ -160,24 +162,28 @@ export const SectionCard = ({
             <Text
               style={[
                 tailwind.style('text-sm font-inter-semibold-20'),
-                { color: CRM_TONES.success },
+                { color: palette.isDark ? palette.check : CRM_TONES.success },
               ]}>
               {action}
             </Text>
           </Pressable>
         ) : null}
       </View>
-      <View
-        style={[
-          tailwind.style('rounded-[20px] overflow-hidden'),
-          {
-            borderColor: palette.isDark ? palette.hairline : CARD_LINE,
-            borderWidth: 1,
-            backgroundColor: palette.canvas,
-          },
-        ]}>
-        {children}
-      </View>
+      {plain ? (
+        children
+      ) : (
+        <View
+          style={[
+            tailwind.style('rounded-[20px] overflow-hidden'),
+            {
+              borderColor: palette.isDark ? palette.hairline : CARD_LINE,
+              borderWidth: 1,
+              backgroundColor: palette.canvas,
+            },
+          ]}>
+          {children}
+        </View>
+      )}
     </View>
   );
 };

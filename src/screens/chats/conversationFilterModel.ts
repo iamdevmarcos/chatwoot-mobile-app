@@ -1,15 +1,6 @@
-import type { InboxView } from '@/screens/auth/login-preview/inboxCatalog';
-import {
-  sortSelectionFromApi,
-  type SortDirection,
-  type SortField,
-} from '@/store/conversation/conversationSort';
-import type { Channel } from '@/types';
+import type { SortField } from '@/store/conversation/conversationSort';
 
-import { queryFromInboxView } from './conversationListFilters';
-
-type NamedOption = { id: string; name: string; color?: string };
-type ChannelOption = NamedOption & { channelType?: Channel; medium?: string };
+import { type ConversationScope, queryFromScope } from './conversationListFilters';
 
 export const FILTER_STATUS_OPTIONS = [
   { id: 'open', label: 'Abertas' },
@@ -26,102 +17,33 @@ export const FILTER_SORT_FIELDS: { id: SortField; label: string }[] = [
   { id: 'waiting', label: 'Resposta pendente' },
 ];
 
-export type ActiveFilterChip = {
-  id: 'status' | 'sort' | 'channel' | 'label' | 'unattended';
-  label: string;
-  direction?: SortDirection;
-  dot?: string;
-  channelType?: Channel;
-  medium?: string;
-};
+const SORT_FILTER_COUNT = 1;
 
-export function statusFilterLabel(status: string): string {
-  return FILTER_STATUS_OPTIONS.find(option => option.id === status)?.label ?? 'Abertas';
-}
-
-export function sortFilterLabel(sortBy: string): string {
-  const selection = sortSelectionFromApi(sortBy);
-  return (
-    FILTER_SORT_FIELDS.find(option => option.id === selection.field)?.label ?? 'Última atividade'
-  );
-}
-
-export function presentedFilterChips(chips: readonly ActiveFilterChip[], revealed: boolean) {
-  return revealed ? [...chips] : [];
-}
-
-export function activeFilterChips(input: {
+export function activeFilterCount({
+  status,
+  unattended,
+}: {
   status: string;
-  sortBy: string;
-  view: InboxView;
-  channels: readonly ChannelOption[];
-  labels: readonly NamedOption[];
-}): ActiveFilterChip[] {
-  const chips: ActiveFilterChip[] = [];
-  if (input.status !== 'all') {
-    chips.push({ id: 'status', label: statusFilterLabel(input.status) });
-  }
-  const sort = sortSelectionFromApi(input.sortBy);
-  chips.push({
-    id: 'sort',
-    label: sortFilterLabel(input.sortBy),
-    direction: sort.direction,
-  });
-  if (input.view.kind === 'channel') {
-    const channel = input.channels.find(item => item.id === input.view.id);
-    chips.push({
-      id: 'channel',
-      label: channel?.name ?? 'Canal',
-      channelType: channel?.channelType,
-      medium: channel?.medium,
-    });
-  }
-  if (input.view.kind === 'label') {
-    const label = input.labels.find(item => item.id === input.view.id);
-    chips.push({
-      id: 'label',
-      label: label?.name ?? input.view.id,
-      dot: label?.color,
-    });
-  }
-  if (input.view.kind === 'conversations' && input.view.id === 'unattended') {
-    chips.push({ id: 'unattended', label: 'Não atendidas' });
-  }
-  return chips;
+  unattended: boolean;
+}): number {
+  return SORT_FILTER_COUNT + Number(status !== 'all') + Number(unattended);
 }
 
 export function buildConversationListQuery(input: {
   status: string;
   sortBy: string;
   assigneeType: string;
-  view: InboxView;
+  scope: ConversationScope;
   page: number;
 }) {
-  const viewQuery = queryFromInboxView(input.view);
+  const scopeQuery = queryFromScope(input.scope);
   return {
     status: input.status,
     assigneeType: input.assigneeType,
     page: input.page,
     sortBy: input.sortBy,
-    inboxId: viewQuery.inboxId,
-    labels: viewQuery.labels,
-    conversationType: viewQuery.conversationType,
+    inboxId: scopeQuery.inboxId,
+    labels: scopeQuery.labels,
+    conversationType: scopeQuery.conversationType,
   };
-}
-
-export function channelSummary(view: InboxView, channels: readonly NamedOption[]): string {
-  if (view.kind !== 'channel') {
-    return 'Todos';
-  }
-  return channels.find(channel => channel.id === view.id)?.name ?? 'Todos';
-}
-
-export function refineSummary(view: InboxView, labels: readonly NamedOption[]): string {
-  if (view.kind === 'label') {
-    return labels.find(label => label.id === view.id)?.name ?? 'Etiqueta';
-  }
-  if (view.kind === 'conversations' && view.id === 'unattended') {
-    return 'Não atendidas';
-  }
-  return 'Etiqueta';
 }

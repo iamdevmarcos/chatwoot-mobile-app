@@ -1,5 +1,4 @@
 import React, { useRef } from 'react';
-import PagerView from 'react-native-pager-view';
 import { FlashListRef } from '@shopify/flash-list';
 import { Message } from '@/types';
 import type { SheetRef } from '@/components-next/common/sheet/Sheet';
@@ -9,7 +8,6 @@ interface RefsContextType {
   filtersModalSheetRef: React.RefObject<SheetRef | null>;
   actionsModalSheetRef: React.RefObject<SheetRef | null>;
   languagesModalSheetRef: React.RefObject<SheetRef | null>;
-  chatPagerView: React.RefObject<PagerView | null>;
   addLabelSheetRef: React.RefObject<SheetRef | null>;
   macrosListSheetRef: React.RefObject<SheetRef | null>;
   notificationPreferencesSheetRef: React.RefObject<SheetRef | null>;
@@ -45,7 +43,6 @@ const RefsProvider: React.FC<Partial<RefsContextType & { children: React.ReactNo
   const notificationPreferencesSheetRef = useRef<SheetRef>(null);
   const addLabelSheetRef = useRef<SheetRef>(null);
   const macrosListSheetRef = useRef<SheetRef>(null);
-  const chatPagerView = useRef<PagerView>(null);
   const switchAccountSheetRef = useRef<SheetRef>(null);
   const debugActionsSheetRef = useRef<SheetRef>(null);
   const inboxFiltersSheetRef = useRef<SheetRef>(null);
@@ -64,7 +61,6 @@ const RefsProvider: React.FC<Partial<RefsContextType & { children: React.ReactNo
     actionsModalSheetRef,
     languagesModalSheetRef,
     notificationPreferencesSheetRef,
-    chatPagerView,
     addLabelSheetRef,
     macrosListSheetRef,
     switchAccountSheetRef,

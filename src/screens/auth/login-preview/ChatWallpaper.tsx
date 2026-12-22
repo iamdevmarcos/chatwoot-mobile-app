@@ -10,7 +10,7 @@ export const CHAT_PAPER_DARK = '#000000';
 
 const TILE = 560;
 const PATTERN_OPACITY = 0.05;
-const PATTERN_OPACITY_DARK = 0.30;
+const PATTERN_OPACITY_DARK = 0.3;
 
 export function chatPaperColor(isDark: boolean) {
   return isDark ? CHAT_PAPER_DARK : CHAT_PAPER;

@@ -19,6 +19,18 @@ export interface FilterLabel {
   color: string;
 }
 
+export interface ConversationScope {
+  channelId: string | null;
+  labelIds: readonly string[];
+  unattended: boolean;
+}
+
+export const EMPTY_SCOPE: ConversationScope = {
+  channelId: null,
+  labelIds: [],
+  unattended: false,
+};
+
 export interface ConversationListQuery {
   inboxId: number;
   labels?: string[];
@@ -69,18 +81,52 @@ export function labelsOnSidebar(labels: Label[]): FilterLabel[] {
     .sort((left, right) => compareFilterNames(left.name, right.name));
 }
 
-export function queryFromInboxView(view: InboxView): ConversationListQuery {
-  if (view.kind === 'channel') {
-    const inboxId = Number(view.id);
-    return { inboxId: Number.isInteger(inboxId) && inboxId > 0 ? inboxId : 0 };
+export function queryFromScope(scope: ConversationScope): ConversationListQuery {
+  const inboxId = Number(scope.channelId);
+  const query: ConversationListQuery = {
+    inboxId: Number.isInteger(inboxId) && inboxId > 0 ? inboxId : 0,
+  };
+  if (scope.labelIds.length > 0) {
+    query.labels = [...scope.labelIds];
   }
-  if (view.kind === 'label') {
-    return view.id ? { inboxId: 0, labels: [view.id] } : { inboxId: 0 };
+  if (scope.unattended) {
+    query.conversationType = 'unattended';
   }
-  if (view.id === 'unattended') {
-    return { inboxId: 0, conversationType: 'unattended' };
+  return query;
+}
+
+export function sameScope(left: ConversationScope, right: ConversationScope): boolean {
+  return (
+    left.channelId === right.channelId &&
+    left.unattended === right.unattended &&
+    left.labelIds.length === right.labelIds.length &&
+    left.labelIds.every(id => right.labelIds.includes(id))
+  );
+}
+
+export function toggleScopeLabel(scope: ConversationScope, labelId: string): ConversationScope {
+  return {
+    ...scope,
+    labelIds: scope.labelIds.includes(labelId)
+      ? scope.labelIds.filter(id => id !== labelId)
+      : [...scope.labelIds, labelId],
+  };
+}
+
+export function scopeSummary(
+  scope: ConversationScope,
+  channels: readonly FilterChannel[],
+): string | null {
+  const segments: string[] = [];
+  const channel = channels.find(item => item.id === scope.channelId);
+  if (channel) {
+    segments.push(channel.name);
   }
-  return { inboxId: 0 };
+  const [firstLabel, ...otherLabels] = scope.labelIds;
+  if (firstLabel) {
+    segments.push(otherLabels.length > 0 ? `${firstLabel} +${otherLabels.length}` : firstLabel);
+  }
+  return segments.length > 0 ? segments.join(' · ') : null;
 }
 
 export function conversationIsNew(input: {
@@ -93,17 +139,18 @@ export function conversationIsNew(input: {
   return Number(input.assigneeId) === Number(input.currentUserId);
 }
 
-export function conversationMatchesView(
+export function conversationMatchesScope(
   conversation: ListedConversation,
-  view: InboxView,
+  scope: ConversationScope,
 ): boolean {
-  if (view.kind === 'channel') {
-    return String(conversation.inboxId) === view.id;
+  if (scope.channelId !== null && String(conversation.inboxId) !== scope.channelId) {
+    return false;
   }
-  if (view.kind === 'label') {
-    return (conversation.labels ?? []).includes(view.id);
+  const labels = conversation.labels ?? [];
+  if (scope.labelIds.length > 0 && !scope.labelIds.some(id => labels.includes(id))) {
+    return false;
   }
-  if (view.id === 'unattended') {
+  if (scope.unattended) {
     return conversation.firstReplyCreatedAt == null || conversation.waitingSince != null;
   }
   return true;

@@ -110,8 +110,6 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
     );
   }, [appliedSla, conversation, slaEvents]);
 
-  const { pagerViewIndex } = useChatWindowContext();
-
   const createTimer = useCallback(() => {
     timerRef.current = setTimeout(() => {
       updateSlaStatus();
@@ -264,7 +262,6 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
       <ChatHeader
         name={name}
         imageSrc={imageSrc}
-        showDetailsRow={pagerViewIndex === 0}
         inboxName={inbox?.name}
         channelIcon={channelIcon}
         dashboardsList={dashboardsList}

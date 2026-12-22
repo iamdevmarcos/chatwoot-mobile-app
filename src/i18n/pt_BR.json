@@ -654,6 +654,70 @@
     "CONVERSATION_ID": "ID da conversa",
     "CLIPBOARD_SUCCESS": "Código copiado para área de transferência"
   },
+  "CONTACT_PAGE": {
+    "TITLE": "Contato",
+    "MORE": "Mais opções",
+    "TABS": {
+      "SERVICE": "Atendimento",
+      "CONTACT": "Contato",
+      "CONVERSATIONS": "Conversas"
+    },
+    "STATUS": {
+      "OPEN": "Aberta",
+      "PENDING": "Pendente",
+      "SNOOZED": "Adiada",
+      "RESOLVED": "Resolvida"
+    },
+    "SET_STATUS": {
+      "OPEN": "Abrir",
+      "PENDING": "Pendente",
+      "SNOOZED": "Adiar",
+      "RESOLVED": "Resolver"
+    },
+    "CONVERSATION_STATUS": "Situação da conversa",
+    "CONVERSATION_LABELS": "Etiquetas da conversa",
+    "CONTACT_LABELS": "Etiquetas do contato",
+    "LABEL": "Etiqueta",
+    "ADD_LABEL": "Adicionar etiqueta",
+    "AGENT": "Agente",
+    "NO_AGENT": "Sem agente",
+    "TEAM": "Time",
+    "NO_TEAM": "Sem time",
+    "PARTICIPANTS": "Participantes",
+    "ADD": "+ Adicionar",
+    "REMOVE_PARTICIPANT": "Remover %{name}",
+    "DATA": "Dados",
+    "CALL": "Ligar",
+    "IDENTIFIER": "Identificador",
+    "BIO": "Sobre",
+    "FILL": "+ Preencher",
+    "COPY_FIELD": "Copiar %{field}: %{value}",
+    "ATTRIBUTES": "Atributos",
+    "NOTES": "Notas",
+    "ADD_NOTE": "+ Nota",
+    "NEW_NOTE": "Nova nota",
+    "NOTE_HINT": "Só a equipe vê as notas do contato.",
+    "NOTES_EMPTY": "Nenhuma nota ainda",
+    "NOTES_ERROR": "Não foi possível carregar as notas",
+    "DELETE_NOTE": "Excluir nota",
+    "DELETE_NOTE_CONFIRM": "Esta nota será excluída para toda a equipe.",
+    "CURRENT": "Conversa atual",
+    "PREVIOUS": "Anteriores",
+    "ALL": "Todas",
+    "CONVERSATIONS_EMPTY": "Nenhuma conversa ainda",
+    "CONVERSATIONS_ERROR": "Não foi possível carregar as conversas",
+    "OPEN_CONVERSATION": "Abrir conversa %{id} em %{inbox}",
+    "CONVERSATION_NUMBER": "conversa #%{id}",
+    "SINCE": "Contato desde %{date}",
+    "EDIT_TITLE": "Editar contato",
+    "MERGE": "Unificar com outro contato",
+    "MERGE_HINT": "O contato escolhido será incorporado a este.",
+    "MERGE_EMPTY": "Nenhum contato encontrado",
+    "SHARE": "Compartilhar conversa",
+    "CLEAR": "Limpar valor",
+    "LOADING": "Carregando…",
+    "RETRY": "Tentar de novo"
+  },
   "CONTACT_DETAILS": {
     "TITLE": "Detalhes do contato",
     "EMAIL": "e-mail",
@@ -690,6 +754,23 @@
       "SNOOZED": "Adiar",
       "RESOLVED": "Resolver"
     }
+  },
+  "CAMERA_CAPTURE": {
+    "OPEN": "Abrir câmera",
+    "CLOSE": "Fechar câmera",
+    "TAKE_PHOTO": "Tirar foto",
+    "FLIP": "Trocar câmera",
+    "FLASH_ON": "Ligar flash",
+    "FLASH_OFF": "Desligar flash",
+    "OPEN_GALLERY": "Abrir galeria",
+    "RECENT_PHOTO": "Foto recente %{position}",
+    "SHOW_RECENT": "Mostrar fotos recentes",
+    "CHOOSE_MORE": "Escolher mais",
+    "OPEN_SETTINGS": "Abrir configurações",
+    "CAMERA_DENIED": "Libere a câmera nas configurações do celular para tirar fotos por aqui.",
+    "CAMERA_UNAVAILABLE": "Não foi possível abrir a câmera. Você ainda pode escolher uma foto da galeria.",
+    "CAPTURE_FAILED": "Não foi possível tirar a foto. Tente de novo.",
+    "PHOTO_FAILED": "Não foi possível usar essa foto. Tente outra."
   },
   "CONVERSATION_ATTACHMENT": {
     "OPTIONS": {
@@ -794,6 +875,40 @@
     "EXECUTION_SUCCESS": "Macro executada com sucesso",
     "EXECUTION_ERROR": "Falha ao executar macro",
     "NO_MACROS": "Nenhuma macro encontrada"
+  },
+  "SEARCH": {
+    "PLACEHOLDER": "Digite 2 ou mais caracteres para pesquisar",
+    "HINT": "Procurar por ID de conversa, e-mail, número de telefone, mensagens para melhores resultados de busca.",
+    "ALL_RESULTS": "Todos os resultados",
+    "RECENT_SEARCHES": "Buscas recentes",
+    "CLEAR_ALL": "Limpar tudo",
+    "VIEW_MORE": "Ver mais",
+    "TAP_TO_RETRY": "Toque para tentar novamente",
+    "NO_RESULTS": "Nenhum resultado em {{sectionLabel}} para a consulta '{{searchQuery}}'",
+    "ERROR_CANCELLED": "Não foi possível carregar os resultados.",
+    "ERROR_GENERIC": "Algo deu errado. Tente novamente.",
+    "SECTIONS": {
+      "CONTACTS": "Contatos",
+      "CONVERSATIONS": "Conversas",
+      "MESSAGES": "Mensagens"
+    },
+    "TABS": {
+      "ALL": "Tudo",
+      "CONVERSATIONS": "Conversas",
+      "CONTACTS": "Contatos",
+      "MESSAGES": "Mensagens"
+    },
+    "FIELD_PLACEHOLDER": "Buscar conversas, contatos e mensagens",
+    "CLEAR": "Limpar",
+    "CLEAR_SEARCH": "Limpar pesquisa",
+    "LOAD_MORE": "Carregar mais",
+    "GLOBAL_RESULTS": "Resultados de todas as caixas",
+    "EMPTY_STATE_INBOX": "Nenhum conteúdo encontrado na caixa selecionada para a consulta '{{query}}'",
+    "EMPTY_STATE_FULL": "Nenhum resultado encontrado para a consulta '{{query}}'",
+    "TRY_DIFFERENT": "Tente um termo de pesquisa diferente",
+    "EXTERNAL_PLATFORM": "P. Externa",
+    "UNASSIGNED": "Sem atendente",
+    "NO_CONTACT_DETAILS": "Sem telefone ou e-mail"
   },
   "SIDE_PANEL": {
     "CONTACT": "Contatos",
@@ -1372,6 +1487,17 @@
     "UNTITLED": "Oportunidade sem título",
     "CUSTOMER_MESSAGE": "Mensagem ao cliente",
     "SCHEDULE_SAVE_ERROR": "Não foi possível salvar o agendamento"
+  },
+  "CHATS_SCOPE": {
+    "ALL_CHANNELS": "Todos os canais",
+    "CHANNELS": "Canais",
+    "LABELS": "Etiquetas",
+    "SWITCH_ACCOUNT": "Trocar conta",
+    "ACCOUNTS": "Contas",
+    "BACK": "Voltar",
+    "CLEAR": "Limpar",
+    "CLOSE": "Fechar",
+    "APPLY": "Aplicar filtros"
   },
   "NEW_CONVERSATION": {
     "TITLE": "Nova conversa",

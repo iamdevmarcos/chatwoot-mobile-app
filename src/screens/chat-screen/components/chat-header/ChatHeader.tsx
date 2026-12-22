@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import { ImageSourcePropType, Keyboard, Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { Avatar, Icon } from '@/components-next';
+import { Icon } from '@/components-next';
 import { ChevronLeft, CloseIcon, Overflow, BotIcon, SLAIcon } from '@/svg-icons';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
 import i18n from '@/i18n';
@@ -11,19 +11,22 @@ import { ChatDropdownMenu, DashboardList } from './DropdownMenu';
 import { SLAEvent } from '@/types/common';
 import { useRefsContext } from '@/context';
 import { SlaEvents } from './SlaEvents';
-import { IOS_DESIGN, useIOSListText, useSideTabBarLayout } from '@/utils';
+import { IOS_DESIGN, useSideTabBarLayout } from '@/utils';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import { useSideToolbar } from '@/context';
 import { SideToolbarButton } from '@/components-next/side-toolbar';
-import { GlassCircleButton } from '@/components-next/side-toolbar/GlassCircleButton';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsColumnOpen } from '@/navigation/split/columnOpenStore';
+import { CHAT_HEADER_HEIGHT, useFloatingHeaderInset } from '../../useFloatingHeaderInset';
+import { ContactPill } from './ContactPill';
 import { FloatingSlaPill } from './FloatingSlaPill';
+import { HeaderFade } from './HeaderFade';
+import { HeaderGlass } from './HeaderGlass';
+import { HeaderIconButton } from './HeaderIconButton';
 
 type ChatHeaderProps = {
   name: string;
   imageSrc: ImageSourcePropType;
-  showDetailsRow?: boolean;
   inboxName?: string;
   channelIcon?: React.ReactNode;
   isSlaMissed?: boolean;
@@ -48,7 +51,6 @@ const SLA_SHEET_SIZE = IOS_DESIGN
 export const ChatHeader = ({
   name,
   imageSrc,
-  showDetailsRow = true,
   inboxName,
   channelIcon,
   slaEvents,
@@ -64,15 +66,13 @@ export const ChatHeader = ({
   onOpenAiStatus,
 }: ChatHeaderProps) => {
   const tailwind = useTailwind();
-  const iosList = useIOSListText();
   const { slaEventsSheetRef } = useRefsContext();
 
+  const floatingInset = useFloatingHeaderInset();
   const isInPane = useIsInDetailPane();
   const sideTabBar = useSideTabBarLayout();
   const hasSideToolbar = isInPane || sideTabBar !== null;
   const paneRightInset = usePaneRightInset();
-  const { chatPagerView } = useRefsContext();
-  const isOnActionsPage = !showDetailsRow;
   const paneMenuList = dashboardsList;
   const splitView = useSplitView();
   const isColumnOpen = useIsColumnOpen();
@@ -87,15 +87,6 @@ export const ChatHeader = ({
           iconSize={24}
           onPress={() => splitView?.closeSecondary()}
           accessibilityLabel={i18n.t('CONVERSATION.HEADER.BACK')}
-        />
-      ) : isOnActionsPage ? (
-        <SideToolbarButton
-          icon={
-            <ChevronLeft stroke={tailwind.color('text-gray-950')} strokeWidth={TOOLBAR_STROKE} />
-          }
-          iconSize={24}
-          onPress={() => chatPagerView.current?.setPage(0)}
-          accessibilityLabel={i18n.t('CONVERSATION.HEADER.BACK_TO_MESSAGES')}
         />
       ) : (
         <>
@@ -141,8 +132,6 @@ export const ChatHeader = ({
     [
       isContactOpen,
       splitView,
-      isOnActionsPage,
-      chatPagerView,
       isInPane,
       onBackPress,
       showAiStatus,
@@ -166,33 +155,13 @@ export const ChatHeader = ({
             tailwind.style('flex-row items-center gap-3 px-4 pt-0.5 pb-3'),
             { paddingRight: 16 + paneRightInset },
           ]}>
-          <Pressable
+          <ContactPill
+            name={name}
+            imageSrc={imageSrc}
+            inboxName={inboxName}
+            channelIcon={channelIcon}
             onPress={onContactDetailsPress}
-            accessibilityRole="button"
-            style={[tailwind.style('flex-row items-center gap-3'), { flexShrink: 1 }]}>
-            <Avatar size="xl" initialsClassName="text-[11px]" src={imageSrc} name={name} />
-            <Animated.View style={{ flexShrink: 1 }}>
-              <Animated.Text
-                numberOfLines={1}
-                style={tailwind.style(
-                  'text-[17px] leading-[22px] font-inter-semibold-20 text-gray-950',
-                )}>
-                {name}
-              </Animated.Text>
-              {inboxName ? (
-                <Animated.View style={tailwind.style('flex-row items-center gap-1')}>
-                  {channelIcon ? <Icon icon={channelIcon} size={13} /> : null}
-                  <Animated.Text
-                    numberOfLines={1}
-                    style={tailwind.style(
-                      'flex-shrink text-[13px] leading-[18px] font-inter-normal-20 text-gray-700',
-                    )}>
-                    {inboxName}
-                  </Animated.Text>
-                </Animated.View>
-              ) : null}
-            </Animated.View>
-          </Pressable>
+          />
           <Animated.View style={tailwind.style('flex-1')} />
           {hasSla ? (
             <Pressable
@@ -220,186 +189,60 @@ export const ChatHeader = ({
     );
   }
 
-  if (IOS_DESIGN) {
-    const slaLabel = hasSla && slaType ? (slaTime ? `${slaType}: ${slaTime}` : slaType) : null;
-    return (
-      <Animated.View style={tailwind.style('z-10')}>
-        <Animated.View style={tailwind.style('flex-row items-center gap-2 px-4 pt-1 pb-3')}>
-          <GlassCircleButton
-            icon={
-              <ChevronLeft stroke={tailwind.color('text-gray-950')} strokeWidth={TOOLBAR_STROKE} />
-            }
-            onPress={isOnActionsPage ? () => chatPagerView.current?.setPage(0) : onBackPress}
-            accessibilityLabel={i18n.t(
-              isOnActionsPage ? 'CONVERSATION.HEADER.BACK_TO_MESSAGES' : 'CONVERSATION.HEADER.BACK',
-            )}
-          />
-          <Pressable
-            onPress={onContactDetailsPress}
-            accessibilityRole="button"
-            style={[tailwind.style('flex-1 flex-row items-center gap-2.5 ml-1')]}>
-            <Avatar size="xl" initialsClassName="text-[11px]" src={imageSrc} name={name} />
-            <Animated.View style={tailwind.style('flex-1')}>
-              <Animated.Text
-                numberOfLines={1}
-                style={tailwind.style(
-                  'text-[17px] leading-[22px] font-inter-semibold-20 text-gray-950',
-                )}>
-                {name}
-              </Animated.Text>
-              {inboxName ? (
-                <Animated.View style={tailwind.style('flex-row items-center gap-1')}>
-                  {channelIcon ? <Icon icon={channelIcon} size={13} /> : null}
-                  {inboxName ? (
-                    <Animated.Text
-                      numberOfLines={1}
-                      style={tailwind.style(
-                        'flex-shrink text-[13px] leading-[18px] font-inter-normal-20 text-gray-700',
-                      )}>
-                      {inboxName}
-                    </Animated.Text>
-                  ) : null}
-                </Animated.View>
-              ) : null}
-            </Animated.View>
-          </Pressable>
-          {isOnActionsPage ? null : (
-            <>
-              {showAiStatus && onOpenAiStatus ? (
-                <GlassCircleButton
-                  icon={
-                    <BotIcon
-                      stroke={tailwind.color('text-gray-950')}
-                      strokeWidth={TOOLBAR_STROKE}
-                    />
-                  }
-                  iconSize={22}
-                  onPress={onOpenAiStatus}
-                  accessibilityLabel={i18n.t('CONVERSATION.HEADER.AI_STATUS.TRIGGER')}
-                />
-              ) : null}
-              <ChatDropdownMenu dropdownMenuList={dashboardsList} plainTrigger>
-                <GlassCircleButton
-                  icon={<Overflow stroke={tailwind.color('text-gray-950')} strokeWidth={1.3} />}
-                  iconSize={22}
-                  accessibilityLabel={i18n.t('CONVERSATION.HEADER.MORE')}
-                />
-              </ChatDropdownMenu>
-            </>
-          )}
-        </Animated.View>
-        {slaLabel && !isOnActionsPage ? (
-          <FloatingSlaPill
-            label={slaLabel}
-            isMissed={!!isSlaMissed}
-            onPress={toggleSlaEventsSheet}
-          />
-        ) : null}
-        <Sheet ref={slaEventsSheetRef} {...SLA_SHEET_SIZE}>
-          <SlaEvents slaEvents={slaEvents} statusText={statusText ?? ''} isMissed={isSlaMissed} />
-        </Sheet>
-      </Animated.View>
-    );
-  }
+  const slaLabel = hasSla && slaType ? (slaTime ? `${slaType}: ${slaTime}` : slaType) : null;
+  const iconColor = tailwind.color('text-gray-950');
 
   return (
-    <Animated.View style={tailwind.style('border-b-[1px] border-b-blackA-A3')}>
-      <Animated.View style={tailwind.style('flex flex-row items-center gap-3 px-4 pt-2 pb-[13px]')}>
-        {actionsInToolbar ? null : (
-          <Pressable
-            hitSlop={8}
-            style={tailwind.style('h-6 w-6 justify-center items-start')}
-            onPress={onBackPress}>
-            <Icon icon={<ChevronLeft />} size={24} />
-          </Pressable>
-        )}
-        <Pressable
-          onPress={onContactDetailsPress}
-          style={tailwind.style('flex flex-row items-center gap-2 flex-1')}>
-          <Avatar
-            size={iosList ? 'xl' : 'md'}
-            initialsClassName={iosList ? 'text-[11px]' : undefined}
-            src={imageSrc}
-            name={name}
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        tailwind.style('z-10'),
+        floatingInset > 0 && [
+          tailwind.style('absolute top-0 left-0 right-0'),
+          { paddingTop: floatingInset - CHAT_HEADER_HEIGHT },
+        ],
+      ]}>
+      {floatingInset > 0 ? <HeaderFade height={floatingInset} /> : null}
+      <Animated.View
+        pointerEvents="box-none"
+        style={tailwind.style('flex-row items-center gap-2 px-3 pt-1 pb-2')}>
+        <Animated.View>
+          <HeaderGlass />
+          <HeaderIconButton
+            icon={<ChevronLeft stroke={iconColor} strokeWidth={2} />}
+            onPress={onBackPress}
+            accessibilityLabel={i18n.t('CONVERSATION.HEADER.BACK')}
           />
-          <Animated.Text
-            numberOfLines={1}
-            style={tailwind.style(
-              'flex-shrink text-[17px] font-inter-medium-24 tracking-[0.34px] text-gray-950',
-            )}>
-            {name}
-          </Animated.Text>
-        </Pressable>
-        {showAiStatus && onOpenAiStatus && !actionsInToolbar ? (
-          <Pressable
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={i18n.t('CONVERSATION.HEADER.AI_STATUS.TRIGGER')}
-            onPress={onOpenAiStatus}
-            style={tailwind.style('h-8 w-8 items-center justify-center')}>
-            <Icon
-              icon={
-                <BotIcon stroke={tailwind.color('text-gray-950')} strokeWidth={TOOLBAR_STROKE} />
-              }
-              size={24}
-            />
-          </Pressable>
-        ) : null}
-        {!actionsInToolbar ? (
-          <Animated.View style={tailwind.style('h-8 w-8 items-center justify-center')}>
-            <ChatDropdownMenu dropdownMenuList={dashboardsList}>
-              <Icon icon={<Overflow strokeWidth={2} />} size={24} />
-            </ChatDropdownMenu>
-          </Animated.View>
-        ) : null}
-      </Animated.View>
-
-      {showDetailsRow && (
-        <Animated.View
-          style={tailwind.style(
-            'flex flex-row items-center justify-between gap-3 px-[15px] pb-[13px]',
-          )}>
-          {inboxName ? (
-            <Animated.View
-              style={tailwind.style(
-                'flex-shrink flex-row items-center gap-1.5 h-8 pl-2 pr-3 rounded-lg bg-white border border-gray-300',
-              )}>
-              {channelIcon ? <Icon icon={channelIcon} size={16} /> : null}
-              <Animated.Text
-                numberOfLines={1}
-                style={tailwind.style(
-                  'flex-shrink max-w-[160px] text-[15px] font-inter-normal-20 tracking-[0.3px] text-gray-950',
-                )}>
-                {inboxName}
-              </Animated.Text>
-            </Animated.View>
-          ) : (
-            <Animated.View />
-          )}
-
-          <Animated.View style={tailwind.style('flex flex-row items-center gap-[11px]')}>
-            {hasSla && (
-              <Pressable
-                hitSlop={4}
-                onPress={toggleSlaEventsSheet}
-                style={tailwind.style(
-                  'flex-row items-center gap-1.5 h-8 pl-[9px] pr-3 rounded-lg bg-gray-100',
-                )}>
-                <Icon icon={<SLAIcon color={isSlaMissed ? '#E13D45' : '#858585'} />} size={16} />
-                {slaType ? (
-                  <Animated.Text
-                    style={tailwind.style(
-                      'text-[15px] font-inter-medium-24 tracking-[0.225px]',
-                      isSlaMissed ? 'text-ruby-800' : 'text-gray-950',
-                    )}>
-                    {slaType}
-                  </Animated.Text>
-                ) : null}
-              </Pressable>
-            )}
-          </Animated.View>
         </Animated.View>
-      )}
+        <Animated.View pointerEvents="box-none" style={tailwind.style('flex-1 flex-row')}>
+          <ContactPill
+            name={name}
+            imageSrc={imageSrc}
+            inboxName={inboxName}
+            channelIcon={channelIcon}
+            onPress={onContactDetailsPress}
+          />
+        </Animated.View>
+        <Animated.View style={tailwind.style('flex-row')}>
+          <HeaderGlass />
+          {showAiStatus && onOpenAiStatus ? (
+            <HeaderIconButton
+              icon={<BotIcon stroke={iconColor} strokeWidth={TOOLBAR_STROKE} />}
+              onPress={onOpenAiStatus}
+              accessibilityLabel={i18n.t('CONVERSATION.HEADER.AI_STATUS.TRIGGER')}
+            />
+          ) : null}
+          <ChatDropdownMenu dropdownMenuList={dashboardsList} plainTrigger>
+            <HeaderIconButton
+              icon={<Overflow stroke={iconColor} strokeWidth={TOOLBAR_STROKE} />}
+              accessibilityLabel={i18n.t('CONVERSATION.HEADER.MORE')}
+            />
+          </ChatDropdownMenu>
+        </Animated.View>
+      </Animated.View>
+      {slaLabel ? (
+        <FloatingSlaPill label={slaLabel} isMissed={!!isSlaMissed} onPress={toggleSlaEventsSheet} />
+      ) : null}
       <Sheet ref={slaEventsSheetRef} {...SLA_SHEET_SIZE}>
         <SlaEvents slaEvents={slaEvents} statusText={statusText ?? ''} isMissed={isSlaMissed} />
       </Sheet>

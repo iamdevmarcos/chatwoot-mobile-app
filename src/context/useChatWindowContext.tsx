@@ -18,8 +18,6 @@ interface ChatWindowContextType {
   isCopilotMenuOpen: boolean;
   setIsCopilotMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
 
-  pagerViewIndex: number;
-  setPagerViewIndex: React.Dispatch<React.SetStateAction<number>>;
   conversationId: number;
   messageId?: number;
 
@@ -47,7 +45,6 @@ const ChatWindowProvider: React.FC<
   const [isTextInputFocused, setIsTextInputFocused] = useState(false);
   const [isVoiceRecorderOpen, setIsVoiceRecorderOpen] = useState(false);
   const [isCopilotMenuOpen, setIsCopilotMenuOpen] = useState(false);
-  const [pagerViewIndex, setPagerViewIndex] = useState(0);
   const [scrollToMessageId, setScrollToMessageId] = useState<number | undefined>(undefined);
 
   const textInputRef = useRef<TextInputProps>(null);
@@ -66,8 +63,6 @@ const ChatWindowProvider: React.FC<
         setIsVoiceRecorderOpen,
         isCopilotMenuOpen,
         setIsCopilotMenuOpen,
-        pagerViewIndex,
-        setPagerViewIndex,
         conversationId,
         messageId,
         scrollToMessageId,

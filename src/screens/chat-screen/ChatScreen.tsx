@@ -1,18 +1,15 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useEffect, useRef } from 'react';
-import PagerView, { PagerViewOnPageSelectedEvent } from 'react-native-pager-view';
-import Animated, { runOnJS, useSharedValue } from 'react-native-reanimated';
+import Animated, { useSharedValue } from 'react-native-reanimated';
 import { SlaPillVisibilityContext } from './SlaPillVisibility';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { ChatHeaderContainer } from './components';
-import { ConversationActions } from './conversation-actions';
 
 import { ReplyBoxContainer } from './components';
 import { MessagesListContainer } from './components';
-import { ChatWindowProvider, useChatWindowContext, useRefsContext } from '@/context';
+import { ChatWindowProvider, useChatWindowContext } from '@/context';
 import { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 import {
   selectConversationById,
@@ -44,6 +41,7 @@ import { SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
 import { ChatWallpaper, chatPaperColor } from '@/screens/auth/login-preview/ChatWallpaper';
 import { PaneErrorState } from './PaneErrorState';
+import { useFloatingHeaderInset } from './useFloatingHeaderInset';
 import { ConversationSidePanels } from './side-panels/ConversationSidePanels';
 
 export const ChatWindow = (props: ChatScreenProps) => {
@@ -59,45 +57,6 @@ export const ChatWindow = (props: ChatScreenProps) => {
 };
 
 type ChatScreenProps = NativeStackScreenProps<TabBarExcludedScreenParamList, 'ChatScreen'>;
-
-const ConversationPagerView = (props: ChatScreenProps) => {
-  const tailwind = useTailwind();
-  const isInDetailPane = useIsInDetailPane();
-  const { chatPagerView } = useRefsContext();
-  const { setPagerViewIndex } = useChatWindowContext();
-  const onPageSelected = (e: PagerViewOnPageSelectedEvent) => {
-    setPagerViewIndex(e.nativeEvent.position);
-  };
-  const navigation = useNavigation();
-  const { conversationId } = useChatWindowContext();
-  const openActions = () =>
-    navigation.dispatch(StackActions.push('ConversationActionsScreen', { conversationId }));
-  const swipeToActions = Gesture.Pan()
-    .activeOffsetX([-20, 10000])
-    .failOffsetY([-12, 12])
-    .onEnd(event => {
-      if (event.translationX < -60 || event.velocityX < -500) runOnJS(openActions)();
-    });
-  const pager = (
-    <PagerView
-      ref={chatPagerView}
-      orientation="horizontal"
-      overdrag
-      style={tailwind.style('flex-1')}
-      scrollEnabled={!isInDetailPane && !IOS_DESIGN}
-      initialPage={0}
-      onPageSelected={onPageSelected}>
-      <ChatWindow {...props} />
-      <ConversationActions />
-    </PagerView>
-  );
-  if (!IOS_DESIGN || isInDetailPane) return pager;
-  return (
-    <GestureDetector gesture={swipeToActions}>
-      <Animated.View style={tailwind.style('flex-1')}>{pager}</Animated.View>
-    </GestureDetector>
-  );
-};
 
 const ChatScreenWrapper = (props: ChatScreenProps) => {
   const dispatch = useAppDispatch();
@@ -122,7 +81,7 @@ const ChatScreenWrapper = (props: ChatScreenProps) => {
     <SlaPillVisibilityContext.Provider value={slaPillVisibility}>
       <Animated.View style={tailwind.style('flex-1')}>
         <ChatHeaderContainer name={name || ''} imageSrc={{ uri: thumbnail || '' }} />
-        <ConversationPagerView {...props} />
+        <ChatWindow {...props} />
         <ConversationSidePanels />
       </Animated.View>
     </SlaPillVisibilityContext.Provider>
@@ -136,6 +95,7 @@ const ChatScreen = (props: ChatScreenProps) => {
   const splitView = useSplitView();
   const sideTabBar = useSideTabBarLayout();
   const paneTopMargin = sideTabBar?.contentTopPadding ?? 0;
+  const headerFloats = useFloatingHeaderInset() > 0;
   const { conversationId, primaryActorId, primaryActorType } = props.route.params;
   const dispatch = useAppDispatch();
 
@@ -200,11 +160,12 @@ const ChatScreen = (props: ChatScreenProps) => {
   if (conversation) {
     const { messageId } = props.route.params;
     const paper = chatPaperColor(tailwind.isDark);
+    const phoneEdges: Edge[] = headerFloats ? ['left', 'right'] : ['top', 'left', 'right'];
     const screen = (
       <View style={{ flex: 1, backgroundColor: paper }}>
         <ChatWallpaper />
         <SafeAreaView
-          edges={isInDetailPane ? ['top'] : ['top', 'left', 'right']}
+          edges={isInDetailPane ? ['top'] : phoneEdges}
           style={{ flex: 1, backgroundColor: 'transparent' }}>
           {isInDetailPane || sideTabBar ? (
             <Animated.View style={{ height: paneTopMargin }} />

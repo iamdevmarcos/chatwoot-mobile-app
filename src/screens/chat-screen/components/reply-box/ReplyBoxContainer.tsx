@@ -66,7 +66,11 @@ import { ReplyWarning } from './ReplyWarning';
 import { ReplyWindowClosed, ReplyWindowCountdown } from './ReplyWindowCountdown';
 import { CannedResponses } from './CannedResponses';
 import { AttachedMedia } from '../message-components/AttachedMedia';
-import { CommandOptionsMenu } from '../message-components/CommandOptionsMenu';
+import {
+  CommandOptionsMenu,
+  validateFileAndSetAttachments,
+} from '../message-components/CommandOptionsMenu';
+import { CameraCaptureModal } from '../camera/CameraCaptureModal';
 import { AttachmentFile, SendMessagePayload } from '@/store/conversation/conversationTypes';
 import { TypingIndicator } from './TypingIndicator';
 import { getLastMessage, getTypingUsersText } from '@/utils';
@@ -91,6 +95,7 @@ import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSel
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
 import type { VoiceContainer } from '../audio-recorder/androidRecordPlan';
+import { CameraButton } from './buttons/CameraButton';
 import { VoiceRecordButton } from './buttons/VoiceRecordButton';
 import { ReplyGlassCircle } from './buttons/ReplyGlassCircle';
 import { ReplySendOrMicButton } from './buttons/ReplySendOrMicButton';
@@ -114,6 +119,7 @@ import { executeCopilotAction, sendCopilotFollowUp } from '@/store/copilot/copil
 import type { CopilotActionKey } from '@/types/Copilot';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
+import type { Asset } from 'react-native-image-picker';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 
@@ -569,6 +575,22 @@ const BottomSheetContent = () => {
     setIsVoiceRecorderOpen(true);
   };
 
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+
+  const openCamera = () => {
+    Keyboard.dismiss();
+    hapticSelection?.();
+    setAddMenuOptionSheetState(false);
+    setIsCameraOpen(true);
+  };
+
+  const attachFromCamera = (asset: Asset) => {
+    setIsCameraOpen(false);
+    void validateFileAndSetAttachments(dispatch, asset, uploadLimit);
+  };
+
+  const isComposerEmpty = messageContent.length === 0 && attachmentsLength === 0;
+
   const shouldShowCannedResponses = messageContent?.charAt(0) === '/';
 
   if (iosStyle && !isComposer && isComposeColumnOpen) return null;
@@ -821,8 +843,11 @@ const BottomSheetContent = () => {
                   agents={agents as Agent[]}
                   messageContent={messageContent}
                 />
+                {isComposerEmpty && shouldShowFileUpload ? (
+                  <CameraButton glass onPress={openCamera} />
+                ) : null}
                 <ReplySendOrMicButton
-                  showSend={messageContent.length > 0 || attachmentsLength > 0}
+                  showSend={!isComposerEmpty}
                   showMic={!!shouldShowFileUpload}
                   onSend={() => confirmOnSendReply(null)}
                   onMic={onPressVoiceRecordIcon}
@@ -830,17 +855,20 @@ const BottomSheetContent = () => {
               </>
             ) : (
               <>
-                <MessageTextInput
-                  maxLength={maxLength()}
-                  replyEditorMode={replyEditorMode}
-                  agents={agents as Agent[]}
-                  messageContent={messageContent}
-                />
-                {(messageContent.length > 0 || attachmentsLength > 0) && (
-                  <SendMessageButton onPress={() => confirmOnSendReply(null)} />
-                )}
-                {messageContent.length === 0 && attachmentsLength === 0 && shouldShowFileUpload ? (
-                  <VoiceRecordButton onPress={onPressVoiceRecordIcon} />
+                <View style={tailwind.style('flex-1 flex-row items-end')}>
+                  <MessageTextInput
+                    maxLength={maxLength()}
+                    replyEditorMode={replyEditorMode}
+                    agents={agents as Agent[]}
+                    messageContent={messageContent}
+                  />
+                </View>
+                {!isComposerEmpty && <SendMessageButton onPress={() => confirmOnSendReply(null)} />}
+                {isComposerEmpty && shouldShowFileUpload ? (
+                  <>
+                    <CameraButton onPress={openCamera} />
+                    <VoiceRecordButton onPress={onPressVoiceRecordIcon} />
+                  </>
                 ) : null}
               </>
             )}
@@ -863,6 +891,11 @@ const BottomSheetContent = () => {
       ) : null}
 
       <ToneSelectionSheet ref={toneSelectionSheetRef} onSelectTone={handleToneSelected} />
+      <CameraCaptureModal
+        visible={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onPicked={attachFromCamera}
+      />
     </AnimatedKeyboardStickyView>
   );
 };

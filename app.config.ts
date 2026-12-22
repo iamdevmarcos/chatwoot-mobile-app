@@ -135,6 +135,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
       ...sentryPlugin,
       'expo-web-browser',
+      ['expo-camera', { barcodeScannerEnabled: false }],
+      [
+        'expo-media-library',
+        { granularPermissions: ['photo'], preventAutomaticLimitedAccessAlert: true },
+      ],
       '@config-plugins/react-native-webrtc',
       '@react-native-community/datetimepicker',
       '@react-native-firebase/app',

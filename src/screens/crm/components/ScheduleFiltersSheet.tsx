@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import i18n from '@/i18n';
-import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { useChatsPalette, useSheetPalette } from '@/screens/chats/chatsPalette';
 import { useTailwind } from '@/theme/useTailwind';
 
 import type {
@@ -92,7 +92,7 @@ export const ScheduleFiltersSheet = ({
   onCustom: () => void;
 }) => {
   const tailwind = useTailwind();
-  const palette = useChatsPalette();
+  const palette = useSheetPalette();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(query);
   const [picker, setPicker] = useState<'inbox' | 'assignee' | 'status' | null>(null);
