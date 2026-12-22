@@ -13,6 +13,8 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { AlertIcon, CheckIcon } from '@/screens/crm/components/crmIcons';
 import { CRM_TONES } from '@/screens/crm/components/crmUi';
 
+import { MyDayGlass } from './MyDayGlass';
+
 const BUTTON_HEIGHT = 48;
 const COUNT_SIZE = 28;
 const EDGE = 16;
@@ -53,7 +55,12 @@ export const MyDayButton = ({
   }, [compact, expanded]);
 
   const labelStyle = useAnimatedStyle(() => ({
-    width: expanded.value * (LABEL_START + labelWidth + LABEL_GAP),
+    width: interpolate(
+      expanded.value,
+      [0, 1],
+      [0, labelWidth > 0 ? LABEL_START + labelWidth + LABEL_GAP : 0],
+      'clamp',
+    ),
     opacity: interpolate(expanded.value, [LABEL_FADE_START, 1], [0, 1], 'clamp'),
   }));
 
@@ -67,55 +74,58 @@ export const MyDayButton = ({
         position: 'absolute',
         right: EDGE,
         bottom: BOTTOM_GAP,
-        height: BUTTON_HEIGHT,
-        minWidth: BUTTON_HEIGHT,
-        borderRadius: BUTTON_HEIGHT / 2,
-        paddingHorizontal: INSET,
-        opacity: labelWidth > 0 ? 1 : 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: palette.ink,
       }}>
-      <Animated.View
-        testID="my-day-label"
-        style={[{ height: BUTTON_HEIGHT, overflow: 'hidden' }, labelStyle]}>
+      <MyDayGlass radius={BUTTON_HEIGHT / 2}>
         <View
           style={{
-            position: 'absolute',
-            right: LABEL_GAP,
-            width: LABEL_MAX_WIDTH,
             height: BUTTON_HEIGHT,
+            minWidth: BUTTON_HEIGHT,
+            paddingHorizontal: INSET,
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'flex-end',
+            justifyContent: 'center',
           }}>
-          <Text
-            numberOfLines={1}
-            onLayout={event => setLabelWidth(event.nativeEvent.layout.width)}
-            style={{ color: palette.canvas, fontSize: 15, fontFamily: 'Inter-600-20' }}>
-            {i18n.t('MY_DAY.TITLE')}
-          </Text>
+          <Animated.View
+            testID="my-day-label"
+            style={[{ height: BUTTON_HEIGHT, overflow: 'hidden' }, labelStyle]}>
+            <View
+              style={{
+                position: 'absolute',
+                right: LABEL_GAP,
+                width: LABEL_MAX_WIDTH,
+                height: BUTTON_HEIGHT,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+              }}>
+              <Text
+                numberOfLines={1}
+                onLayout={event => setLabelWidth(event.nativeEvent.layout.width)}
+                style={{ color: palette.ink, fontSize: 15, fontFamily: 'Inter-600-20' }}>
+                {i18n.t('MY_DAY.TITLE')}
+              </Text>
+            </View>
+          </Animated.View>
+          <View
+            style={{
+              minWidth: COUNT_SIZE,
+              height: COUNT_SIZE,
+              paddingHorizontal: 6,
+              borderRadius: COUNT_SIZE / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: CRM_TONES.neon,
+            }}>
+            {count > 0 ? (
+              <Text style={{ color: CRM_TONES.neonInk, fontSize: 14, fontFamily: 'Inter-600-20' }}>
+                {count > COUNT_LIMIT ? `${COUNT_LIMIT}+` : count}
+              </Text>
+            ) : (
+              <StateIcon color={CRM_TONES.neonInk} size={STATE_ICON_SIZE} />
+            )}
+          </View>
         </View>
-      </Animated.View>
-      <View
-        style={{
-          minWidth: COUNT_SIZE,
-          height: COUNT_SIZE,
-          paddingHorizontal: 6,
-          borderRadius: COUNT_SIZE / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: CRM_TONES.neon,
-        }}>
-        {count > 0 ? (
-          <Text style={{ color: CRM_TONES.neonInk, fontSize: 14, fontFamily: 'Inter-600-20' }}>
-            {count > COUNT_LIMIT ? `${COUNT_LIMIT}+` : count}
-          </Text>
-        ) : (
-          <StateIcon color={CRM_TONES.neonInk} size={STATE_ICON_SIZE} />
-        )}
-      </View>
+      </MyDayGlass>
     </Pressable>
   );
 };
