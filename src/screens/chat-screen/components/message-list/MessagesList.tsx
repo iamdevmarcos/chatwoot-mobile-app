@@ -23,6 +23,8 @@ export type FlashListRenderProps = {
   index: number;
 };
 
+const SENT_SETTLE_MS = 1000;
+
 const AnimatedFlashlist = Animated.createAnimatedComponent(FlashList<Message | { date: string }>);
 
 type DateSectionProps = { item: { date: string } };
@@ -90,6 +92,7 @@ export const MessagesList = ({
   const newest = messages[0];
   const newestId = newest && !('date' in newest) ? newest.id : null;
   const lastNewestId = useRef(newestId);
+  const followSentUntil = useRef(0);
   useEffect(() => {
     if (newestId === lastNewestId.current) return;
     const isFirstLoad = lastNewestId.current === null;
@@ -97,11 +100,17 @@ export const MessagesList = ({
     if (isFirstLoad || !newest || 'date' in newest) return;
     const senderId = newest.sender?.id ?? newest.senderId;
     if (newest.messageType !== MESSAGE_TYPES.OUTGOING || senderId !== currentUserId) return;
+    followSentUntil.current = Date.now() + SENT_SETTLE_MS;
     const frame = requestAnimationFrame(() => {
       typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [newestId, newest, currentUserId, typedMessageListRef]);
+
+  const keepSentVisible = () => {
+    if (Date.now() > followSentUntil.current) return;
+    typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
 
   const handleRender = ({ item, index }: { item: Message | { date: string }; index: number }) => {
     if ('date' in item) {
@@ -142,7 +151,9 @@ export const MessagesList = ({
             setFlashListReady(true);
           }
         }}
+        onContentSizeChange={keepSentVisible}
         onScrollBeginDrag={() => {
+          followSentUntil.current = 0;
           // Normal chat becomes ready on the first user drag, which gates pagination.
           if (!isSearchNavigation && !isFlashListReady) {
             setFlashListReady(true);

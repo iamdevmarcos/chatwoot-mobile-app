@@ -759,6 +759,8 @@
     "OPEN": "Abrir câmera",
     "CLOSE": "Fechar câmera",
     "TAKE_PHOTO": "Tirar foto",
+    "RETAKE": "Tirar outra",
+    "SEND": "Enviar",
     "FLIP": "Trocar câmera",
     "FLASH_ON": "Ligar flash",
     "FLASH_OFF": "Desligar flash",
@@ -773,11 +775,14 @@
     "PHOTO_FAILED": "Não foi possível usar essa foto. Tente outra."
   },
   "CONVERSATION_ATTACHMENT": {
+    "OPEN": "Abrir anexos",
+    "SHOW_KEYBOARD": "Voltar ao teclado",
     "OPTIONS": {
       "PHOTOS": "Fotos",
       "CAMERA": "Câmera",
       "ATTACH_FILE": "Documento",
-      "MACROS": "Macros"
+      "MACROS": "Macros",
+      "WHATSAPP_TEMPLATES": "Templates"
     }
   },
   "CONVERSATION_TEAMS": {

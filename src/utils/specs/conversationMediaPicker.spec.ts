@@ -3,6 +3,7 @@ import type { Asset } from 'react-native-image-picker';
 import type { Inbox } from '@/types/Inbox';
 
 import {
+  attachmentFileFromAsset,
   assetWithinUploadLimit,
   attachmentUploadLimit,
   filterValidMediaAssets,
@@ -42,5 +43,25 @@ describe('conversationMediaPicker', () => {
     expect(isVideoAsset({ type: 'video/mp4', uri: 'file:///clip' })).toBe(true);
     expect(isVideoAsset({ fileName: 'take.mov', uri: 'file:///take.mov' })).toBe(true);
     expect(isVideoAsset({ type: 'image/jpeg', uri: 'file:///photo.jpg' })).toBe(false);
+  });
+});
+
+describe('attachmentFileFromAsset', () => {
+  it('keeps what the picker reported', () => {
+    expect(
+      attachmentFileFromAsset({
+        uri: 'file:///a.jpg',
+        type: 'image/jpeg',
+        fileName: 'praia.jpg',
+        fileSize: 10,
+      }),
+    ).toEqual({ uri: 'file:///a.jpg', type: 'image/jpeg', fileName: 'praia.jpg', fileSize: 10 });
+  });
+
+  it('fills the name and type the picker left out', () => {
+    expect(attachmentFileFromAsset({ uri: 'file:///pasta/a.jpg' })).toMatchObject({
+      type: 'application/octet-stream',
+      fileName: 'a.jpg',
+    });
   });
 });

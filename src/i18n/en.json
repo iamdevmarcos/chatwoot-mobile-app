@@ -949,6 +949,8 @@
     "OPEN": "Open camera",
     "CLOSE": "Close camera",
     "TAKE_PHOTO": "Take photo",
+    "RETAKE": "Retake",
+    "SEND": "Send",
     "FLIP": "Switch camera",
     "FLASH_ON": "Turn flash on",
     "FLASH_OFF": "Turn flash off",
@@ -963,12 +965,14 @@
     "PHOTO_FAILED": "This photo could not be used. Try another one."
   },
   "CONVERSATION_ATTACHMENT": {
+    "OPEN": "Open attachments",
+    "SHOW_KEYBOARD": "Back to keyboard",
     "OPTIONS": {
       "PHOTOS": "Photos",
       "CAMERA": "Camera",
       "ATTACH_FILE": "Attach File",
       "MACROS": "Macros",
-      "WHATSAPP_TEMPLATES": "Whatsapp Templates"
+      "WHATSAPP_TEMPLATES": "Templates"
     }
   },
   "CONVERSATION_TEAMS": {

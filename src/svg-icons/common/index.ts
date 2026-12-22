@@ -58,3 +58,5 @@ export * from './PhoneOutline';
 export * from './Calendar';
 export * from './ChevronUpDown';
 export * from './NewChat';
+export * from './Keyboard';
+export * from './PaperPlane';

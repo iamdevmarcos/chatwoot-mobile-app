@@ -80,7 +80,7 @@ describe('CameraCaptureModal', () => {
     await act(async () => tree.unmount());
   });
 
-  it('takes a photo once the camera is ready', async () => {
+  it('sends the taken photo only after it is confirmed', async () => {
     const asset = { uri: 'file:///shot.jpg' };
     mockTakePicture.mockResolvedValue({ uri: 'file:///shot.jpg', width: 3, height: 4 });
     jest.mocked(assetFromPicture).mockResolvedValue(asset);
@@ -89,7 +89,21 @@ describe('CameraCaptureModal', () => {
     await act(async () => byId('camera-preview').props.onCameraReady());
     expect(byId('camera-shutter').props.disabled).toBe(false);
     await press('camera-shutter');
-    expect(onPicked).toHaveBeenCalledWith(asset);
+    expect(byId('camera-review')).toBeDefined();
+    expect(onPicked).not.toHaveBeenCalled();
+
+    await press('camera-retake');
+    expect(byId('camera-review')).toBeUndefined();
+    expect(onPicked).not.toHaveBeenCalled();
+
+    await press('camera-shutter');
+    const send = byId('camera-send').props.onPress;
+    await act(async () => {
+      send();
+      send();
+    });
+    expect(onPicked).toHaveBeenCalledTimes(1);
+    expect(onPicked).toHaveBeenCalledWith([asset]);
   });
 
   it('picks a recent photo with a single tap', async () => {
@@ -97,7 +111,15 @@ describe('CameraCaptureModal', () => {
     jest.mocked(assetFromRecentPhoto).mockResolvedValue(asset);
     await open({ camera: 'granted', photos: 'all' });
     await press('camera-recent-7');
-    expect(onPicked).toHaveBeenCalledWith(asset);
+    expect(onPicked).toHaveBeenCalledWith([asset]);
+  });
+
+  it('sends everything chosen in the full gallery', async () => {
+    const assets = [{ uri: 'file:///1.jpg' }, { uri: 'file:///2.jpg' }];
+    jest.mocked(pickFromGallery).mockResolvedValue(assets);
+    await open({ camera: 'granted', photos: 'all' });
+    await press('camera-gallery');
+    expect(onPicked).toHaveBeenCalledWith(assets);
   });
 
   it('stays open when the full gallery is cancelled', async () => {

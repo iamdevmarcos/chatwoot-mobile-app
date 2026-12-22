@@ -9,9 +9,12 @@ import {
 import { PERMISSIONS, request, RESULTS } from 'react-native-permissions';
 
 import { MAXIMUM_FILE_UPLOAD_SIZE, MAXIMUM_FILE_UPLOAD_SIZE_TWILIO_SMS_CHANNEL } from '@/constants';
+import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import type { Inbox } from '@/types/Inbox';
 import { findFileSize } from '@/utils/fileUtils';
 import { isATwilioSMSChannel } from '@/utils/inboxUtils';
+
+const UNKNOWN_FILE_TYPE = 'application/octet-stream';
 
 const LIBRARY_OPTIONS: ImageLibraryOptions = {
   mediaType: 'mixed',
@@ -42,6 +45,16 @@ export function assetWithinUploadLimit(
     return true;
   }
   return findFileSize(fileSize) <= limitMb;
+}
+
+export function attachmentFileFromAsset(asset: Asset): AttachmentFile {
+  const uri = asset.uri ?? '';
+  return {
+    uri,
+    type: asset.type ?? UNKNOWN_FILE_TYPE,
+    fileName: asset.fileName ?? uri.split('/').pop() ?? '',
+    fileSize: asset.fileSize,
+  };
 }
 
 export function filterValidMediaAssets(assets: Asset[]): Asset[] {

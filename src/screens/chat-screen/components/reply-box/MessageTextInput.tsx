@@ -233,28 +233,31 @@ export const MessageTextInput = ({
     };
   const renderMentionSuggestions = renderSuggestions(agents);
   const darkField =
-    tailwind.isDark && !isPrivateMessage && !composer && !(iosStyle && useLiquidGlass)
+    tailwind.isDark && !isPrivateMessage && !iosStyle
       ? { backgroundColor: chatPaperColor(true) }
       : null;
+
+  const fieldLayout = iosStyle
+    ? undefined
+    : LinearTransition.springify().mass(1).damping(15).stiffness(70);
 
   return (
     <LayoutAnimationConfig skipEntering={true}>
       <Animated.View
-        layout={LinearTransition.springify().mass(1).damping(15).stiffness(70)}
+        layout={fieldLayout}
         style={[
           composer
             ? tailwind.style('flex-1')
             : iosStyle
               ? [
                   tailwind.style(
-                    'flex-1 flex-row items-end rounded-[18px]',
+                    'flex-1 flex-row items-end rounded-[20px]',
                     useLiquidGlass
                       ? ''
                       : isPrivateMessage
                         ? 'bg-amber-100 border-[0.5px] border-amber-500'
                         : 'bg-white border-[0.5px] border-blackA-A6',
                   ),
-                  darkField,
                 ]
               : tailwind.style('flex-1 my-0.5'),
         ]}>
@@ -268,14 +271,14 @@ export const MessageTextInput = ({
                 ? withAlpha(tailwind.color('bg-amber-300') as string, 0.45)
                 : undefined
             }
-            style={[StyleSheet.absoluteFill, { borderRadius: 18 }]}
+            style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
           />
         ) : null}
         <MentionInput
           keyboardAppearance={tailwind.isDark ? 'dark' : 'light'}
           // @ts-expect-error MentionInput ref typing issue with forwardRef
           ref={textInputRef}
-          layout={LinearTransition.springify().mass(1).damping(15).stiffness(70)}
+          layout={fieldLayout}
           onChange={onChangeText}
           partTypes={[
             {
@@ -305,7 +308,7 @@ export const MessageTextInput = ({
                 ? [
                     tailwind.style(
                       'text-[17px] leading-[22px] font-inter-normal-20 text-gray-950',
-                      'pt-[7px] pb-[7px] pl-3.5 pr-1 min-h-9',
+                      'pt-[9px] pb-[9px] pl-4 pr-1 min-h-10',
                     ),
                     { maxHeight: COMPOSER_MAX_HEIGHT },
                   ]
@@ -341,7 +344,7 @@ export const MessageTextInput = ({
             onPress={onExpand}
             accessibilityRole="button"
             accessibilityLabel={i18n.t('CONVERSATION.EXPAND_REPLY')}
-            style={tailwind.style('h-9 w-[30px] items-center justify-center')}>
+            style={tailwind.style('h-10 w-[30px] items-center justify-center')}>
             <Icon size={20} icon={<ExpandComposeIcon />} />
           </Pressable>
         ) : null}
@@ -353,7 +356,7 @@ export const MessageTextInput = ({
             accessibilityState={{ selected: isPrivateMessage }}
             accessibilityLabel={i18n.t('CONVERSATION.PRIVATE_NOTE_SHORT')}
             accessibilityHint={i18n.t('CONVERSATION.PRIVATE_MSG_INPUT')}
-            style={tailwind.style('h-9 w-[34px] pr-1 items-center justify-center')}>
+            style={tailwind.style('h-10 w-[34px] pr-1 items-center justify-center')}>
             {isPrivateMessage ? (
               <Icon size={29} icon={<Locked plain />} />
             ) : (

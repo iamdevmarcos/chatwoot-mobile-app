@@ -38,38 +38,6 @@ export const photoIconEnterAnimation = () => {
   };
 };
 
-export const voiceNoteIconExitAnimation = () => {
-  'worklet';
-  const animations = {
-    opacity: withSpring(0, { damping: 20, stiffness: 180 }),
-    transform: [{ scale: withSpring(0.9, { damping: 20, stiffness: 180 }) }],
-  };
-  const initialValues = {
-    opacity: 1,
-    transform: [{ scale: 1 }],
-  };
-  return {
-    initialValues,
-    animations,
-  };
-};
-
-export const voiceNoteIconEnterAnimation = () => {
-  'worklet';
-  const animations = {
-    opacity: withSpring(1, { damping: 20, stiffness: 180 }),
-    transform: [{ scale: withSpring(1, { damping: 20, stiffness: 180 }) }],
-  };
-  const initialValues = {
-    opacity: 0,
-    transform: [{ scale: 0.9 }],
-  };
-  return {
-    initialValues,
-    animations,
-  };
-};
-
 export const sendIconExitAnimation = () => {
   'worklet';
   const animations = {

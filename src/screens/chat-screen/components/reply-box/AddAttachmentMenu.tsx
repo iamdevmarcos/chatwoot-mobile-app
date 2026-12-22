@@ -18,10 +18,14 @@ import {
   handleAttachFile,
   handleLaunchCamera,
   handleOpenPhotosLibrary,
-} from '../message-components/CommandOptionsMenu';
+  type OnMedia,
+} from './attachmentActions';
 import { renderItem, type MenuItemSpec } from './replyMenuItem';
 
-export const AddAttachmentMenu = ({ children }: PropsWithChildren) => {
+export const AddAttachmentMenu = ({
+  children,
+  onMedia,
+}: PropsWithChildren<{ onMedia: OnMedia }>) => {
   const dispatch = useAppDispatch();
   const haptic = useHaptic();
   const { whatsAppTemplatesSheetRef } = useRefsContext();
@@ -38,13 +42,13 @@ export const AddAttachmentMenu = ({ children }: PropsWithChildren) => {
       key: 'photos',
       title: i18n.t('CONVERSATION_ATTACHMENT.OPTIONS.PHOTOS'),
       icon: 'photo.on.rectangle',
-      onSelect: () => handleOpenPhotosLibrary(dispatch, uploadLimit),
+      onSelect: () => handleOpenPhotosLibrary(onMedia),
     },
     {
       key: 'camera',
       title: i18n.t('CONVERSATION_ATTACHMENT.OPTIONS.CAMERA'),
       icon: 'camera',
-      onSelect: () => handleLaunchCamera(dispatch, uploadLimit),
+      onSelect: () => handleLaunchCamera(onMedia),
     },
     {
       key: 'attach_file',

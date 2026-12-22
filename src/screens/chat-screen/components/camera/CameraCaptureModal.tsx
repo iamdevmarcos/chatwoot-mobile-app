@@ -1,6 +1,7 @@
 import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Modal, StyleSheet, Text, View } from 'react-native';
 import { type CameraType, CameraView } from 'expo-camera';
+import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import type { Asset } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,10 +23,11 @@ import { useRecentPhotos } from './useRecentPhotos';
 const PHOTO_QUALITY = 0.85;
 const ICON_SIZE = 24;
 const WHITE = '#FFFFFF';
+const INK = '#0C0C0C';
 
 type CaptureProps = {
   onClose: () => void;
-  onPicked: (asset: Asset) => void;
+  onPicked: (assets: Asset[]) => void;
 };
 
 const RoundButton = ({
@@ -65,11 +67,51 @@ const CameraNotice = ({ text, onOpenSettings }: { text: string; onOpenSettings?:
           accessibilityRole="button"
           onPress={onOpenSettings}
           style={styles.noticeAction}>
-          <Text style={tailwind.style('text-base font-inter-medium-24 text-black')}>
+          <Text style={[tailwind.style('text-base font-inter-medium-24'), styles.onGreen]}>
             {i18n.t('CAMERA_CAPTURE.OPEN_SETTINGS')}
           </Text>
         </ScalePressable>
       ) : null}
+    </View>
+  );
+};
+
+const PhotoReview = ({
+  photo,
+  onRetake,
+  onSend,
+}: {
+  photo: Asset;
+  onRetake: () => void;
+  onSend: () => void;
+}) => {
+  const tailwind = useTailwind();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      testID="camera-review"
+      style={[styles.review, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <Image source={{ uri: photo.uri }} contentFit="contain" style={styles.reviewPhoto} />
+      <View style={styles.reviewActions}>
+        <ScalePressable
+          testID="camera-retake"
+          accessibilityRole="button"
+          onPress={onRetake}
+          style={[styles.reviewButton, styles.retake]}>
+          <Text style={[tailwind.style('text-base font-inter-medium-24'), styles.white]}>
+            {i18n.t('CAMERA_CAPTURE.RETAKE')}
+          </Text>
+        </ScalePressable>
+        <ScalePressable
+          testID="camera-send"
+          accessibilityRole="button"
+          onPress={onSend}
+          style={[styles.reviewButton, styles.send]}>
+          <Text style={[tailwind.style('text-base font-inter-medium-24'), styles.onGreen]}>
+            {i18n.t('CAMERA_CAPTURE.SEND')}
+          </Text>
+        </ScalePressable>
+      </View>
     </View>
   );
 };
@@ -80,6 +122,8 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
   const cameraRef = useRef<CameraView>(null);
   const open = useRef(true);
   const working = useRef(false);
+  const delivered = useRef(false);
+  const [taken, setTaken] = useState<Asset | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -96,13 +140,23 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
     };
   }, []);
 
-  const deliver = async (produce: () => Promise<Asset | undefined>, failureKey: string) => {
+  const deliver = (assets: Asset[]) => {
+    if (delivered.current || assets.length === 0) return;
+    delivered.current = true;
+    onPicked(assets);
+  };
+
+  const run = async (
+    task: () => Promise<Asset[]>,
+    onAssets: (assets: Asset[]) => void,
+    failureKey: string,
+  ) => {
     if (working.current) return;
     working.current = true;
     setBusy(true);
     try {
-      const asset = await produce();
-      if (asset && open.current) onPicked(asset);
+      const assets = await task();
+      if (open.current) onAssets(assets);
     } catch {
       if (open.current) Alert.alert(i18n.t(failureKey));
     } finally {
@@ -116,21 +170,29 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
 
   const takePhoto = () => {
     haptic?.();
-    void deliver(async () => {
-      const picture = await cameraRef.current?.takePictureAsync({ quality: PHOTO_QUALITY });
-      if (!picture) throw new Error('capture-unavailable');
-      return assetFromPicture(picture);
-    }, 'CAMERA_CAPTURE.CAPTURE_FAILED');
+    void run(
+      async () => {
+        const picture = await cameraRef.current?.takePictureAsync({ quality: PHOTO_QUALITY });
+        if (!picture) throw new Error('capture-unavailable');
+        return [await assetFromPicture(picture)];
+      },
+      ([photo]) => setTaken(photo),
+      'CAMERA_CAPTURE.CAPTURE_FAILED',
+    );
   };
 
   const pickRecent = (photo: RecentPhoto) => {
     haptic?.();
     setPreparingId(photo.id);
-    void deliver(() => assetFromRecentPhoto(photo), 'CAMERA_CAPTURE.PHOTO_FAILED');
+    void run(
+      async () => [await assetFromRecentPhoto(photo)],
+      deliver,
+      'CAMERA_CAPTURE.PHOTO_FAILED',
+    );
   };
 
   const openGallery = () => {
-    void deliver(async () => (await pickFromGallery())[0], 'CAMERA_CAPTURE.PHOTO_FAILED');
+    void run(pickFromGallery, deliver, 'CAMERA_CAPTURE.PHOTO_FAILED');
   };
 
   const cameraOn = camera === 'granted' && !failed;
@@ -208,7 +270,7 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
             onPress={takePhoto}
             style={[styles.shutter, !cameraOn || !ready ? styles.dimmed : null]}>
             <View style={styles.shutterCore}>
-              {busy && !preparingId ? <ActivityIndicator color="#0C0C0C" /> : null}
+              {busy && !preparingId ? <ActivityIndicator color={INK} /> : null}
             </View>
           </ScalePressable>
           <RoundButton
@@ -220,6 +282,16 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
           />
         </View>
       </View>
+      {taken ? (
+        <PhotoReview
+          photo={taken}
+          onRetake={() => setTaken(null)}
+          onSend={() => {
+            haptic?.();
+            deliver([taken]);
+          }}
+        />
+      ) : null}
     </View>
   );
 };
@@ -242,6 +314,7 @@ export const CameraCaptureModal = ({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000000' },
   white: { color: WHITE },
+  onGreen: { color: INK },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -291,4 +364,16 @@ const styles = StyleSheet.create({
     backgroundColor: WHITE,
   },
   dimmed: { opacity: 0.4 },
+  review: { ...StyleSheet.absoluteFill, backgroundColor: '#000000' },
+  reviewPhoto: { flex: 1 },
+  reviewActions: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 16 },
+  reviewButton: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retake: { backgroundColor: 'rgba(255, 255, 255, 0.16)' },
+  send: { backgroundColor: '#70F250' },
 });

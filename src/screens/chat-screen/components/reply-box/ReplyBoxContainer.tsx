@@ -10,9 +10,7 @@ import Animated, {
   FadeIn,
   FadeOut,
   LinearTransition,
-  useDerivedValue,
   useAnimatedStyle,
-  withSpring,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -58,7 +56,7 @@ import { selectConversationById } from '@/store/conversation/conversationSelecto
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { conversationActions } from '@/store/conversation/conversationActions';
 
-import { AddCommandButton } from './buttons/AddCommandButton';
+import { AttachButton } from './buttons/AttachButton';
 import { SendMessageButton } from './buttons/SendMessageButton';
 import { MessageTextInput } from './MessageTextInput';
 import { QuoteReply } from './QuoteReply';
@@ -66,10 +64,8 @@ import { ReplyWarning } from './ReplyWarning';
 import { ReplyWindowClosed, ReplyWindowCountdown } from './ReplyWindowCountdown';
 import { CannedResponses } from './CannedResponses';
 import { AttachedMedia } from '../message-components/AttachedMedia';
-import {
-  CommandOptionsMenu,
-  validateFileAndSetAttachments,
-} from '../message-components/CommandOptionsMenu';
+import { AttachmentPanel, type AttachmentKey } from './AttachmentPanel';
+import { handleAttachFile, handleOpenPhotosLibrary, showFileSizeLimit } from './attachmentActions';
 import { CameraCaptureModal } from '../camera/CameraCaptureModal';
 import { AttachmentFile, SendMessagePayload } from '@/store/conversation/conversationTypes';
 import { TypingIndicator } from './TypingIndicator';
@@ -79,7 +75,11 @@ import { selectTypingUsersByConversationId } from '@/store/conversation/conversa
 import { Agent, CannedResponse, Conversation } from '@/types';
 import AnalyticsHelper from '@/utils/analyticsUtils';
 import { importPastedItems } from '@/utils/composerPaste';
-import { attachmentUploadLimit } from '@/utils/conversationMediaPicker';
+import {
+  assetWithinUploadLimit,
+  attachmentFileFromAsset,
+  attachmentUploadLimit,
+} from '@/utils/conversationMediaPicker';
 import { subscribeComposerPaste } from '@/utils/composerPasteNative';
 import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
@@ -96,7 +96,6 @@ import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
 import type { VoiceContainer } from '../audio-recorder/androidRecordPlan';
 import { CameraButton } from './buttons/CameraButton';
-import { VoiceRecordButton } from './buttons/VoiceRecordButton';
 import { ReplyGlassCircle } from './buttons/ReplyGlassCircle';
 import { ReplySendOrMicButton } from './buttons/ReplySendOrMicButton';
 import { AddAttachmentMenu } from './AddAttachmentMenu';
@@ -123,11 +122,6 @@ import type { Asset } from 'react-native-image-picker';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 
-const SHEET_APPEAR_SPRING_CONFIG = {
-  damping: 20,
-  stiffness: 120,
-};
-
 // TODO: Implement this
 // const globalConfig = {
 //   directUploadsEnabled: true,
@@ -150,7 +144,7 @@ const BottomSheetContent = () => {
   const dispatch = useAppDispatch();
   const { bottom } = useSafeAreaInsets();
   const { progress: keyboardProgress } = useReanimatedKeyboardAnimation();
-  const { messageListRef, whatsAppTemplatesSheetRef } = useRefsContext();
+  const { messageListRef, whatsAppTemplatesSheetRef, macrosListSheetRef } = useRefsContext();
 
   // Selectors
   const userId = useAppSelector(selectUserId);
@@ -166,6 +160,7 @@ const BottomSheetContent = () => {
     isAddMenuOptionSheetOpen,
     setAddMenuOptionSheetState,
     textInputRef,
+    isTextInputFocused,
     conversationId,
     isVoiceRecorderOpen,
     setIsVoiceRecorderOpen,
@@ -313,16 +308,15 @@ const BottomSheetContent = () => {
     }
   }, [canSendReply, opensOnCall, dispatch]);
 
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidHide', () => Keyboard.dismiss());
+    return () => subscription.remove();
+  }, []);
+
   // Clear quote state when switching conversations to prevent cross-conversation replies
   useEffect(() => {
     dispatch(setQuoteMessage(null));
   }, [conversationId, dispatch]);
-
-  const derivedAddMenuOptionStateValue = useDerivedValue<number>(() => {
-    return isAddMenuOptionSheetOpen
-      ? withSpring(1, SHEET_APPEAR_SPRING_CONFIG)
-      : withSpring(0, SHEET_APPEAR_SPRING_CONFIG);
-  });
 
   // The bottom inset gives way to the keyboard as it opens, since the keyboard height
   // already covers the home indicator or navigation bar.
@@ -336,7 +330,7 @@ const BottomSheetContent = () => {
   const handleShowAddMenuOption = () => {
     if (isAddMenuOptionSheetOpen) {
       hapticSelection?.();
-      setAddMenuOptionSheetState(false);
+      (textInputRef as React.RefObject<TextInput | null>).current?.focus();
     } else {
       Keyboard.dismiss();
       hapticSelection?.();
@@ -584,12 +578,45 @@ const BottomSheetContent = () => {
     setIsCameraOpen(true);
   };
 
-  const attachFromCamera = (asset: Asset) => {
-    setIsCameraOpen(false);
-    void validateFileAndSetAttachments(dispatch, asset, uploadLimit);
+  const isComposerEmpty = messageContent.length === 0 && attachmentsLength === 0;
+
+  const receiveMedia = (assets: Asset[]) => {
+    const accepted = assets.filter(asset => assetWithinUploadLimit(asset, uploadLimit));
+    if (accepted.length < assets.length) showFileSizeLimit(uploadLimit);
+    if (accepted.length === 0) return;
+    if (isComposer || !isComposerEmpty) {
+      dispatch(updateAttachments(accepted.slice(0, 1)));
+      return;
+    }
+    accepted.forEach(asset => {
+      AnalyticsHelper.track(CONVERSATION_EVENTS.SENT_MESSAGE);
+      sendMessage(getMessagePayload('', attachmentFileFromAsset(asset)));
+    });
   };
 
-  const isComposerEmpty = messageContent.length === 0 && attachmentsLength === 0;
+  const selectAttachment = (key: AttachmentKey) => {
+    if (key === 'camera') {
+      openCamera();
+      return;
+    }
+    hapticSelection?.();
+    setAddMenuOptionSheetState(false);
+    if (key === 'photos') void handleOpenPhotosLibrary(receiveMedia);
+    if (key === 'attach_file') void handleAttachFile(dispatch, uploadLimit);
+    if (key === 'whatsapp_templates') whatsAppTemplatesSheetRef.current?.present();
+    if (key === 'macros') openMacros();
+  };
+
+  const openMacros = () => {
+    if (splitView) splitView.openMacros();
+    else if (iosStyle) navigation.navigate('MacrosScreen', { conversationId });
+    else macrosListSheetRef.current?.present();
+  };
+
+  const sendFromCamera = (assets: Asset[]) => {
+    setIsCameraOpen(false);
+    receiveMedia(assets);
+  };
 
   const shouldShowCannedResponses = messageContent?.charAt(0) === '/';
 
@@ -700,7 +727,7 @@ const BottomSheetContent = () => {
           ) : (
             <>
               {shouldShowFileUpload && (
-                <AddAttachmentMenu>
+                <AddAttachmentMenu onMedia={receiveMedia}>
                   <ReplyGlassCircle>
                     <Icon icon={<AddIcon stroke={tailwind.color('text-gray-950')} />} size={22} />
                   </ReplyGlassCircle>
@@ -752,10 +779,7 @@ const BottomSheetContent = () => {
             : LinearTransition.springify().mass(1).damping(29).stiffness(140)
         }
         style={[
-          tailwind.style(
-            iosStyle ? 'pb-2' : 'pb-2 border-t-[1px] border-t-blackA-A3',
-            shouldShowReplyHeader && !iosStyle ? 'pt-0' : 'pt-2',
-          ),
+          tailwind.style('pb-2', shouldShowReplyHeader && !iosStyle ? 'pt-0' : 'pt-2'),
           { paddingRight: paneRightInset },
         ]}>
         {quoteMessage && !isPrivate && (
@@ -796,29 +820,12 @@ const BottomSheetContent = () => {
         ) : null}
         {!isVoiceRecorderOpen ? (
           <Animated.View
-            layout={
-              isCopilotActive
-                ? undefined
-                : LinearTransition.springify().mass(1).damping(15).stiffness(105)
-            }
             style={tailwind.style(
-              iosStyle
-                ? 'flex flex-row px-3 gap-2 items-end z-20 relative'
-                : 'flex flex-row px-1 items-end z-20 relative',
+              'flex flex-row px-3 items-end z-20 relative',
+              isCopilotActive && 'gap-2',
             )}>
-            {iosStyle && !isCopilotActive && attachmentsLength === 0 && shouldShowFileUpload && (
-              <AddAttachmentMenu>
-                <ReplyGlassCircle>
-                  <Icon icon={<AddIcon stroke={tailwind.color('text-gray-950')} />} size={22} />
-                </ReplyGlassCircle>
-              </AddAttachmentMenu>
-            )}
-            {!iosStyle && !isCopilotActive && attachmentsLength === 0 && shouldShowFileUpload && (
-              <AddCommandButton
-                onPress={handleShowAddMenuOption}
-                derivedAddMenuOptionStateValue={derivedAddMenuOptionStateValue}
-                glass={iosStyle}
-              />
+            {!isCopilotActive && attachmentsLength === 0 && shouldShowFileUpload && (
+              <AttachButton open={isAddMenuOptionSheetOpen} onPress={handleShowAddMenuOption} />
             )}
             {isCopilotActive ? (
               <>
@@ -833,18 +840,21 @@ const BottomSheetContent = () => {
                   disabled={isGenerating || copilotFollowUpText.trim().length === 0}
                 />
               </>
-            ) : iosStyle ? (
+            ) : (
               <>
                 <MessageTextInput
                   iosStyle
-                  onExpand={inbox && isAnEmailChannel(inbox) ? openComposer : undefined}
+                  onExpand={iosStyle && inbox && isAnEmailChannel(inbox) ? openComposer : undefined}
                   maxLength={maxLength()}
                   replyEditorMode={replyEditorMode}
                   agents={agents as Agent[]}
                   messageContent={messageContent}
                 />
-                {isComposerEmpty && shouldShowFileUpload ? (
-                  <CameraButton glass onPress={openCamera} />
+                {shouldShowFileUpload ? (
+                  <CameraButton
+                    visible={isComposerEmpty && !isTextInputFocused}
+                    onPress={openCamera}
+                  />
                 ) : null}
                 <ReplySendOrMicButton
                   showSend={!isComposerEmpty}
@@ -852,24 +862,6 @@ const BottomSheetContent = () => {
                   onSend={() => confirmOnSendReply(null)}
                   onMic={onPressVoiceRecordIcon}
                 />
-              </>
-            ) : (
-              <>
-                <View style={tailwind.style('flex-1 flex-row items-end')}>
-                  <MessageTextInput
-                    maxLength={maxLength()}
-                    replyEditorMode={replyEditorMode}
-                    agents={agents as Agent[]}
-                    messageContent={messageContent}
-                  />
-                </View>
-                {!isComposerEmpty && <SendMessageButton onPress={() => confirmOnSendReply(null)} />}
-                {isComposerEmpty && shouldShowFileUpload ? (
-                  <>
-                    <CameraButton onPress={openCamera} />
-                    <VoiceRecordButton onPress={onPressVoiceRecordIcon} />
-                  </>
-                ) : null}
               </>
             )}
             {isCopilotMenuOpen && (
@@ -884,17 +876,19 @@ const BottomSheetContent = () => {
         ) : null}
       </Animated.View>
 
-      {!isCopilotActive && isAddMenuOptionSheetOpen ? (
-        <CommandOptionsMenu />
-      ) : !isCopilotActive && attachmentsLength > 0 ? (
-        <AttachedMedia />
-      ) : null}
+      {!isCopilotActive && attachmentsLength > 0 ? <AttachedMedia /> : null}
+      <AttachmentPanel
+        open={isAddMenuOptionSheetOpen && !isCopilotActive}
+        showTemplates={!!inbox && isAWhatsAppChannel(inbox)}
+        keyboardOpening={isTextInputFocused}
+        onSelect={selectAttachment}
+      />
 
       <ToneSelectionSheet ref={toneSelectionSheetRef} onSelectTone={handleToneSelected} />
       <CameraCaptureModal
         visible={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
-        onPicked={attachFromCamera}
+        onPicked={sendFromCamera}
       />
     </AnimatedKeyboardStickyView>
   );
