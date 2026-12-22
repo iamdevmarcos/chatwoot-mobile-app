@@ -56,6 +56,8 @@ import {
   NewConversationButton,
   NewConversationModal,
 } from '@/screens/chats/new-conversation/NewConversationModal';
+import { MyDay } from '@/screens/my-day/MyDay';
+import { MY_DAY_LIST_INSET } from '@/screens/my-day/components/MyDayButton';
 import { ConversationRowContainer } from '@/screens/chats/ConversationRowContainer';
 import { ConversationFiltersSheet } from '@/screens/chats/ConversationFiltersSheet';
 import type { ListFilterDraft } from '@/screens/chats/ConversationFiltersSheet';
@@ -112,6 +114,8 @@ const ACTION_SIZE = 36;
 const HEADER_GAP_TOP = 8;
 const SWITCHER_MIN_HEIGHT = 44;
 const SEARCH_END_THRESHOLD = 0.5;
+const LIST_BOTTOM_GAP = 12;
+const MY_DAY_COMPACT_OFFSET = 40;
 const NO_ROWS: Conversation[] = [];
 
 type AccountScope = { accountId: number | undefined; scope: ConversationScope };
@@ -369,6 +373,8 @@ const ChatsHomeScreen = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
   const [isFlashListReady, setFlashListReady] = useState(false);
+  const [myDayShown, setMyDayShown] = useState(false);
+  const [myDayCompact, setMyDayCompact] = useState(false);
   const contextMenuSheetRef = useRef<SheetRef>(null);
   const [contextMenuConversationId, setContextMenuConversationId] = useState<number | null>(null);
 
@@ -461,6 +467,10 @@ const ChatsHomeScreen = () => {
     await dispatch(clearAssignableAgents());
     fetchConversations(1);
   }, [dispatch, fetchConversations]);
+
+  const onListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setMyDayCompact(event.nativeEvent.contentOffset.y > MY_DAY_COMPACT_OFFSET);
+  }, []);
 
   const loadNextPage = useCallback(() => {
     const shouldLoadMore =
@@ -707,7 +717,7 @@ const ChatsHomeScreen = () => {
           keyExtractor={item => String(item.id)}
           ListHeaderComponent={listHeader}
           onScrollBeginDrag={onScrollBeginDrag}
-          onScroll={searching ? onSearchScroll : undefined}
+          onScroll={searching ? onSearchScroll : onListScroll}
           onEndReached={searching ? undefined : loadNextPage}
           onEndReachedThreshold={0.5}
           keyboardShouldPersistTaps="handled"
@@ -724,9 +734,10 @@ const ChatsHomeScreen = () => {
           ListFooterComponent={showLoading || searching ? null : listFooter}
           contentContainerStyle={{
             flexGrow: 1,
-            paddingBottom: 12,
+            paddingBottom: myDayShown ? MY_DAY_LIST_INSET : LIST_BOTTOM_GAP,
           }}
         />
+        <MyDay hidden={searching} compact={myDayCompact} onShownChange={setMyDayShown} />
       </View>
 
       <ChatsScopeSheet

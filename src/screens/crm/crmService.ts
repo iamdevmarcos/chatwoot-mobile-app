@@ -57,7 +57,7 @@ const camel = (value: unknown) =>
     : {};
 
 const fail = (error: unknown, fallback: string): never => {
-  throw new Error(readApiError(error, fallback));
+  throw new Error(readApiError(error, fallback), { cause: error });
 };
 
 export const isCanceledRequest = (error: unknown) =>

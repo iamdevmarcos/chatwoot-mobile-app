@@ -1,17 +1,14 @@
 import React, { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
+import { Pressable, Text, View } from 'react-native';
 
 import { useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
-import { contactPhotoUri } from '@/screens/chats/new-conversation/newConversationModel';
 import { FilterChannelIcon } from '@/screens/chats/FilterChannelIcon';
+import { PersonAvatar, useContactThumbnail } from '@/screens/chats/PersonAvatar';
 import { ChevronRightIcon } from '@/screens/crm/components/crmIcons';
 import { CRM_TONES } from '@/screens/crm/components/crmUi';
-import { OpportunityAvatar } from '@/screens/crm/components/OpportunityParts';
 import { HighlightedText } from '@/screens/search/components/shared/HighlightedText';
-import { selectContactById } from '@/store/contact/contactSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { useTailwind } from '@/theme/useTailwind';
 import type { Channel, Contact, Conversation, Message } from '@/types';
@@ -40,41 +37,6 @@ const senderPhoto = ({ sender }: Message) => {
     avatarUrl?: string | null;
   };
   return thumbnail || avatarUrl;
-};
-
-const ResultAvatar = ({
-  name,
-  seed,
-  thumbnail,
-}: {
-  name: string;
-  seed: number;
-  thumbnail?: string | null;
-}) => {
-  const tailwind = useTailwind();
-  const installationUrl = useAppSelector(state => state.settings.installationUrl);
-  const uri = contactPhotoUri(thumbnail, installationUrl);
-  return (
-    <View style={tailwind.style('rounded-full overflow-hidden')}>
-      <OpportunityAvatar name={name} seed={seed} size={AVATAR_SIZE} />
-      {uri ? (
-        <Image
-          testID="search-result-photo"
-          source={{ uri }}
-          recyclingKey={uri}
-          contentFit="cover"
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
-    </View>
-  );
-};
-
-const useContactThumbnail = (contact?: Pick<Contact, 'id' | 'thumbnail'> | null) => {
-  const stored = useAppSelector(state =>
-    contact ? selectContactById(state, contact.id)?.thumbnail : null,
-  );
-  return contact?.thumbnail || stored;
 };
 
 const ResultRow = ({
@@ -108,7 +70,7 @@ const ResultRow = ({
         { backgroundColor: pressed ? palette.pressed : 'transparent' },
       ]}>
       <View style={tailwind.style('py-3 mr-3')}>
-        <ResultAvatar name={name} seed={seed} thumbnail={thumbnail} />
+        <PersonAvatar name={name} seed={seed} size={AVATAR_SIZE} thumbnail={thumbnail} />
       </View>
       <View
         style={[

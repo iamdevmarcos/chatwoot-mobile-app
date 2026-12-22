@@ -40,7 +40,7 @@ const photosOf = (element: React.ReactElement) => {
     renderer = TestRenderer.create(element);
   });
   return renderer.root
-    .findAllByProps({ testID: 'search-result-photo' })
+    .findAllByProps({ testID: 'person-photo' })
     .map(photo => photo.props.source.uri);
 };
 
