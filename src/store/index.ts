@@ -21,6 +21,7 @@ import {
   ROOT_PERSIST_KEY,
   ROOT_PERSIST_VERSION,
   SESSION_SLICES,
+  TRANSIENT_SLICES,
   withoutSessionSlices,
 } from './persistConfig';
 
@@ -33,7 +34,7 @@ const persistConfig = {
   key: ROOT_PERSIST_KEY,
   version: ROOT_PERSIST_VERSION,
   storage: AsyncStorage,
-  blacklist: ['calls', ...SESSION_SLICES],
+  blacklist: [...TRANSIENT_SLICES, ...SESSION_SLICES],
   getStoredState: getRootStoredState,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   migrate: async (state: any) => {

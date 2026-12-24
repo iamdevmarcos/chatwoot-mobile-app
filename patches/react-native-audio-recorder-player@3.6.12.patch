@@ -1,7 +1,23 @@
 diff --git a/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt b/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
-index aafe3e273778fceacc947a69a442b18ce698402c..bf6454fa10f24167b7dfe2f1b3647295c5e5bc8e 100644
+index aafe3e273778fceacc947a69a442b18ce698402c..531e54f20dde5e9bee6e268faaa4602672966b92 100644
 --- a/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
 +++ b/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
+@@ -14,7 +14,6 @@ import androidx.core.app.ActivityCompat
+ import com.facebook.react.bridge.*
+ import com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter
+ import com.facebook.react.modules.core.PermissionListener
+-import java.io.IOException
+ import java.util.*
+ import kotlin.math.log10
+ 
+@@ -24,6 +23,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+     private var _meteringEnabled = false
+     private var mediaRecorder: MediaRecorder? = null
+     private var mediaPlayer: MediaPlayer? = null
++    private var pendingPlay: Promise? = null
+     private var recorderRunnable: Runnable? = null
+     private var mTask: TimerTask? = null
+     private var mTimer: Timer? = null
 @@ -44,13 +44,13 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
                  if (Build.VERSION.SDK_INT < 29 &&
                          (ActivityCompat.checkSelfPermission(reactContext, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
@@ -18,7 +34,56 @@ index aafe3e273778fceacc947a69a442b18ce698402c..bf6454fa10f24167b7dfe2f1b3647295
                      promise.reject("No permission granted.", "Try again after adding permission.")
                      return
                  }
-@@ -252,7 +252,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -197,6 +197,8 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             promise.resolve("file:///$audioFileURL")
+         } catch (stopException: RuntimeException) {
+             stopException.message?.let { Log.d(tag,"" + it) }
++            mediaRecorder?.release()
++            mediaRecorder = null
+             promise.reject("stopRecord", stopException.message)
+         }
+     }
+@@ -223,8 +225,30 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+         promise.resolve("setPlaybackSpeed")
+     }
+ 
++    private fun releasePlayer() {
++        mTimer?.cancel()
++        mTimer = null
++        val player = mediaPlayer
++        mediaPlayer = null
++        player?.setOnPreparedListener(null)
++        player?.setOnCompletionListener(null)
++        player?.setOnErrorListener(null)
++        player?.release()
++    }
++
++    private fun rejectPendingPlay(message: String?) {
++        val pending = pendingPlay
++        pendingPlay = null
++        pending?.reject("startPlay", message)
++    }
++
+     @ReactMethod
+     fun startPlayer(path: String, httpHeaders: ReadableMap?, promise: Promise) {
++        if (pendingPlay != null) {
++            promise.reject("startPlay", "Player is already preparing. Stop it first.")
++            return
++        }
++
+         if (mediaPlayer != null) {
+             val isPaused = !mediaPlayer!!.isPlaying && mediaPlayer!!.currentPosition > 1
+ 
+@@ -241,6 +265,8 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             mediaPlayer = MediaPlayer()
+         }
+ 
++        pendingPlay = promise
++
+         try {
+             if ((path == "DEFAULT")) {
+                 mediaPlayer!!.setDataSource("${reactContext.cacheDir}/$defaultFileName")
+@@ -252,7 +278,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
                          val key = iterator.nextKey()
                          headers.put(key, httpHeaders.getString(key))
                      }
@@ -27,3 +92,98 @@ index aafe3e273778fceacc947a69a442b18ce698402c..bf6454fa10f24167b7dfe2f1b3647295
                  } else {
                      mediaPlayer!!.setDataSource(path)
                  }
+@@ -260,6 +286,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+ 
+             mediaPlayer!!.setOnPreparedListener { mp ->
+                 Log.d(tag, "Mediaplayer prepared and start")
++                pendingPlay = null
+                 mp.start()
+                 /**
+                  * Set timer task to send event to RN.
+@@ -301,25 +328,27 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+                  * Reset player.
+                  */
+                 Log.d(tag, "Plays completed.")
+-                mTimer?.cancel()
+-                mp.stop()
+-                mp.reset()
+-                mp.release()
+-                mediaPlayer = null
++                releasePlayer()
++            }
++
++            mediaPlayer!!.setOnErrorListener { _, what, extra ->
++                Log.e(tag, "Mediaplayer error: $what, $extra")
++                releasePlayer()
++                rejectPendingPlay("Playback failed ($what, $extra)")
++                true
+             }
+ 
+-            mediaPlayer!!.prepare()
+-        } catch (e: IOException) {
+-            Log.e(tag, "startPlay() io exception")
+-            promise.reject("startPlay", e.message)
+-        } catch (e: NullPointerException) {
+-            Log.e(tag, "startPlay() null exception")
++            mediaPlayer!!.prepareAsync()
++        } catch (e: Exception) {
++            Log.e(tag, "startPlay() exception", e)
++            releasePlayer()
++            rejectPendingPlay(e.message)
+         }
+     }
+ 
+     @ReactMethod
+     fun resumePlayer(promise: Promise) {
+-        if (mediaPlayer == null) {
++        if (mediaPlayer == null || pendingPlay != null) {
+             promise.reject("resume", "Mediaplayer is null on resume.")
+             return
+         }
+@@ -341,7 +370,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+ 
+     @ReactMethod
+     fun pausePlayer(promise: Promise) {
+-        if (mediaPlayer == null) {
++        if (mediaPlayer == null || pendingPlay != null) {
+             promise.reject("pausePlay", "Mediaplayer is null on pause.")
+             return
+         }
+@@ -357,7 +386,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+ 
+     @ReactMethod
+     fun seekToPlayer(time: Double, promise: Promise) {
+-        if (mediaPlayer == null) {
++        if (mediaPlayer == null || pendingPlay != null) {
+             promise.reject("seekTo", "Mediaplayer is null on seek.")
+             return
+         }
+@@ -376,25 +405,14 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+ 
+     @ReactMethod
+     fun stopPlayer(promise: Promise) {
+-        if (mTimer != null) {
+-            mTimer!!.cancel()
+-        }
+-
+         if (mediaPlayer == null) {
+             promise.resolve("Already stopped player")
+             return
+         }
+ 
+-        try {
+-            mediaPlayer!!.stop()
+-            mediaPlayer!!.reset()
+-            mediaPlayer!!.release()
+-            mediaPlayer = null
+-            promise.resolve("stopped player")
+-        } catch (e: Exception) {
+-            Log.e(tag, "stopPlay exception: " + e.message)
+-            promise.reject("stopPlay", e.message)
+-        }
++        releasePlayer()
++        rejectPendingPlay("Playback was stopped before it started")
++        promise.resolve("stopped player")
+     }
+ 
+     @ReactMethod

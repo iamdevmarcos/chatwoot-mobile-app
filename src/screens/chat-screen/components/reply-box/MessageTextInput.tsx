@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { withAlpha } from '@/theme/withAlpha';
-import React, { ReactNode, useCallback, useEffect, useMemo } from 'react';
+import React, { ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { BlurEvent, FocusEvent, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import Animated, {
   LayoutAnimationConfig,
@@ -31,6 +31,7 @@ import { createTypingIndicator } from '@chatwoot/utils';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { MentionUser } from './MentionUser';
 import { Agent } from '@/types';
+import type { TextRange } from '@/utils/whatsAppFormat';
 
 type MessageTextInputProps = {
   maxLength: number;
@@ -40,6 +41,8 @@ type MessageTextInputProps = {
   iosStyle?: boolean;
   onExpand?: () => void;
   composer?: boolean;
+  onSelectText?: (range: TextRange | null) => void;
+  formattedSelection?: TextRange | null;
 };
 type AgentSuggestion = Omit<Agent, 'id'> & Suggestion;
 
@@ -79,6 +82,7 @@ export const Locked = ({ plain = false }: { plain?: boolean }) => {
 };
 const TYPING_INDICATOR_IDLE_TIME = 4000;
 const COMPOSER_MAX_HEIGHT = 112;
+const SELECTION_RESTORE_DELAY_MS = 60;
 const useLiquidGlass = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 // eslint-disable-next-line no-empty-pattern
@@ -89,6 +93,8 @@ export const MessageTextInput = ({
   iosStyle = false,
   onExpand,
   composer = false,
+  onSelectText,
+  formattedSelection,
 }: MessageTextInputProps) => {
   const tailwind = useTailwind();
   const dispatch = useAppDispatch();
@@ -173,6 +179,20 @@ export const MessageTextInput = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteMessage]);
+
+  const isRestoringSelection = useRef(false);
+
+  useEffect(() => {
+    if (!formattedSelection) return;
+    const { start, end } = formattedSelection;
+    isRestoringSelection.current = true;
+    const timer = setTimeout(() => {
+      isRestoringSelection.current = false;
+      // @ts-expect-error TextInput ref setSelection method may not be properly typed
+      textInputRef?.current?.setSelection(start, end);
+    }, SELECTION_RESTORE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [formattedSelection, textInputRef]);
 
   const handleOnBlur = useCallback(
     (_args: BlurEvent) => {
@@ -337,6 +357,11 @@ export const MessageTextInput = ({
           underlineColorAndroid="transparent"
           onFocus={handleOnFocus}
           onBlur={handleOnBlur}
+          onSelectionChange={event => {
+            if (isRestoringSelection.current) return;
+            const { start, end } = event.nativeEvent.selection;
+            onSelectText?.(end > start ? { start, end } : null);
+          }}
         />
         {iosStyle && !composer && onExpand ? (
           <Pressable

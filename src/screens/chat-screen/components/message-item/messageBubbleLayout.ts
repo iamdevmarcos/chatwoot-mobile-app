@@ -1,3 +1,4 @@
+import type { Message } from '@/types';
 import { MESSAGE_TYPES, ORIENTATION, SENDER_TYPES } from '@/constants';
 
 export type MessageMetaLayout = 'inline' | 'overlay' | 'embedded' | 'row';
@@ -196,3 +197,20 @@ export const lastTextGroupKey = (node?: MarkdownTreeNode): string | null => {
   walk(node);
   return found;
 };
+
+type MessageSender = Pick<Message, 'messageType' | 'sender' | 'senderId' | 'senderType'>;
+
+const senderTypeOf = ({ sender, senderType }: MessageSender) =>
+  (senderType ?? sender?.type)?.toLowerCase();
+
+export function sentBySamePerson(first: MessageSender, second: MessageSender): boolean {
+  const firstId = first.senderId ?? first.sender?.id;
+  const firstType = senderTypeOf(first);
+  const secondType = senderTypeOf(second);
+  return (
+    !!firstId &&
+    firstId === (second.senderId ?? second.sender?.id) &&
+    first.messageType === second.messageType &&
+    (!firstType || !secondType || firstType === secondType)
+  );
+}

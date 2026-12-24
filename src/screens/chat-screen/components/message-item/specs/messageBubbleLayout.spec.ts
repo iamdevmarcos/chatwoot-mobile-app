@@ -9,6 +9,7 @@ import {
   messageMetaSpacer,
   resolveMessageMetaLayout,
   messageSideChanged,
+  sentBySamePerson,
   resolveMessageOrientation,
   showsSenderFooter,
 } from '../messageBubbleLayout';
@@ -299,5 +300,18 @@ describe('HIDDEN_META_SPACER_COLOR', () => {
   it('is not the zero color that nested Android text reads as unset and inherits', () => {
     expect(processColor('transparent')).toBe(0);
     expect(processColor(HIDDEN_META_SPACER_COLOR)).not.toBe(0);
+  });
+});
+
+describe('sentBySamePerson', () => {
+  const agentMessage = { messageType: 1 as const, senderId: 7, senderType: 'User' };
+
+  it('matches consecutive messages from one sender', () => {
+    expect(sentBySamePerson(agentMessage, { ...agentMessage, senderType: 'user' })).toBe(true);
+  });
+
+  it('separates a bot from an agent with the same id, and unknown senders', () => {
+    expect(sentBySamePerson(agentMessage, { ...agentMessage, senderType: 'AgentBot' })).toBe(false);
+    expect(sentBySamePerson({ messageType: 1 }, { messageType: 1 })).toBe(false);
   });
 });

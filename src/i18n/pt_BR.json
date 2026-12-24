@@ -211,7 +211,18 @@
     "DELETE_MESSAGE_SUB_TITLE": "Esta ação não pode ser desfeita.",
     "COPY_MESSAGE": "Mensagem copiada para área de transferência",
     "STORY_NOT_AVAILABLE": "Esta história não está mais disponível",
+    "WHATSAPP_FORMAT": {
+      "BOLD": "Negrito (**texto**)",
+      "ITALIC": "Itálico (_texto_)",
+      "STRIKETHROUGH": "Tachado (~~texto~~)",
+      "CODE": "Código inline (`texto`)",
+      "ORDERED_LIST": "Lista numerada",
+      "UNORDERED_LIST": "Lista com marcadores",
+      "QUOTE": "Citação (> texto)"
+    },
     "VOICE_NOTE": {
+      "SLIDE_TO_CANCEL": "Deslize para cancelar",
+      "HOLD_HINT": "Segure para gravar e solte para enviar",
       "RECORDING": "Gravando",
       "CANCEL": "Cancelar gravação",
       "PAUSE": "Pausar gravação",

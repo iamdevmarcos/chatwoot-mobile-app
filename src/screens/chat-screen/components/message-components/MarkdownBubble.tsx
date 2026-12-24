@@ -1,6 +1,6 @@
 import { useTailwind, ThemeTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { StyleSheet, Text, Pressable, View } from 'react-native';
+import { Platform, StyleSheet, Text, Pressable, View } from 'react-native';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 import { openURL } from '@/utils/urlUtils';
 import { expandTabs } from '@/utils/expandTabs';
@@ -24,6 +24,9 @@ type MarkdownBubbleProps = {
   metaSpacer?: string;
   metaSpacerSingleLine?: string;
 };
+
+const MESSAGE_FONT_SIZE = 16;
+const MESSAGE_LINE_HEIGHT = 22;
 
 const spacerStyle = {
   color: HIDDEN_META_SPACER_COLOR,
@@ -55,9 +58,9 @@ const buildStyles = (variant: string, tailwind: ThemeTailwind) => {
       rowGap: 6,
     },
     text: {
-      fontSize: 16,
+      fontSize: MESSAGE_FONT_SIZE,
       letterSpacing: -0.2,
-      lineHeight: 22,
+      lineHeight: MESSAGE_LINE_HEIGHT,
       ...textStyle,
     },
     strong: {
@@ -84,18 +87,22 @@ const buildStyles = (variant: string, tailwind: ThemeTailwind) => {
     list_item: {
       flexDirection: 'row',
       justifyContent: 'flex-start',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       ...textStyle,
     },
     bullet_list_icon: {
       marginLeft: 0,
       marginRight: 8,
+      fontSize: MESSAGE_FONT_SIZE,
+      lineHeight: MESSAGE_LINE_HEIGHT,
       ...appFont('Inter-600-20'),
       ...textStyle,
     },
     ordered_list_icon: {
       marginLeft: 0,
       marginRight: 8,
+      fontSize: MESSAGE_FONT_SIZE,
+      lineHeight: MESSAGE_LINE_HEIGHT,
       ...appFont('Inter-600-20'),
       ...textStyle,
     },
@@ -121,6 +128,35 @@ const getStyles = (variant: string, tailwind: ThemeTailwind) => {
   return styles;
 };
 
+const boldItalicStyle = {
+  fontFamily: Platform.select({ android: 'sans-serif', default: 'System' }),
+  fontWeight: '700',
+} as const;
+
+const textRules = {
+  text: (
+    node: MarkdownTreeNode & { content?: string },
+    _children: React.ReactNode,
+    parent: MarkdownTreeNode[],
+    styles: { text?: object },
+    inheritedStyles: object = {},
+  ) => {
+    const isInside = (type: string) => parent.some(ancestor => ancestor.type === type);
+
+    return (
+      <Text
+        key={node.key}
+        style={[
+          inheritedStyles,
+          styles.text,
+          isInside('strong') && isInside('em') ? boldItalicStyle : undefined,
+        ]}>
+        {node.content}
+      </Text>
+    );
+  },
+};
+
 export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
   const tailwind = useTailwind();
   const { variant, metaSpacer, metaSpacerSingleLine } = props;
@@ -136,10 +172,11 @@ export const MarkdownBubble = React.memo((props: MarkdownBubbleProps) => {
   const activeSpacer = compact || !metaSpacerSingleLine ? metaSpacer : metaSpacerSingleLine;
   const rules = React.useMemo(() => {
     if (!activeSpacer) {
-      return undefined;
+      return textRules;
     }
 
     return {
+      ...textRules,
       textgroup: (
         node: MarkdownTreeNode,
         children: React.ReactNode,

@@ -21,9 +21,10 @@ import {
   resumePlayer,
   seekTo,
   startPlayer,
-  stopPlayer,
+  stopPlayerFor,
   type Callback,
 } from '../audio-recorder';
+import * as Sentry from '@sentry/react-native';
 import { useDispatch } from 'react-redux';
 import { useAppSelector } from '@/hooks';
 import { preparePlayableAudio } from '@/utils/audioConverter';
@@ -70,7 +71,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   const [isSoundLoading, setIsSoundLoading] = useState(false);
   const [isAudioPlaying, setAudioPlaying] = useState(false);
   const [convertedAudioSrc, setConvertedAudioSrc] = useState(audioSrc);
-  const [hasConversionFailed, setHasConversionFailed] = useState(false);
+  const [hasPlaybackFailed, setHasPlaybackFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
 
   const dispatch = useDispatch();
@@ -124,7 +125,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
       holdProgress.current = false;
       currentPosition.value = playBackData.currentPosition;
       totalDuration.value = playBackData.duration;
-      if (playBackData.duration > 0 && playBackData.currentPosition === playBackData.duration) {
+      if (status === AudioStatus.STOPPED) {
         currentPosition.value = 0;
         setAudioPlaying(false);
         dispatch(setCurrentPlayingAudioSrc(''));
@@ -141,7 +142,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     const prepareAudio = async () => {
       // Every run starts from the incoming source with no loading or failure state.
       setIsSoundLoading(false);
-      setHasConversionFailed(false);
+      setHasPlaybackFailed(false);
       setConvertedAudioSrc(audioSrc);
       // Sources the metadata marks as natively playable skip the download.
       // Ogg/WebM and unidentified sources go through preparePlayableAudio.
@@ -157,7 +158,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
       } catch {
         // preparePlayableAudio reports to Sentry already.
         if (active) {
-          setHasConversionFailed(true);
+          setHasPlaybackFailed(true);
         }
       } finally {
         if (active) {
@@ -172,31 +173,49 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     };
   }, [audioSrc, contentType, extension, retryCount]);
 
+  const reportFailure = useCallback((error: unknown) => {
+    Sentry.captureException(error);
+    setAudioPlaying(false);
+    setHasPlaybackFailed(true);
+  }, []);
+
+  const beginPlayback = useCallback(
+    async (from = 0) => {
+      setIsSoundLoading(true);
+      try {
+        const started = await startPlayer(convertedAudioSrc, audioPlayBackStatus, from);
+        if (!started) return;
+        setAudioPlaying(true);
+        dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
+      } catch (error) {
+        reportFailure(error);
+      } finally {
+        setIsSoundLoading(false);
+      }
+    },
+    [audioPlayBackStatus, convertedAudioSrc, dispatch, reportFailure],
+  );
+
   const togglePlayback = useCallback(() => {
     if (convertedAudioSrc === currentPlayingAudioSrc) {
       if (isAudioPlaying) {
-        pausePlayer();
+        pausePlayer().catch(reportFailure);
       } else {
-        resumePlayer();
+        resumePlayer().catch(reportFailure);
       }
       setAudioPlaying(!isAudioPlaying);
     } else {
-      setIsSoundLoading(true);
-      startPlayer(convertedAudioSrc, audioPlayBackStatus).then(() => {
-        setIsSoundLoading(false);
-        setAudioPlaying(true);
-        dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
-      });
+      void beginPlayback();
     }
-  }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying, dispatch, audioPlayBackStatus]);
+  }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying, beginPlayback, reportFailure]);
 
   const beginScrub = useCallback(() => {
     holdProgress.current = true;
     resumeAfterScrub.current = currentPlayingAudioSrc === convertedAudioSrc && isAudioPlaying;
     if (resumeAfterScrub.current) {
-      pausePlayer();
+      pausePlayer().catch(reportFailure);
     }
-  }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying]);
+  }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying, reportFailure]);
 
   const cancelScrub = useCallback(() => {
     if (pendingSeek.current !== null) return;
@@ -221,23 +240,9 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
           return;
         }
       }
-      setIsSoundLoading(true);
-      try {
-        await startPlayer(convertedAudioSrc, audioPlayBackStatus, manualSeekPosition);
-        setAudioPlaying(true);
-        dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
-      } finally {
-        setIsSoundLoading(false);
-      }
+      await beginPlayback(manualSeekPosition);
     },
-    [
-      armSeekGuard,
-      audioPlayBackStatus,
-      convertedAudioSrc,
-      currentPlayingAudioSrc,
-      currentPosition,
-      dispatch,
-    ],
+    [armSeekGuard, beginPlayback, convertedAudioSrc, currentPlayingAudioSrc, currentPosition],
   );
 
   const isCurrentAudioSrcPlaying = useMemo(
@@ -255,14 +260,13 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   useEffect(() => {
     return () => {
       clearSeekGuard();
-      stopPlayer()
-        .then()
-        .finally(() => {
-          setAudioPlaying(false);
-          dispatch(setCurrentPlayingAudioSrc(''));
-        });
+      void stopPlayerFor(convertedAudioSrc).then(stopped => {
+        if (!stopped) return;
+        setAudioPlaying(false);
+        dispatch(setCurrentPlayingAudioSrc(''));
+      });
     };
-  }, [clearSeekGuard, dispatch]);
+  }, [clearSeekGuard, convertedAudioSrc, dispatch]);
 
   const waveformProps = useMemo(
     () => ({
@@ -280,7 +284,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     [audioSrc, controls, manualSeekTo, beginScrub, cancelScrub, currentPosition, totalDuration],
   );
 
-  if (hasConversionFailed) {
+  if (hasPlaybackFailed) {
     const failureColor = controls.failureColor;
     // Tapping the failure row runs the preparation again.
     return (

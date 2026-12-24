@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, View } from 'react-native';
+import React, { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, Text, View } from 'react-native';
 import AudioRecorderPlayer, {
   AudioEncoderAndroidType,
   AudioSourceAndroidType,
@@ -10,6 +10,7 @@ import AudioRecorderPlayer, {
   RecordBackType,
 } from 'react-native-audio-recorder-player';
 import Animated, {
+  type SharedValue,
   SlideInDown,
   SlideOutDown,
   useAnimatedStyle,
@@ -33,6 +34,7 @@ import { convertAacToWav } from '@/utils/audioConverter';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import i18n from '@/i18n';
 import { useHaptic } from '@/utils';
+import { showToast } from '@/utils/toastUtils';
 
 import { stopPlayer as stopMessagePlayback } from './AudioManager';
 import {
@@ -40,6 +42,7 @@ import {
   type AndroidRecordPlan,
   type VoiceContainer,
 } from './androidRecordPlan';
+import { CANCEL_DISTANCE, type HoldOutcome, resolveHoldOutcome } from './holdToRecord';
 import { joinRecordedTakes, type TakeExtension } from './joinRecordedTakes';
 import { formatRecordingClock } from './recordingClock';
 import { appendRecordingLevel, displayedRecordingMs, meterToLevel } from './recordingLevels';
@@ -105,15 +108,45 @@ const RecordingDot = ({ pulsing }: { pulsing: boolean }) => {
   );
 };
 
-export const AudioRecorder = ({
-  onRecordingComplete,
-  onDismiss,
-  audioFormat,
-}: {
+const SlideToCancel = ({ offset }: { offset: SharedValue<number> }) => {
+  const tailwind = useTailwind();
+  const slideStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 + offset.value / CANCEL_DISTANCE),
+    transform: [{ translateX: Math.min(0, offset.value) / 2 }],
+  }));
+
+  return (
+    <Animated.View style={[tailwind.style('min-w-0 flex-1 items-center'), slideStyle]}>
+      <Text
+        numberOfLines={1}
+        style={tailwind.style('text-sm leading-[18px] font-inter-normal-20 text-gray-900')}>
+        {`‹  ${i18n.t('CONVERSATION.VOICE_NOTE.SLIDE_TO_CANCEL')}`}
+      </Text>
+    </Animated.View>
+  );
+};
+
+export type AudioRecorderHandle = {
+  finishHold: (outcome: HoldOutcome) => Promise<void>;
+};
+
+type AudioRecorderProps = {
+  ref?: Ref<AudioRecorderHandle>;
   onRecordingComplete: (audioFile: AttachmentFile) => void;
   onDismiss: () => void;
   audioFormat: VoiceContainer;
-}) => {
+  held?: boolean;
+  holdOffset?: SharedValue<number>;
+};
+
+export const AudioRecorder = ({
+  ref,
+  onRecordingComplete,
+  onDismiss,
+  audioFormat,
+  held = false,
+  holdOffset,
+}: AudioRecorderProps) => {
   const tailwind = useTailwind();
   const localRecordedAudioCacheFilePaths = useAppSelector(selectLocalRecordedAudioCacheFilePaths);
   const isPrivate = useAppSelector(selectIsPrivateMessage);
@@ -447,10 +480,19 @@ export const AudioRecorder = ({
     }
   };
 
+  const finishHold = async (outcome: HoldOutcome) => {
+    const resolved = resolveHoldOutcome(outcome, elapsedBeforeTake.current + takePosition.current);
+    if (resolved === 'hint') {
+      showToast({ message: i18n.t('CONVERSATION.VOICE_NOTE.HOLD_HINT') });
+    }
+    await run(resolved === 'send' ? sendRecordedMessage : cancelRecording);
+  };
+
+  useImperativeHandle(ref, () => ({ finishHold }));
+
   const canSend = phase !== 'starting' && !isSending;
   const sendColor = isPrivate ? 'bg-amber-700' : 'bg-[#70F250]';
   const sendStroke = isPrivate ? 'white' : '#0C0C0C';
-  const rowPadding = platform === 'ios' ? 'px-3 gap-2' : 'px-1 gap-1';
   const glyph = captureGlyph(phase);
   const showPreview = showsPreviewControl(phase);
 
@@ -460,94 +502,113 @@ export const AudioRecorder = ({
       entering={SlideInDown.mass(1).damping(18).stiffness(105)}
       accessibilityRole="none"
       accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.RECORDING')}
-      style={tailwind.style('min-h-11 flex-row items-center', rowPadding)}>
-      <Pressable
-        onPress={() => void run(cancelRecording)}
-        disabled={isSending}
-        accessibilityRole="button"
-        accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.CANCEL')}
-        hitSlop={6}
-        style={tailwind.style('h-9 w-9 items-center justify-center')}>
-        <Icon icon={<Trash stroke={ruby} />} size={24} />
-      </Pressable>
-      <View style={tailwind.style('min-w-0 flex-1 flex-row items-center gap-2')}>
-        {phase === 'starting' ? (
-          <ActivityIndicator size="small" color={ink} />
-        ) : (
-          <RecordingDot pulsing={phase === 'recording'} />
-        )}
-        <Animated.Text
-          style={[
-            tailwind.style('min-w-11 text-sm font-inter-medium-24 text-gray-950'),
-            { fontVariant: ['tabular-nums'] },
-          ]}>
-          {formatRecordingClock(recordedMs)}
-        </Animated.Text>
-        {showPreview ? (
+      style={tailwind.style('flex-row items-center gap-2', held ? '' : 'px-3')}>
+      <View
+        style={tailwind.style(
+          'min-h-10 min-w-0 flex-1 flex-row items-center gap-2 rounded-[20px] border-[0.5px]',
+          held ? 'px-3' : 'pl-1.5 pr-1',
+          isPrivate ? 'bg-amber-100 border-amber-500' : 'bg-white border-blackA-A6',
+        )}>
+        {held ? null : (
           <Pressable
-            onPress={() => void run(togglePreview).catch(error => report(error))}
+            onPress={() => void run(cancelRecording)}
             disabled={isSending}
             accessibilityRole="button"
-            accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.PLAY')}
+            accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.CANCEL')}
+            hitSlop={6}
+            style={tailwind.style('h-9 w-9 items-center justify-center')}>
+            <Icon icon={<Trash stroke={ruby} />} size={24} />
+          </Pressable>
+        )}
+        <View style={tailwind.style('min-w-0 flex-1 flex-row items-center gap-2')}>
+          {phase === 'starting' ? (
+            <ActivityIndicator size="small" color={ink} />
+          ) : (
+            <RecordingDot pulsing={phase === 'recording'} />
+          )}
+          <Animated.Text
+            style={[
+              tailwind.style('min-w-11 text-sm font-inter-medium-24 text-gray-950'),
+              { fontVariant: ['tabular-nums'] },
+            ]}>
+            {formatRecordingClock(recordedMs)}
+          </Animated.Text>
+          {showPreview && !held ? (
+            <Pressable
+              onPress={() => void run(togglePreview).catch(error => report(error))}
+              disabled={isSending}
+              accessibilityRole="button"
+              accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.PLAY')}
+              hitSlop={6}
+              style={tailwind.style('h-9 w-9 items-center justify-center')}>
+              <Icon
+                icon={
+                  previewGlyph(phase) === 'pause' ? (
+                    <PauseGlyph color={ink} />
+                  ) : (
+                    <PlayGlyph color={ink} />
+                  )
+                }
+                size={CONTROL_ICON}
+              />
+            </Pressable>
+          ) : null}
+          {held && holdOffset ? (
+            <SlideToCancel offset={holdOffset} />
+          ) : (
+            <RecordingWaveform levels={levels} />
+          )}
+        </View>
+        {held ? null : (
+          <Pressable
+            onPress={() =>
+              void run(glyph === 'pause' ? pauseRecording : resumeRecording).catch(error =>
+                report(error),
+              )
+            }
+            disabled={!captureEnabled(phase) || isSending}
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t(
+              glyph === 'pause'
+                ? 'CONVERSATION.VOICE_NOTE.PAUSE'
+                : 'CONVERSATION.VOICE_NOTE.RESUME',
+            )}
             hitSlop={6}
             style={tailwind.style('h-9 w-9 items-center justify-center')}>
             <Icon
               icon={
-                previewGlyph(phase) === 'pause' ? (
+                glyph === 'pause' ? (
                   <PauseGlyph color={ink} />
                 ) : (
-                  <PlayGlyph color={ink} />
+                  <VoiceNote stroke={ink} strokeOpacity="1" />
                 )
               }
               size={CONTROL_ICON}
             />
           </Pressable>
-        ) : null}
-        <RecordingWaveform levels={levels} />
-      </View>
-      <Pressable
-        onPress={() =>
-          void run(glyph === 'pause' ? pauseRecording : resumeRecording).catch(error =>
-            report(error),
-          )
-        }
-        disabled={!captureEnabled(phase) || isSending}
-        accessibilityRole="button"
-        accessibilityLabel={i18n.t(
-          glyph === 'pause' ? 'CONVERSATION.VOICE_NOTE.PAUSE' : 'CONVERSATION.VOICE_NOTE.RESUME',
         )}
-        hitSlop={6}
-        style={tailwind.style('h-9 w-9 items-center justify-center')}>
-        <Icon
-          icon={
-            glyph === 'pause' ? (
-              <PauseGlyph color={ink} />
-            ) : (
-              <VoiceNote stroke={ink} strokeOpacity="1" />
-            )
-          }
-          size={CONTROL_ICON}
-        />
-      </Pressable>
-      <Pressable
-        disabled={!canSend}
-        onPress={() => void run(sendRecordedMessage)}
-        accessibilityRole="button"
-        accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.SEND')}
-        accessibilityState={{ disabled: !canSend, busy: isSending }}
-        hitSlop={6}
-        style={tailwind.style('h-9 w-9 items-center justify-center')}>
-        <Animated.View
-          style={tailwind.style(
-            'h-9 w-9 items-center justify-center rounded-full',
-            canSend ? sendColor : 'bg-gray-300',
-          )}>
-          <Icon
-            icon={<SendIcon strokeWidth={2.4} stroke={canSend ? sendStroke : '#0C0C0C'} />}
-            size={20}
-          />
-        </Animated.View>
-      </Pressable>
+      </View>
+      {held ? null : (
+        <Pressable
+          disabled={!canSend}
+          onPress={() => void run(sendRecordedMessage)}
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t('CONVERSATION.VOICE_NOTE.SEND')}
+          accessibilityState={{ disabled: !canSend, busy: isSending }}
+          hitSlop={6}
+          style={tailwind.style('h-10 w-10 items-center justify-center')}>
+          <Animated.View
+            style={tailwind.style(
+              'h-10 w-10 items-center justify-center rounded-full',
+              canSend ? sendColor : 'bg-gray-300',
+            )}>
+            <Icon
+              icon={<SendIcon strokeWidth={2.4} stroke={canSend ? sendStroke : '#0C0C0C'} />}
+              size={20}
+            />
+          </Animated.View>
+        </Pressable>
+      )}
     </Animated.View>
   );
 };

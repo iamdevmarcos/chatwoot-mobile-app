@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StackActions } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,6 +18,7 @@ import { Icon } from '@/components-next/common';
 import { PinIcon } from '@/svg-icons';
 
 import { CHANNELS } from './inboxCatalog';
+import { labelInk } from './labelInk';
 
 const AVATAR_SIZE = 52;
 const RING_WIDTH = 2;
@@ -28,7 +29,6 @@ const COLOR_ONLINE = '#2FB344';
 const COLOR_VERIFIED = '#228BE6';
 const COLOR_NEW = 'rgba(34, 139, 230, 0.14)';
 const COLOR_NEW_INK = '#1668B8';
-const BADGE_INK = '#0C0C0C';
 const META_LINE = 16;
 const TITLE_LINE = 24;
 const ROW_PADDING_VERTICAL = 16;
@@ -37,17 +37,6 @@ interface ConversationRowProps {
   conversation: ChatsListRowData;
   allLabels?: Label[];
   onLongPress?: () => void;
-}
-
-function labelInk(color: string): string {
-  const hex = color.replace('#', '');
-  if (hex.length !== 6) return COLOR_NEW_INK;
-  const red = parseInt(hex.slice(0, 2), 16);
-  const green = parseInt(hex.slice(2, 4), 16);
-  const blue = parseInt(hex.slice(4, 6), 16);
-  if (Number.isNaN(red) || Number.isNaN(green) || Number.isNaN(blue)) return COLOR_NEW_INK;
-  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
-  return luminance > 0.62 ? BADGE_INK : COLOR_NEW_INK;
 }
 
 function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[] }) {
@@ -66,9 +55,10 @@ function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[
         <View
           key={label.id}
           style={{
-            height: 18,
+            minHeight: 18,
             maxWidth: 88,
             paddingHorizontal: 6,
+            paddingVertical: 2,
             borderRadius: 9,
             backgroundColor: label.color,
             alignItems: 'center',
@@ -77,7 +67,8 @@ function LabelChips({ labels, allLabels }: { labels: string[]; allLabels: Label[
           <Text
             numberOfLines={1}
             style={[
-              tailwind.style('text-[11px] font-inter-semibold-20'),
+              tailwind.style('text-[11px] leading-[14px] font-inter-semibold-20'),
+              styles.badgeText,
               { color: labelInk(label.color) },
             ]}>
             {label.title}
@@ -230,7 +221,7 @@ export function ConversationRow({
                   <Text
                     numberOfLines={1}
                     style={[
-                      tailwind.style('text-[12px] font-inter-medium-24'),
+                      tailwind.style('shrink text-[12px] font-inter-medium-24'),
                       { color: palette.muted },
                     ]}>
                     {conversation.assigneeName}
@@ -288,7 +279,7 @@ export function ConversationRow({
             {conversation.isNew ? (
               <View
                 style={{
-                  height: 16,
+                  minHeight: 16,
                   marginRight: hasUnread ? 4 : 0,
                   paddingHorizontal: 6,
                   borderRadius: 4,
@@ -299,6 +290,7 @@ export function ConversationRow({
                 <Text
                   style={[
                     tailwind.style('text-[11px] leading-[14px] font-inter-semibold-20'),
+                    styles.badgeText,
                     { color: COLOR_NEW_INK },
                   ]}>
                   Nova
@@ -309,7 +301,7 @@ export function ConversationRow({
               <View
                 style={{
                   minWidth: BADGE_SIZE,
-                  height: BADGE_SIZE,
+                  minHeight: BADGE_SIZE,
                   paddingHorizontal: 6,
                   borderRadius: BADGE_SIZE / 2,
                   backgroundColor: palette.chip,
@@ -318,7 +310,8 @@ export function ConversationRow({
                 }}>
                 <Text
                   style={[
-                    tailwind.style('text-[12px] font-inter-semibold-20'),
+                    tailwind.style('text-[12px] leading-[16px] font-inter-semibold-20'),
+                    styles.badgeText,
                     { color: palette.onChip },
                   ]}>
                   {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
@@ -331,3 +324,7 @@ export function ConversationRow({
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  badgeText: { includeFontPadding: false, textAlignVertical: 'center' },
+});

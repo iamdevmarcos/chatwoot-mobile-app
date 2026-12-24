@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
+import { withoutSessionSlices } from '../persistConfig';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -132,5 +133,16 @@ describe('store persistence', () => {
     expect(deserialize(await AsyncStorage.getItem('persist:settings'))).toMatchObject({
       installationUrl: 'https://chat.example.com/',
     });
+  });
+});
+
+describe('withoutSessionSlices', () => {
+  it('forgets which audio was playing when the app was closed', () => {
+    const stored = { audioPlayer: { currentPlayingAudioSrc: 'a.m4a' }, labels: { ids: [1] } };
+    expect(withoutSessionSlices(stored)).toEqual({ labels: { ids: [1] } });
+  });
+
+  it('keeps a state that has nothing to discard', () => {
+    expect(withoutSessionSlices({ labels: { ids: [] } })).toEqual({ labels: { ids: [] } });
   });
 });

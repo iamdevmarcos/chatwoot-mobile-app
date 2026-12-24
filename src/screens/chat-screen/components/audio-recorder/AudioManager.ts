@@ -22,18 +22,40 @@ let currentPath: Path;
 let currentCallback: Callback = () => {};
 let currentPosition = 0;
 let cutOff = false;
+let latestStart = 0;
 
 // Interrupted playback can report premature completion.
 const CUT_OFF_GAP_MS = 1500;
+const START_TIMEOUT_MS = 20000;
 
-const play = async (path: string, from = 0) => {
+const startWithinTimeout = (player: AudioRecorderPlayer, path: string) => {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('Playback took too long to start')),
+      START_TIMEOUT_MS,
+    );
+  });
+  return Promise.race([player.startPlayer(path), timeout]).finally(() => clearTimeout(timer));
+};
+
+const play = async (path: string, from = 0): Promise<boolean> => {
   cutOff = false;
   const player = new AudioRecorderPlayer();
   audioRecorderPlayer = player;
-  await player.startPlayer(path);
-  if (from > 0) await player.seekToPlayer(from);
+  try {
+    await startWithinTimeout(player, path);
+    if (audioRecorderPlayer !== player) return false;
+    if (from > 0) await player.seekToPlayer(from);
+  } catch (error) {
+    if (!(await releasePlayer(player))) return false;
+    currentPosition = 0;
+    throw error;
+  }
+  if (audioRecorderPlayer !== player) return false;
   player.addPlayBackListener(async e => {
-    if (e.currentPosition === e.duration) {
+    if (audioRecorderPlayer !== player) return;
+    if (e.isFinished || e.currentPosition === e.duration) {
       if (currentPosition > 0 && e.duration - currentPosition > CUT_OFF_GAP_MS) {
         const stoppedAt = currentPosition;
         if (!(await releasePlayer(player))) return;
@@ -46,7 +68,7 @@ const play = async (path: string, from = 0) => {
         status: AudioStatus.STOPPED,
         data: e,
       });
-      await stopPlayer();
+      await closePlayer();
     } else {
       currentPosition = e.currentPosition;
       currentCallback({
@@ -55,6 +77,7 @@ const play = async (path: string, from = 0) => {
       });
     }
   });
+  return true;
 };
 
 const releasePlayer = async (player: AudioRecorderPlayer) => {
@@ -65,41 +88,48 @@ const releasePlayer = async (player: AudioRecorderPlayer) => {
   return true;
 };
 
-export const startPlayer = async (path: string, callback: Callback, from = 0) => {
+const closePlayer = async () => {
+  const player = audioRecorderPlayer;
+  audioRecorderPlayer = undefined;
+  cutOff = false;
+  currentPosition = 0;
+  currentCallback({ status: AudioStatus.STOPPED });
+  if (player) await releasePlayer(player);
+};
+
+export const startPlayer = async (path: string, callback: Callback, from = 0): Promise<boolean> => {
+  latestStart += 1;
+  const start = latestStart;
   const origin = Number.isFinite(from) && from > 0 ? from : 0;
-  if (currentPath === undefined) {
+  if (currentPath !== path) {
+    const closing = closePlayer();
     currentPath = path;
     currentCallback = callback;
-  } else if (currentPath !== path) {
-    if (audioRecorderPlayer !== undefined) {
-      await stopPlayer();
-    } else {
-      currentPosition = 0;
-      currentCallback({ status: AudioStatus.STOPPED });
-    }
-    currentPath = path;
-    currentCallback = callback;
+    await closing;
+    if (start !== latestStart) return false;
   }
+  currentCallback = callback;
 
   if (audioRecorderPlayer && origin > 0) {
     currentPosition = origin;
     await audioRecorderPlayer.seekToPlayer(origin);
     await resumePlayer();
-    return;
+    return true;
   }
 
   const shouldBeResumed = currentPath === path && currentPosition > 0;
 
   if (shouldBeResumed) {
     await resumePlayer();
-    return;
+    return true;
   }
 
   currentPosition = origin;
-  await play(path, origin);
+  if (!(await play(path, origin))) return false;
   currentCallback({
     status: AudioStatus.STARTED,
   });
+  return true;
 };
 
 export const pausePlayer = async () => {
@@ -125,10 +155,12 @@ export const seekTo = async (position: number) => {
 };
 
 export const stopPlayer = async () => {
-  cutOff = false;
-  await audioRecorderPlayer?.stopPlayer();
-  audioRecorderPlayer?.removePlayBackListener();
-  currentPosition = 0;
-  currentCallback({ status: AudioStatus.STOPPED });
-  audioRecorderPlayer = undefined;
+  latestStart += 1;
+  await closePlayer();
+};
+
+export const stopPlayerFor = async (path: string) => {
+  if (currentPath !== path) return false;
+  await stopPlayer();
+  return true;
 };

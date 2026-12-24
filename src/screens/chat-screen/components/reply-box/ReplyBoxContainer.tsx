@@ -11,6 +11,7 @@ import Animated, {
   FadeOut,
   LinearTransition,
   useAnimatedStyle,
+  useSharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,7 +30,7 @@ import {
   isAnInstagramChannel,
 } from '@/utils';
 import { useAppDispatch, useAppSelector } from '@/hooks';
-import { MESSAGE_MAX_LENGTH, REPLY_EDITOR_MODES } from '@/constants';
+import { INBOX_TYPES, MESSAGE_MAX_LENGTH, REPLY_EDITOR_MODES } from '@/constants';
 import {
   selectMessageContent,
   selectAttachments,
@@ -56,6 +57,14 @@ import { selectConversationById } from '@/store/conversation/conversationSelecto
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { conversationActions } from '@/store/conversation/conversationActions';
 
+import {
+  separateBoldItalic,
+  applyWhatsAppFormat,
+  type TextRange,
+  type WhatsAppFormat,
+} from '@/utils/whatsAppFormat';
+import { COMPOSER_BUTTON_SIZE, COMPOSER_GAP } from './composerMotion';
+import { WhatsAppFormatBar } from './WhatsAppFormatBar';
 import { AttachButton } from './buttons/AttachButton';
 import { SendMessageButton } from './buttons/SendMessageButton';
 import { MessageTextInput } from './MessageTextInput';
@@ -93,7 +102,8 @@ import {
 import { ReplyEmailHead } from './ReplyEmailHead';
 import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSelectors';
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
-import { AudioRecorder } from '../audio-recorder/AudioRecorder';
+import { AudioRecorder, type AudioRecorderHandle } from '../audio-recorder/AudioRecorder';
+import type { HoldOutcome } from '../audio-recorder/holdToRecord';
 import type { VoiceContainer } from '../audio-recorder/androidRecordPlan';
 import { CameraButton } from './buttons/CameraButton';
 import { ReplyGlassCircle } from './buttons/ReplyGlassCircle';
@@ -126,6 +136,15 @@ import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 // const globalConfig = {
 //   directUploadsEnabled: true,
 // };
+
+const COMPOSER_EDGE = 12;
+const HELD_RECORDER_STYLE = {
+  position: 'absolute',
+  left: COMPOSER_EDGE,
+  right: COMPOSER_EDGE + COMPOSER_BUTTON_SIZE + COMPOSER_GAP,
+  bottom: 8,
+  zIndex: 30,
+} as const;
 
 const AnimatedKeyboardStickyView = Animated.createAnimatedComponent(KeyboardStickyView);
 const BottomSheetContent = () => {
@@ -416,6 +435,8 @@ const BottomSheetContent = () => {
         regex,
         '[@$1](mention://user/$2/' + encodeURIComponent('$1') + ')',
       );
+    } else if (inbox?.channelType === INBOX_TYPES.WHATSAPP) {
+      updatedMessage = separateBoldItalic(message);
     }
 
     let messagePayload = {
@@ -567,6 +588,51 @@ const BottomSheetContent = () => {
     Keyboard.dismiss();
     setAddMenuOptionSheetState(false);
     setIsVoiceRecorderOpen(true);
+  };
+
+  const recorderRef = useRef<AudioRecorderHandle>(null);
+  const [isHoldingMic, setIsHoldingMic] = useState(false);
+  const holdOffset = useSharedValue(0);
+
+  const closeVoiceRecorder = () => {
+    setIsHoldingMic(false);
+    setIsVoiceRecorderOpen(false);
+  };
+
+  const startHoldRecording = () => {
+    if (isVoiceRecorderOpen) return;
+    hapticSelection?.();
+    setAddMenuOptionSheetState(false);
+    setIsHoldingMic(true);
+    setIsVoiceRecorderOpen(true);
+  };
+
+  const lockHoldRecording = () => {
+    hapticSelection?.();
+    Keyboard.dismiss();
+    setIsHoldingMic(false);
+  };
+
+  const endHoldRecording = async (outcome: HoldOutcome) => {
+    if (!recorderRef.current) {
+      closeVoiceRecorder();
+      return;
+    }
+    await recorderRef.current.finishHold(outcome);
+    setIsHoldingMic(false);
+  };
+
+  const [selectedText, setSelectedText] = useState<TextRange | null>(null);
+  const [formattedSelection, setFormattedSelection] = useState<TextRange | null>(null);
+  const showsFormatBar = !!selectedText && !isPrivate && isAWhatsAppChannel(inbox);
+
+  const formatSelection = (format: WhatsAppFormat) => {
+    if (!selectedText) return;
+    const formatted = applyWhatsAppFormat(messageContent, selectedText, format);
+    if (formatted.text.length > maxLength()) return;
+    dispatch(setMessageContent(formatted.text));
+    setSelectedText(formatted.selection);
+    setFormattedSelection(formatted.selection);
   };
 
   const [isCameraOpen, setIsCameraOpen] = useState(false);
@@ -812,13 +878,18 @@ const BottomSheetContent = () => {
         )}
 
         {isVoiceRecorderOpen ? (
-          <AudioRecorder
-            onRecordingComplete={onRecordingComplete}
-            onDismiss={() => setIsVoiceRecorderOpen(false)}
-            audioFormat={audioFormat()}
-          />
+          <View style={isHoldingMic ? HELD_RECORDER_STYLE : undefined}>
+            <AudioRecorder
+              ref={recorderRef}
+              held={isHoldingMic}
+              holdOffset={holdOffset}
+              onRecordingComplete={onRecordingComplete}
+              onDismiss={closeVoiceRecorder}
+              audioFormat={audioFormat()}
+            />
+          </View>
         ) : null}
-        {!isVoiceRecorderOpen ? (
+        {!isVoiceRecorderOpen || isHoldingMic ? (
           <Animated.View
             style={tailwind.style(
               'flex flex-row px-3 items-end z-20 relative',
@@ -844,6 +915,8 @@ const BottomSheetContent = () => {
               <>
                 <MessageTextInput
                   iosStyle
+                  onSelectText={setSelectedText}
+                  formattedSelection={formattedSelection}
                   onExpand={iosStyle && inbox && isAnEmailChannel(inbox) ? openComposer : undefined}
                   maxLength={maxLength()}
                   replyEditorMode={replyEditorMode}
@@ -861,6 +934,11 @@ const BottomSheetContent = () => {
                   showMic={!!shouldShowFileUpload}
                   onSend={() => confirmOnSendReply(null)}
                   onMic={onPressVoiceRecordIcon}
+                  isHolding={isHoldingMic}
+                  holdOffset={holdOffset}
+                  onHoldStart={startHoldRecording}
+                  onHoldLock={lockHoldRecording}
+                  onHoldEnd={endHoldRecording}
                 />
               </>
             )}
@@ -873,6 +951,9 @@ const BottomSheetContent = () => {
               />
             )}
           </Animated.View>
+        ) : null}
+        {showsFormatBar && !isCopilotActive && !isVoiceRecorderOpen ? (
+          <WhatsAppFormatBar onFormat={formatSelection} />
         ) : null}
       </Animated.View>
 

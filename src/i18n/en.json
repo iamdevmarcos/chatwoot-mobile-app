@@ -271,7 +271,18 @@
     "COPY_MESSAGE": "Message copied to clipboard",
     "STORY_NOT_AVAILABLE": "This story is no longer available",
     "AUDIO_NOT_AVAILABLE": "This audio could not be loaded",
+    "WHATSAPP_FORMAT": {
+      "BOLD": "Bold (**text**)",
+      "ITALIC": "Italic (_text_)",
+      "STRIKETHROUGH": "Strikethrough (~~text~~)",
+      "CODE": "Inline code (`text`)",
+      "ORDERED_LIST": "Numbered list",
+      "UNORDERED_LIST": "Bullet list",
+      "QUOTE": "Quote (> text)"
+    },
     "VOICE_NOTE": {
+      "SLIDE_TO_CANCEL": "Slide to cancel",
+      "HOLD_HINT": "Hold to record, release to send",
       "RECORDING": "Recording",
       "CANCEL": "Cancel recording",
       "PAUSE": "Pause recording",

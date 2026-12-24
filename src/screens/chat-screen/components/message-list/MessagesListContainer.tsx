@@ -26,7 +26,7 @@ import {
 import { useTailwind } from '@/theme/useTailwind';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
 import { MESSAGE_TYPES, SCREENS } from '@/constants';
-import { messageSideChanged } from '../message-item/messageBubbleLayout';
+import { messageSideChanged, sentBySamePerson } from '../message-item/messageBubbleLayout';
 import { Message } from '@/types';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { selectUserId } from '@/store/auth/authSelectors';
@@ -87,13 +87,7 @@ const isSameSenderAsAbove = (index: number, list: MessageOrDate[]) => {
   const current = list[index];
   const above = list[index + 1];
   if (!current || !above || 'date' in current || 'date' in above) return false;
-  const currentSenderId = current.senderId ?? current.sender?.id;
-  const aboveSenderId = above.senderId ?? above.sender?.id;
-  return (
-    !!currentSenderId &&
-    currentSenderId === aboveSenderId &&
-    current.messageType === above.messageType
-  );
+  return sentBySamePerson(current, above);
 };
 
 const PlatformSpecificKeyboardWrapperComponent =

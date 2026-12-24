@@ -86,14 +86,8 @@ const senderAvatarUri = (sender: Message['sender']): string | null => {
   return null;
 };
 
-const messageShowsAvatar = (
-  item: Message,
-  shouldShowAvatar: boolean,
-  shouldGroupWithPrevious: boolean,
-) =>
-  IOS_DESIGN
-    ? shouldShowAvatar && !item.sameSenderAsBelow
-    : !shouldGroupWithPrevious && shouldShowAvatar;
+const messageShowsAvatar = (item: Message, shouldShowAvatar: boolean) =>
+  shouldShowAvatar && !item.sameSenderAsBelow;
 
 const firstName = (name?: string | null) => {
   const trimmed = (name || '').trim();
@@ -277,13 +271,11 @@ const MessageWrapper = ({
   // Only the search-target row animates, so only it needs an Animated.View.
   const BubbleContainer = isTargetMessage ? Animated.View : View;
 
-  const hasAvatar = messageShowsAvatar(item, shouldShowAvatar, shouldGroupWithPrevious);
+  const hasAvatar = messageShowsAvatar(item, shouldShowAvatar);
   const isCompactAudio =
     !item.content?.trim() &&
     !!item.attachments?.some(attachment => attachment.fileType === 'audio');
-  const isIndented = IOS_DESIGN
-    ? shouldShowAvatar && !!item.sameSenderAsBelow
-    : shouldGroupWithPrevious && orientation === ORIENTATION.LEFT;
+  const isIndented = shouldShowAvatar && !!item.sameSenderAsBelow;
   const isRight = orientation === ORIENTATION.RIGHT;
   const resolvedVariant = variant === MESSAGE_VARIANTS.TEMPLATE ? MESSAGE_VARIANTS.BOT : variant;
   const bubbleClass =
@@ -409,7 +401,7 @@ const MessageWrapper = ({
                       'relative',
                       isCompactAudio
                         ? 'mt-1 flex flex-row items-center justify-end'
-                        : 'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline justify-end',
+                        : 'min-h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline justify-end',
                     )}>
                     {shouldShowSenderName ? (
                       <Animated.Text
@@ -429,7 +421,7 @@ const MessageWrapper = ({
                     <View style={tailwind.style('flex flex-row items-center')}>
                       <Text
                         style={tailwind.style(
-                          'text-xs font-inter-420-20 tracking-[0.32px] pr-1',
+                          'text-xs leading-[14px] font-inter-420-20 tracking-[0.32px] pr-1',
                           variantTextMap[variant],
                           orientation === ORIENTATION.LEFT ? 'opacity-85' : '',
                         )}>
@@ -785,7 +777,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
     const senderFooter = showsSenderFooter({
       senderName: avatarInfo().name,
       isOwnMessage: isMyMessage(),
-      showAvatar: messageShowsAvatar(item, shouldShowAvatar(), shouldGroupWithPrevious()),
+      showAvatar: messageShowsAvatar(item, shouldShowAvatar()),
       email: variant() === MESSAGE_VARIANTS.EMAIL,
       layout: messageMetaLayout(item),
     });

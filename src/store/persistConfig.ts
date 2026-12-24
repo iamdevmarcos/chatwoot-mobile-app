@@ -20,6 +20,7 @@ export const ROOT_PERSIST_KEY = 'Root';
 export const ROOT_PERSIST_VERSION = 2;
 
 export const SESSION_SLICES = ['auth', 'settings', 'sessions'] as const;
+export const TRANSIENT_SLICES = ['calls', 'audioPlayer'] as const;
 type SessionSlice = (typeof SESSION_SLICES)[number];
 
 let rootRead: Promise<string | null> | undefined;
@@ -70,7 +71,7 @@ const readSliceFromRoot = async (key: SessionSlice) => {
 
 export const withoutSessionSlices = <T extends Record<string, unknown>>(state: T) => {
   const rest: Record<string, unknown> = { ...state };
-  SESSION_SLICES.forEach(key => delete rest[key]);
+  [...SESSION_SLICES, ...TRANSIENT_SLICES].forEach(key => delete rest[key]);
   return rest as Omit<T, SessionSlice>;
 };
 

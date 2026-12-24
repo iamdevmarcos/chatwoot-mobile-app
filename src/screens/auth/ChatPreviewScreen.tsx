@@ -169,7 +169,7 @@ function AudioBubble({ message }: { message: AudioMessage }) {
     startPlayer(message.uri, ({ status }) => {
       if (status === AudioStatus.STOPPED) setIsPlaying(false);
     })
-      .then(() => setIsPlaying(true))
+      .then(setIsPlaying)
       .catch(() => setIsPlaying(false));
   };
 
