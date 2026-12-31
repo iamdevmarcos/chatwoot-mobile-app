@@ -90,7 +90,7 @@ function typecheck(files) {
             '*': ['src/*'],
           },
         },
-        include: [],
+        include: [resolve(root, 'src/**/*.d.ts')],
         files: targets.map(file => resolve(root, file)),
       },
       null,

@@ -18,6 +18,7 @@ import { repairPersistedConversations } from './conversation/conversationPersist
 import { setSentryUser } from '@/utils/sentryUtils';
 import {
   getRootStoredState,
+  releaseRootSnapshot,
   ROOT_PERSIST_KEY,
   ROOT_PERSIST_VERSION,
   SESSION_SLICES,
@@ -102,6 +103,7 @@ export const store = configureStore({
 setStore(store);
 
 export const persistor = persistStore(store, null, () => {
+  releaseRootSnapshot();
   const { auth, settings } = store.getState();
   setSentryUser(auth.user, settings.installationUrl);
 });

@@ -16,7 +16,7 @@ import { PageHeader } from '@/navigation/split/PageHeader';
 import type { EmailColumnParams } from '@/navigation/split/SplitViewContext';
 import { EmailMeta } from '@/screens/chat-screen/components/message-components/EmailMeta';
 import { MarkdownBubble } from '@/screens/chat-screen/components/message-components/MarkdownBubble';
-import { getMessagesByConversationId } from '@/store/conversation/conversationSelectors';
+import { selectMessageById } from '@/store/conversation/conversationSelectors';
 import { CloseIcon } from '@/svg-icons';
 import { IOS_DESIGN } from '@/utils';
 import { getEmailHtml, getEmailStyle, isOutgoingMarkdownEmail } from '@/utils/emailUtils';
@@ -43,8 +43,7 @@ const EmailMessageScreen = ({ paneParams }: EmailMessageScreenProps = {}) => {
   const route = useRoute();
   const navigation = useNavigation();
   const { conversationId, messageId } = (paneParams ?? route.params) as EmailColumnParams;
-  const messages = useAppSelector(state => getMessagesByConversationId(state, { conversationId }));
-  const message = messages.find(item => item.id === messageId);
+  const message = useAppSelector(state => selectMessageById(state, conversationId, messageId));
   const contentAttributes = message?.contentAttributes;
   const title =
     contentAttributes?.email?.subject || i18n.t('CONVERSATION.EMAIL_HEADER.FULL_EMAIL_TITLE');

@@ -1,12 +1,4 @@
-/**
- * Fonte do app inteiro.
- *
- * true  — texto em Instrument Sans; títulos (semibold e bold) em Bricolage Grotesque.
- * false — Inter, e no iOS a fonte do sistema.
- *
- * Recarrega o app depois de mudar.
- */
-export const USE_PLATFORM_FONTS = true;
+export { USE_PLATFORM_FONTS, FONT_FILES } from './platformFontFiles';
 
 /** Títulos no teste. Texto menor fica em 0. A fonte atual não usa este valor. */
 export const PLATFORM_LETTER_SPACING = -0.6;

@@ -1,4 +1,8 @@
-import { fromUnixTime, formatDistanceToNow, isSameDay, format, differenceInDays } from 'date-fns';
+import fromUnixTime from 'date-fns/fromUnixTime';
+import formatDistanceToNow from 'date-fns/formatDistanceToNow';
+import isSameDay from 'date-fns/isSameDay';
+import format from 'date-fns/format';
+import differenceInDays from 'date-fns/differenceInDays';
 import i18n from '@/i18n';
 import { UnixTimestamp } from '@/types';
 
@@ -36,20 +40,27 @@ export const formatTimeToShortForm = (time: string, withAgo = false) => {
   return convertToShortTime;
 };
 
-export const formatDate = (date: UnixTimestamp, dateFormat = 'MMM dd, yyyy') => {
+export type MessageCalendar = { today: number; locale: string };
+
+export function formatDate(
+  date: UnixTimestamp,
+  dateFormat = 'MMM dd, yyyy',
+  calendar?: MessageCalendar,
+) {
   const dateObj = fromUnixTime(date);
-  const today = new Date();
+  const today = new Date(calendar?.today ?? Date.now());
+  const locale = calendar?.locale ?? i18n.locale;
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
 
   if (isSameDay(dateObj, today)) {
-    return i18n.t('CONVERSATION.TODAY');
+    return i18n.t('CONVERSATION.TODAY', { locale });
   }
   if (isSameDay(dateObj, yesterday)) {
-    return i18n.t('CONVERSATION.YESTERDAY');
+    return i18n.t('CONVERSATION.YESTERDAY', { locale });
   }
   return format(dateObj, dateFormat);
-};
+}
 
 export const unixTimestampToReadableTime = (unixTimestamp: number) => {
   const date = new Date(unixTimestamp * 1000); // Convert Unix timestamp to milliseconds

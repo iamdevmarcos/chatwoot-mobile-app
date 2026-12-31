@@ -1,5 +1,5 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 import Animated, {
   interpolate,
@@ -112,23 +112,26 @@ export const MessagesList = ({
     typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
-  const handleRender = ({ item, index }: { item: Message | { date: string }; index: number }) => {
-    if ('date' in item) {
-      return <DateSection item={item} />;
-    }
+  const handleRender = useCallback(
+    ({ item, index }: FlashListRenderProps) => {
+      if ('date' in item) {
+        return <DateSection item={item} />;
+      }
 
-    const isTarget = highlightedMessageId !== undefined && highlightedMessageId === item.id;
+      const isTarget = highlightedMessageId !== undefined && highlightedMessageId === item.id;
 
-    return (
-      <MessageComponent
-        item={item}
-        index={index}
-        isEmailInbox={isEmailInbox}
-        currentUserId={currentUserId}
-        isTargetMessage={isTarget}
-      />
-    );
-  };
+      return (
+        <MessageComponent
+          item={item}
+          index={index}
+          isEmailInbox={isEmailInbox}
+          currentUserId={currentUserId}
+          isTargetMessage={isTarget}
+        />
+      );
+    },
+    [currentUserId, highlightedMessageId, isEmailInbox],
+  );
 
   const animatedFlashlistStyle = useAnimatedStyle(() => {
     return {

@@ -1,4 +1,6 @@
-import { format, fromUnixTime, isSameDay } from 'date-fns';
+import format from 'date-fns/format';
+import fromUnixTime from 'date-fns/fromUnixTime';
+import isSameDay from 'date-fns/isSameDay';
 
 export const SECONDS_IN_DAY = 86400;
 export const SECONDS_IN_HOUR = 3600;

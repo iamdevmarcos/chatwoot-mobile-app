@@ -23,7 +23,7 @@ export const SESSION_SLICES = ['auth', 'settings', 'sessions'] as const;
 export const TRANSIENT_SLICES = ['calls', 'audioPlayer'] as const;
 type SessionSlice = (typeof SESSION_SLICES)[number];
 
-let rootRead: Promise<string | null> | undefined;
+let rootRead: Promise<Record<string, unknown> | undefined> | undefined;
 
 /**
  * Reads the root entry once per launch. The session configs fall back to the
@@ -31,9 +31,15 @@ let rootRead: Promise<string | null> | undefined;
  * the session slices.
  */
 const readRoot = () => {
-  rootRead ??= AsyncStorage.getItem(`persist:${ROOT_PERSIST_KEY}`);
+  rootRead ??= AsyncStorage.getItem(`persist:${ROOT_PERSIST_KEY}`).then(raw =>
+    raw ? parseRoot(raw) : undefined,
+  );
   return rootRead;
 };
+
+export function releaseRootSnapshot() {
+  rootRead = undefined;
+}
 
 const parseRoot = (raw: string): Record<string, unknown> =>
   Object.fromEntries(
@@ -49,8 +55,7 @@ const parseRoot = (raw: string): Record<string, unknown> =>
  */
 export const getRootStoredState = async () => {
   try {
-    const raw = await readRoot();
-    return raw ? parseRoot(raw) : undefined;
+    return await readRoot();
   } catch (error) {
     Sentry.captureException(error, { tags: { persistKey: ROOT_PERSIST_KEY } });
     throw error;
@@ -60,8 +65,7 @@ export const getRootStoredState = async () => {
 // A failed root read is reported by getRootStoredState.
 const readSliceFromRoot = async (key: SessionSlice) => {
   try {
-    const raw = await readRoot();
-    const root = raw ? parseRoot(raw) : undefined;
+    const root = await readRoot();
     const version = (root?._persist as { version?: number } | undefined)?.version ?? 0;
     return version >= ROOT_PERSIST_VERSION ? root?.[key] : undefined;
   } catch {

@@ -2,7 +2,8 @@ import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
 import { Text, Animated } from 'react-native';
 import { SLAEvent } from '@/types/common/SLA';
-import { format, fromUnixTime } from 'date-fns';
+import format from 'date-fns/format';
+import fromUnixTime from 'date-fns/fromUnixTime';
 
 interface SlaEventsProps {
   label: string;

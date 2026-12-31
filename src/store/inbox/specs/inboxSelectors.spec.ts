@@ -14,6 +14,10 @@ describe('Inbox Selectors', () => {
     expect(selectAllInboxes(mockState)).toEqual([inbox]);
   });
 
+  it('returns undefined for a missing inbox', () => {
+    expect(selectInboxById(mockState, inbox.id + 1)).toBeUndefined();
+  });
+
   it('should select inbox by id', () => {
     expect(selectInboxById(mockState, inbox.id)).toEqual(inbox);
   });

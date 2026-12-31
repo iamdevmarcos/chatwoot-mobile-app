@@ -10,7 +10,7 @@ import Animated, {
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
-import { selectUser, selectUserThumbnail } from '@/store/auth/authSelectors';
+import { selectUserName, selectUserThumbnail } from '@/store/auth/authSelectors';
 import { selectAssignableAgentsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { useChatWindowContext } from '@/context';
 import { conversationActions } from '@/store/conversation/conversationActions';
@@ -504,10 +504,10 @@ export const MessageComponent = (props: MessageComponentProps) => {
   const channel = conversation?.channel || conversation?.meta?.channel;
   const { inboxId } = conversation || {};
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
-  const currentUser = useAppSelector(selectUser);
+  const currentUserName = useAppSelector(selectUserName);
   const currentUserThumbnail = useAppSelector(selectUserThumbnail);
   const inboxAgents = useAppSelector(state =>
-    inboxId ? selectAssignableAgentsByInboxId(state, [inboxId], '') : [],
+    inboxId ? selectAssignableAgentsByInboxId(state, inboxId, '') : undefined,
   );
 
   const variant = () => {
@@ -718,7 +718,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
 
     if (!uri && senderIdentifier === currentUserId) {
       uri = currentUserThumbnail ?? null;
-      name = name || currentUser?.name?.trim() || '';
+      name = name || currentUserName?.trim() || '';
     }
 
     if (
@@ -726,7 +726,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
       senderIdentifier &&
       senderTypeValue?.toLowerCase() === SENDER_TYPES.USER.toLowerCase()
     ) {
-      const agent = inboxAgents.find(entry => entry.id === senderIdentifier);
+      const agent = inboxAgents?.find(entry => entry.id === senderIdentifier);
       if (agent) {
         const thumbnail =
           'thumbnail' in agent && typeof agent.thumbnail === 'string' ? agent.thumbnail : '';

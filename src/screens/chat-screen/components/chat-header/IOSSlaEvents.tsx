@@ -1,6 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { Text, View } from 'react-native';
-import { format, fromUnixTime } from 'date-fns';
+import format from 'date-fns/format';
+import fromUnixTime from 'date-fns/fromUnixTime';
 import { Icon } from '@/components-next';
 import { SLAIcon } from '@/svg-icons';
 import { SLA_MISS_TYPES } from '@/constants';

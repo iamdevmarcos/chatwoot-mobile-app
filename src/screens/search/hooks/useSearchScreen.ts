@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlashListRef } from '@shopify/flash-list';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { debounce } from 'lodash';
+import debounce from 'lodash/debounce';
 
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { searchSection } from '@/store/search/searchActions';

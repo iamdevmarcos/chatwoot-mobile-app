@@ -1,5 +1,6 @@
 import { createDraftSafeSelector, createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/store';
+import type { Message } from '@/types';
 import { conversationAdapter } from './conversationSlice';
 import { FilterState } from '@/store/conversation/conversationFilterSlice';
 import { shouldApplyFilters } from '@/utils/conversationUtils';
@@ -58,71 +59,59 @@ export const getFilteredConversations = createDraftSafeSelector(
   (conversations, filters, userId) => {
     const { assignee_type: assigneeType, sort_by: sortBy } = filters;
 
-    const sortedConversations = [...conversations].filter(Boolean).sort((a, b) => {
+    const filtered = conversations.filter(conversation => {
+      if (!conversation || !shouldApplyFilters(conversation, filters)) return false;
+      const assignee = conversation.meta?.assignee;
+      if (assigneeType === 'me') {
+        return !!assignee && userId != null && Number(assignee.id) === Number(userId);
+      }
+      return assigneeType !== 'unassigned' || !assignee;
+    });
+
+    return filtered.sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) {
         return a.pinned ? -1 : 1;
       }
       return compareConversations(sortBy, a, b);
     });
-
-    if (assigneeType === 'me') {
-      return sortedConversations.filter(conversation => {
-        const assignee = conversation.meta?.assignee;
-
-        const shouldFilter = shouldApplyFilters(conversation, filters);
-        const isAssignedToMe = assignee && userId != null && Number(assignee.id) === Number(userId);
-        const isChatMine = isAssignedToMe && shouldFilter;
-        return isChatMine;
-      });
-    }
-    if (assigneeType === 'unassigned') {
-      return sortedConversations.filter(conversation => {
-        const isUnAssigned = !conversation.meta?.assignee;
-        const shouldFilter = shouldApplyFilters(conversation, filters);
-        return isUnAssigned && shouldFilter;
-      });
-    }
-
-    return sortedConversations.filter(conversation => {
-      const shouldFilter = shouldApplyFilters(conversation, filters);
-      return shouldFilter;
-    });
   },
 );
 
-export const getMessagesByConversationId = createDraftSafeSelector(
-  [
-    (state: RootState, params: { conversationId: number }) =>
-      selectConversationById(state, params.conversationId),
-  ],
-  conversation => {
-    if (!conversation) {
-      return [];
-    }
-    // Memoize the sorted and filtered messages using createSelector
-    return conversation.messages
-      .slice()
-      .sort((a, b) => a.createdAt - b.createdAt)
-      .reverse()
-      .filter((message, index, self) => index === self.findIndex(m => m.id === message.id));
-  },
+function selectStoredMessages(state: RootState, { conversationId }: { conversationId: number }) {
+  return selectConversationById(state, conversationId)?.messages;
+}
+
+const selectMessageIndex = createDraftSafeSelector([selectStoredMessages], messages => {
+  const byId = new Map<Message['id'], Message>();
+  if (!messages) return byId;
+
+  const sorted = messages.slice().sort((a, b) => a.createdAt - b.createdAt);
+  for (let index = sorted.length - 1; index >= 0; index--) {
+    const message = sorted[index];
+    if (!byId.has(message.id)) byId.set(message.id, message);
+  }
+  return byId;
+});
+
+export const getMessagesByConversationId = createDraftSafeSelector([selectMessageIndex], byId =>
+  Array.from(byId.values()),
 );
+
+export function selectMessageById(state: RootState, conversationId: number, messageId: number) {
+  return selectMessageIndex(state, { conversationId }).get(messageId);
+}
 
 export const getLastEmailInSelectedChat = createDraftSafeSelector(
-  [
-    (state: RootState, params: { conversationId: number }) =>
-      selectConversationById(state, params.conversationId),
-  ],
-  conversation => {
-    if (!conversation) {
-      return undefined;
-    }
-    const lastEmail = [...conversation.messages].reverse().find(message => {
+  [selectStoredMessages],
+  messages => {
+    if (!messages) return undefined;
+    for (let index = messages.length - 1; index >= 0; index--) {
+      const message = messages[index];
       const { contentAttributes, messageType } = message;
       const isIncomingOrOutgoing =
         messageType === MESSAGE_TYPES.OUTGOING || messageType === MESSAGE_TYPES.INCOMING;
-      return Boolean(contentAttributes?.email?.from) && isIncomingOrOutgoing;
-    });
-    return lastEmail;
+      if (contentAttributes?.email?.from && isIncomingOrOutgoing) return message;
+    }
+    return undefined;
   },
 );

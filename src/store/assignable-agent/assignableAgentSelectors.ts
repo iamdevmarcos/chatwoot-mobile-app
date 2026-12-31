@@ -17,12 +17,13 @@ export const selectAssignableAgents = createSelector(
 export const selectAssignableAgentsByInboxId = createSelector(
   [
     selectAssignableAgents,
-    (_state: RootState, inboxIds: number | number[]) =>
-      Array.isArray(inboxIds) ? inboxIds : [inboxIds],
+    (_state: RootState, inboxIds: number | number[]) => inboxIds,
     (_state: RootState, _inboxIds: number | number[], searchTerm: string) => searchTerm,
   ],
   (state, inboxIds, searchTerm) => {
-    const agents = inboxIds.flatMap(id => state[id] || []);
+    const agents = Array.isArray(inboxIds)
+      ? inboxIds.flatMap(id => state[id] || [])
+      : state[inboxIds] || [];
     const agentsList = [
       {
         confirmed: true,

@@ -1,7 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
 import Animated from 'react-native-reanimated';
-import { differenceInHours } from 'date-fns';
+import differenceInHours from 'date-fns/differenceInHours';
 
 import { FileErrorIcon } from '@/svg-icons';
 import { ImageMetadata, Message } from '@/types';

@@ -1,12 +1,10 @@
-import {
-  add,
-  getUnixTime,
-  setHours,
-  setMinutes,
-  setSeconds,
-  startOfWeek,
-  addWeeks,
-} from 'date-fns';
+import add from 'date-fns/add';
+import getUnixTime from 'date-fns/getUnixTime';
+import setHours from 'date-fns/setHours';
+import setMinutes from 'date-fns/setMinutes';
+import setSeconds from 'date-fns/setSeconds';
+import startOfWeek from 'date-fns/startOfWeek';
+import addWeeks from 'date-fns/addWeeks';
 
 import type { ConversationStatus } from '@/types/common/ConversationStatus';
 import type { Message } from '@/types/Message';

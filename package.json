@@ -24,6 +24,7 @@
     "run:doctor": "npx expo-doctor",
     "check:config": "npx expo-config check",
     "build:android:local": "dotenv -c -- eas build -p android --profile production --local",
+    "build:android:apk:compact": "expo prebuild --platform android --no-clean --no-install && cd android && ./gradlew :app:assembleRelease -Pexpo.useLegacyPackaging=true -Pandroid.enableBundleCompression=true",
     "build:android": "eas build -p android --profile production",
     "build:ios:local": "dotenv -c -- eas build -p ios --profile production --local",
     "build:ios": "eas build -p ios --profile production",
@@ -160,7 +161,10 @@
   "private": true,
   "expo": {
     "autolinking": {
-      "nativeModulesDir": "./modules"
+      "nativeModulesDir": "./modules",
+      "android": {
+        "buildFromSource": ["expo-camera"]
+      }
     },
     "install": {
       "exclude": [

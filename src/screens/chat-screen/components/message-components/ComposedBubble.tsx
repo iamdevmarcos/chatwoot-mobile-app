@@ -1,5 +1,5 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -9,7 +9,7 @@ import { ReplyMessageBubble } from './ReplyMessageBubble';
 
 import { useAppSelector } from '@/hooks';
 import { useChatWindowContext } from '@/context';
-import { getMessagesByConversationId } from '@/store/conversation/conversationSelectors';
+import { selectMessageById } from '@/store/conversation/conversationSelectors';
 import { MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
 import { unixTimestampToReadableTime } from '@/utils';
 import {
@@ -32,19 +32,9 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
   const { content, private: isPrivate, contentAttributes, status } = props.item as Message;
   const { conversationId } = useChatWindowContext();
 
-  const messages = useAppSelector(state => getMessagesByConversationId(state, { conversationId }));
-
-  const isReplyMessage = useMemo(
-    () => contentAttributes?.inReplyTo !== undefined,
-    [contentAttributes?.inReplyTo],
-  );
-
-  const replyMessage = useMemo(
-    () =>
-      contentAttributes && contentAttributes?.inReplyTo
-        ? messages.find(message => message.id === contentAttributes?.inReplyTo) || null
-        : null,
-    [messages, contentAttributes],
+  const replyId = contentAttributes?.inReplyTo;
+  const replyMessage = useAppSelector(state =>
+    replyId ? selectMessageById(state, conversationId, replyId) : undefined,
   );
 
   const isMessageSending = status === MESSAGE_STATUS.PROGRESS;
@@ -75,7 +65,7 @@ export const ComposedBubble = (props: ComposedBubbleProps) => {
         <Animated.View style={tailwind.style('w-[3px] bg-amber-700 h-auto rounded-[4px]')} />
       ) : null}
       <Animated.View style={tailwind.style(isPrivate ? 'pl-2.5' : '')}>
-        {isReplyMessage && replyMessage ? (
+        {replyMessage ? (
           <ReplyMessageBubble replyMessage={replyMessage} variant={props.variant} />
         ) : null}
         {content && !contactOnly ? (

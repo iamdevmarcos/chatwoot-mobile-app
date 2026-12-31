@@ -1,11 +1,11 @@
 module.exports = function (api) {
-  api.cache(true);
+  const production = api.env('production');
   return {
     presets: [
       [
         'babel-preset-expo',
         {
-          jsxImportSource: '@welldone-software/why-did-you-render',
+          jsxImportSource: production ? 'react' : '@welldone-software/why-did-you-render',
         },
       ],
     ],

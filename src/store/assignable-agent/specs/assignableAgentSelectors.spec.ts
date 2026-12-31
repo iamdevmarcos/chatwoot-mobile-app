@@ -26,6 +26,16 @@ describe('inboxAgentSelectors', () => {
     ]);
   });
 
+  it('reuses single inbox results across unrelated updates and refreshes changed records', () => {
+    const result = selectAssignableAgentsByInboxId(state, 1, '');
+    expect(result).toEqual(selectAssignableAgentsByInboxId(state, [1], ''));
+    expect(selectAssignableAgentsByInboxId({ ...state }, 1, '')).toBe(result);
+
+    const updated = { ...state, assignableAgents: { ...state.assignableAgents, records: {} } };
+    expect(selectAssignableAgentsByInboxId(updated, 1, 'Test Agent')).toEqual([]);
+    expect(selectAssignableAgentsByInboxId(state, 1, 'Test Agent')).toEqual([agent]);
+  });
+
   it('selects all inbox agents for multiple inboxes', () => {
     expect(selectAssignableAgentsByInboxId(state, [2, 3], '')).toEqual([
       {

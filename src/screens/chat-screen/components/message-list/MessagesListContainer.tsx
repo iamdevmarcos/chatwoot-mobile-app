@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector, useAppDispatch } from '@/hooks';
 import { useChatWindowContext, useRefsContext } from '@/context';
 import { AppState, Platform, View } from 'react-native';
 import { KeyboardGestureArea } from 'react-native-keyboard-controller';
-import { flatMap } from 'lodash';
+import i18n from '@/i18n';
 import useDeepCompareEffect from 'use-deep-compare-effect';
 import {
   getMessagesByConversationId,
@@ -15,7 +15,7 @@ import {
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { selectAttachments } from '@/store/conversation/sendMessageSlice';
 import { Animated } from 'react-native';
-import { getGroupedMessages, isAnEmailChannel } from '@/utils';
+import { isAnEmailChannel } from '@/utils';
 import { MessagesList } from './MessagesList';
 import { useScrollToMessage } from './useScrollToMessage';
 import {
@@ -25,70 +25,13 @@ import {
 } from '@/components-next';
 import { useTailwind } from '@/theme/useTailwind';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
-import { MESSAGE_TYPES, SCREENS } from '@/constants';
-import { messageSideChanged, sentBySamePerson } from '../message-item/messageBubbleLayout';
-import { Message } from '@/types';
+import { SCREENS } from '@/constants';
+import { buildMessageList } from './messageListItems';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { selectUserId } from '@/store/auth/authSelectors';
 import { getCurrentRouteName } from '@/utils/navigationUtils';
 import { getIsOnline, subscribeNetwork } from '@/store/offline/networkReachability';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
-
-type DateSeparator = { date: string; type: 'date' };
-type MessageOrDate = Message | DateSeparator;
-
-/**
- * Determines if a message should be grouped with the next message and previous message
- * @param {Number} index - Index of the current message
- * @param {Array} searchList - Array of messages to check
- * @returns {Boolean} - Whether the message should be grouped with next
- */
-const shouldGroupWithNext = (index: number, searchList: MessageOrDate[]) => {
-  if (index < 0) return false;
-
-  if (index === searchList.length - 1) return false;
-
-  const current = searchList[index];
-  const next = searchList[index + 1];
-
-  if ('date' in current) return false;
-  if ('date' in next) return false;
-
-  if (!current.id || !next.id) return false;
-
-  if (next.status === 'failed' || next.status === 'scheduled') return false;
-
-  const nextSenderId = next.senderId ?? next.sender?.id;
-  const currentSenderId = current.senderId ?? current.sender?.id;
-  const hasSameSender = nextSenderId === currentSenderId;
-
-  const nextMessageType = next.messageType;
-  const currentMessageType = current.messageType;
-
-  const areBothTemplates =
-    nextMessageType === MESSAGE_TYPES.TEMPLATE && currentMessageType === MESSAGE_TYPES.TEMPLATE;
-
-  if (!hasSameSender || areBothTemplates) return false;
-
-  if (currentMessageType !== nextMessageType) return false;
-
-  // Check if messages are in the same minute by rounding down to nearest minute
-  return Math.floor(next.createdAt / 60) === Math.floor(current.createdAt / 60);
-};
-
-const sideChangedFromAbove = (index: number, list: MessageOrDate[]) => {
-  const current = list[index];
-  const above = list[index + 1];
-  if (!current || !above || 'date' in current || 'date' in above) return false;
-  return messageSideChanged(current, above);
-};
-
-const isSameSenderAsAbove = (index: number, list: MessageOrDate[]) => {
-  const current = list[index];
-  const above = list[index + 1];
-  if (!current || !above || 'date' in current || 'date' in above) return false;
-  return sentBySamePerson(current, above);
-};
 
 const PlatformSpecificKeyboardWrapperComponent =
   Platform.OS === 'android' ? Animated.View : KeyboardGestureArea;
@@ -306,25 +249,12 @@ export const MessagesListContainer = () => {
     [loadMessages, messageId],
   );
 
-  const groupedMessages = getGroupedMessages(messages);
-
-  // The list is rendered inverted, so data stays newest-first and each day's
-  // date separator follows that day's messages (it renders above them).
-  const allMessages = flatMap(groupedMessages, section => [
-    ...section.data,
-    { date: section.date },
-  ]);
-
-  const messagesWithGrouping = allMessages.map((message, index) => {
-    return {
-      ...message,
-      groupWithNext: shouldGroupWithNext(index, allMessages as MessageOrDate[]),
-      groupWithPrevious: shouldGroupWithNext(index - 1, allMessages as MessageOrDate[]),
-      sameSenderAsAbove: isSameSenderAsAbove(index, allMessages as MessageOrDate[]),
-      sameSenderAsBelow: isSameSenderAsAbove(index - 1, allMessages as MessageOrDate[]),
-      sideChangedFromAbove: sideChangedFromAbove(index, allMessages as MessageOrDate[]),
-    };
-  });
+  const today = new Date().setHours(0, 0, 0, 0);
+  const locale = i18n.locale;
+  const messagesWithGrouping = useMemo(
+    () => buildMessageList(messages, { today, locale }),
+    [messages, today, locale],
+  );
 
   const { inboxId } = conversation || {};
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
