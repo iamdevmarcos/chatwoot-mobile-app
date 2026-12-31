@@ -8,10 +8,12 @@ import {
   conversationIsNew,
   conversationMatchesScope,
   EMPTY_SCOPE,
+  inboxFilterFor,
   inboxViewCaption,
   labelsOnSidebar,
   queryFromScope,
   sameScope,
+  scopeForInbox,
   scopeSummary,
   toggleScopeLabel,
 } from '../conversationListFilters';
@@ -176,6 +178,12 @@ describe('conversation list filters', () => {
     expect(
       scopeSummary({ ...EMPTY_SCOPE, channelId: '7', labelIds: ['quente', 'lead'] }, channels),
     ).toBe('Com. Brasil · quente +1');
+  });
+
+  it('keeps showing the inbox that was saved with the filters', () => {
+    const saved = scopeForInbox(EMPTY_SCOPE, inboxFilterFor('7'));
+    expect(saved).toEqual({ ...EMPTY_SCOPE, channelId: '7' });
+    expect(scopeForInbox(saved, inboxFilterFor(null))).toEqual(EMPTY_SCOPE);
   });
 
   it('builds a caption with view, status and sort segments', () => {

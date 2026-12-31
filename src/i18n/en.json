@@ -371,6 +371,13 @@
       "ERROR": "Couldn't delete the conversation. Try again."
     },
     "STATUS_CHANGE": "Conversation Status changed",
+    "RESOLVED_INDICATOR": "Resolved",
+    "SWIPE": {
+      "READ": "Read",
+      "UNREAD": "Unread",
+      "RESOLVE": "Resolve",
+      "REOPEN": "Reopen"
+    },
     "REQUIRED_ATTRIBUTES": {
       "TITLE": "Required info",
       "INTRO_ONE": "Fill in this field to resolve the conversation. Nothing is saved if you close.",
@@ -447,7 +454,8 @@
       },
       "audio": {
         "CONTENT": "Audio message",
-        "SEEK": "Audio position"
+        "SEEK": "Audio position",
+        "SPEED": "Speed %{speed}x, tap to change"
       },
       "video": {
         "CONTENT": "Video message"
@@ -782,7 +790,8 @@
       "UNOWNED_BODY": "The AI usually handles these conversations, so they start off. If you turn it on, you get a notification for every new unassigned conversation. Use it only where you need it.",
       "DONE_TITLE": "All set",
       "DONE_BODY": "To see this guide again, tap “How notifications work”. The phone-wide switch lives in your system settings."
-    }
+    },
+    "GUIDED_TOUR": "Guided first access"
   },
   "NOTIFICATION": {
     "SPLIT_VIEW_EMPTY": "Select a notification to view the conversation",
@@ -961,19 +970,25 @@
     "CLOSE": "Close camera",
     "TAKE_PHOTO": "Take photo",
     "RETAKE": "Retake",
+    "RECORD_AGAIN": "Record again",
+    "HOLD_HINT": "Tap for photo, hold for video",
+    "RECORDING": "Recording video",
+    "RECORD_FAILED": "The video could not be recorded. Try again.",
     "SEND": "Send",
     "FLIP": "Switch camera",
     "FLASH_ON": "Turn flash on",
     "FLASH_OFF": "Turn flash off",
     "OPEN_GALLERY": "Open gallery",
     "RECENT_PHOTO": "Recent photo %{position}",
-    "SHOW_RECENT": "Show recent photos",
+    "RECENT_VIDEO": "Recent video %{position}, length %{duration}",
+    "SHOW_RECENT": "Show recent photos and videos",
     "CHOOSE_MORE": "Choose more",
     "OPEN_SETTINGS": "Open settings",
     "CAMERA_DENIED": "Allow camera access in your phone settings to take photos here.",
     "CAMERA_UNAVAILABLE": "The camera could not be opened. You can still pick a photo from the gallery.",
     "CAPTURE_FAILED": "The photo could not be taken. Try again.",
-    "PHOTO_FAILED": "This photo could not be used. Try another one."
+    "PHOTO_FAILED": "This photo could not be used. Try another one.",
+    "VIDEO_FAILED": "This video could not be used. Try another one."
   },
   "CONVERSATION_ATTACHMENT": {
     "OPEN": "Open attachments",
@@ -1805,6 +1820,8 @@
     "REPLY": "Reply",
     "WRITE": "Write",
     "CONFIRM": "Confirm",
+    "PEEK": "Peek",
+    "RESOLVE": "Resolve",
     "SNOOZE": "Snooze",
     "SNOOZE_CANCEL": "Cancel",
     "SNOOZE_HOUR": "1 hour",
@@ -1831,5 +1848,176 @@
     "OPEN_FAILED": "Open My Day, could not load",
     "LOAD_ERROR": "We couldn't load your day.",
     "RETRY": "Try again"
+  },
+  "GUIDED_TOUR": {
+    "START": "Start",
+    "NEXT": "Next",
+    "BACK": "Back",
+    "SKIP": "Skip all",
+    "FINISH": "Done",
+    "PROGRESS": "%{chapter} · %{current} of %{total}",
+    "CHAPTER_CONVERSATIONS": "Conversations",
+    "CHAPTER_CRM": "CRM",
+    "CHAPTER_KANBAN": "Kanban",
+    "CHAPTER_SETTINGS": "Settings",
+    "STEPS": {
+      "WELCOME": {
+        "TITLE": "Hi, I'm Cria!",
+        "BODY": "Let me show you around, using sample data. If you prefer, skip now and see it later in Settings."
+      },
+      "TAB_BAR": {
+        "TITLE": "Your three areas",
+        "BODY": "Switch between Conversations, CRM and Settings, which is behind your photo."
+      },
+      "TAB_BAR_CRM": {
+        "TITLE": "Your areas",
+        "BODY": "Switch between CRM and Settings, which is behind your photo."
+      },
+      "CHATS_SCOPE": {
+        "TITLE": "Account and channel",
+        "BODY": "Shows the account, channel, status and order of the list. Tap to switch accounts or filter by channel and label."
+      },
+      "CHATS_FILTERS": {
+        "TITLE": "Filters",
+        "BODY": "Choose the conversation status, such as open or resolved, change the order or see only unattended ones."
+      },
+      "CHATS_NEW": {
+        "TITLE": "New conversation",
+        "BODY": "Tap here to start a conversation with a contact."
+      },
+      "CHATS_SEARCH": {
+        "TITLE": "Search",
+        "BODY": "Find conversations, contacts and messages. Type a name, a phone number or part of a conversation."
+      },
+      "CHATS_TABS": {
+        "TITLE": "Whose conversation it is",
+        "BODY": "Split the list by assignee. The number shows how many conversations are in each tab."
+      },
+      "CHATS_TABS_SINGLE": {
+        "TITLE": "Your conversations",
+        "BODY": "These are the conversations you can handle. The number shows how many there are."
+      },
+      "CHATS_ROW": {
+        "TITLE": "Each conversation",
+        "BODY": "Stronger text and a green mark mean unread. The green check means resolved."
+      },
+      "CHATS_SWIPE_RIGHT": {
+        "TITLE": "Swipe right",
+        "BODY": "Marks the conversation as unread. If it is already unread, marks it as read."
+      },
+      "CHATS_SWIPE_LEFT": {
+        "TITLE": "Swipe left",
+        "BODY": "Resolves the conversation. If it is already resolved, reopens it."
+      },
+      "CHATS_HOLD": {
+        "TITLE": "Hold for more options",
+        "BODY": "Pin, snooze, change priority, add labels or assign the conversation to a person or team."
+      },
+      "CHATS_OPEN": {
+        "TITLE": "Tap to open",
+        "BODY": "Inside a conversation you reply, record audio, send photos and videos, use canned responses and leave private notes for the team."
+      },
+      "CHATS_MY_DAY": {
+        "TITLE": "My Day",
+        "BODY": "Gathers the customers who need you now. From there you can reply, peek, resolve or snooze."
+      },
+      "CRM_TITLE_TEAM": {
+        "TITLE": "Your team's CRM",
+        "BODY": "Follow the whole team's opportunities in the chosen period."
+      },
+      "CRM_TITLE_MINE": {
+        "TITLE": "Your CRM",
+        "BODY": "Follow your own opportunities in the chosen period."
+      },
+      "CRM_KANBAN_FILTER": {
+        "TITLE": "Choose the kanban",
+        "BODY": "See the numbers of every kanban together or just one."
+      },
+      "CRM_SCHEDULED": {
+        "TITLE": "Schedule",
+        "BODY": "Your scheduled messages and appointments. Anything late appears in orange."
+      },
+      "CRM_PERIOD": {
+        "TITLE": "Period",
+        "BODY": "Change the range of the numbers on this screen. Use the calendar to pick the dates."
+      },
+      "CRM_INBOX": {
+        "TITLE": "Opportunities by stage",
+        "BODY": "Each tile is a stage. Tap it to filter the chart, or open the kanban to work on the opportunities."
+      },
+      "CRM_CHART": {
+        "TITLE": "New opportunities",
+        "BODY": "Shows how many opportunities came in during the period, added up day by day."
+      },
+      "KANBAN_SWITCH": {
+        "TITLE": "Switch kanban",
+        "BODY": "If you have more than one kanban, tap the name to switch without going back."
+      },
+      "KANBAN_TOOLS": {
+        "TITLE": "Search and filters",
+        "BODY": "Use the magnifier to find an opportunity and the filters to refine the list."
+      },
+      "KANBAN_STAGES": {
+        "TITLE": "Stages",
+        "BODY": "Each tab is a stage of the funnel. Tap to see the opportunities in it."
+      },
+      "KANBAN_STAGES_MANAGER": {
+        "TITLE": "Stages",
+        "BODY": "Tap to see the opportunities in a stage. As a manager, hold a stage to edit or move it, and create new ones at the end."
+      },
+      "KANBAN_SORT": {
+        "TITLE": "Order",
+        "BODY": "Choose what comes first, such as who is waiting for a reply or the highest value."
+      },
+      "KANBAN_CARD": {
+        "TITLE": "Opportunity",
+        "BODY": "Open shows the details. The eye peeks at the conversation without leaving. The three dots move it to another stage or archive it."
+      },
+      "KANBAN_CREATE": {
+        "TITLE": "New opportunity",
+        "BODY": "Creates an opportunity in the open stage."
+      },
+      "SETTINGS_ACCOUNT": {
+        "TITLE": "Account",
+        "BODY": "Switch accounts or add another profile, edit your details and change your password."
+      },
+      "SETTINGS_SERVICE": {
+        "TITLE": "Service",
+        "BODY": "Set your status for the team and the signature of your messages."
+      },
+      "SETTINGS_NOTIFICATIONS": {
+        "TITLE": "Notifications",
+        "BODY": "Choose what alerts you and mute channels. That screen has its own guide."
+      },
+      "SETTINGS_APPEARANCE": {
+        "TITLE": "Appearance",
+        "BODY": "Use the light theme, the dark one or the same as your phone."
+      },
+      "SETTINGS_PRIVACY": {
+        "TITLE": "Privacy",
+        "BODY": "Read the terms and adjust the app's access to camera, microphone and photos."
+      },
+      "SETTINGS_HELP": {
+        "TITLE": "All set",
+        "BODY": "It's your turn! To see me again, tap Guided first access. You can also send feedback about the app."
+      }
+    },
+    "SAMPLE": {
+      "BOARD": "Sales",
+      "STAGE_NEW": "New",
+      "STAGE_SERVICE": "In progress",
+      "STAGE_PROPOSAL": "Proposal",
+      "STAGE_SOLD": "Sold",
+      "LABEL_CUSTOMER": "customer",
+      "LABEL_URGENT": "urgent",
+      "MESSAGE_1": "Hi! How much is the yearly plan?",
+      "MESSAGE_2": "Are you open on Saturday?",
+      "MESSAGE_3": "Perfect, thank you so much!",
+      "MESSAGE_4": "I need some help with my order",
+      "MESSAGE_5": "Got it, thanks!",
+      "DEAL_1": "Yearly plan",
+      "DEAL_2": "Consulting",
+      "DEAL_3": "Business package"
+    }
   }
 }

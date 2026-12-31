@@ -30,6 +30,7 @@ import {
 import type { ConversationStatus } from '@/types/common/ConversationStatus';
 import { useTailwind } from '@/theme/useTailwind';
 import { getStatusTypeIcon, useHaptic } from '@/utils';
+import { isConversationUnread } from '@/utils/conversationUtils';
 import { showRequestFailure } from '@/utils/requestError';
 import { showToast } from '@/utils/toastUtils';
 
@@ -95,7 +96,7 @@ export const ConversationContextMenuSheet = ({
   const menuItems = useMemo(() => {
     if (!conversation) return [];
     return conversationContextMenuItems({
-      unreadCount: conversation.unreadCount,
+      unread: isConversationUnread(conversation),
       pinned: conversation.pinned,
       status: conversation.status,
       isAdmin: currentAccount?.role === 'administrator',
@@ -186,7 +187,9 @@ export const ConversationContextMenuSheet = ({
           dismissMenu();
           return;
         case 'mark_read':
-          await dispatch(conversationActions.markMessageRead({ conversationId: conversation.id }));
+          await dispatch(
+            conversationActions.markMessageRead({ conversationId: conversation.id, force: true }),
+          );
           dismissMenu();
           return;
         case 'pin':

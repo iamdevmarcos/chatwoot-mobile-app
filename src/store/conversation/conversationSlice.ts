@@ -387,6 +387,7 @@ const conversationSlice = createSlice({
       .addCase(conversationActions.toggleConversationStatus.fulfilled, (state, { payload }) => {
         const { conversationId, currentStatus, snoozedUntil } = payload;
         const conversation = state.entities[conversationId];
+        state.isChangingConversationStatus = false;
         if (!conversation) {
           return;
         }
@@ -394,7 +395,6 @@ const conversationSlice = createSlice({
         conversation.status = currentStatus;
         conversation.snoozedUntil = snoozedUntil;
         conversation.localStatusUpdatedAt = conversation.updatedAt;
-        state.isChangingConversationStatus = false;
       })
       .addCase(conversationActions.toggleConversationStatus.rejected, state => {
         state.isChangingConversationStatus = false;

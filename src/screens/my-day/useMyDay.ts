@@ -27,18 +27,24 @@ export function useMyDay() {
   const [now, setNow] = useState(() => new Date());
   const [failed, setFailed] = useState(false);
   const request = useRef(0);
+  const latestMarks = useRef<Keyed<MyDayMarks> | null>(null);
+
+  const applyMarks = useCallback((next: Keyed<MyDayMarks>) => {
+    latestMarks.current = next;
+    setMarks(next);
+  }, []);
 
   useEffect(() => {
     if (!key) return undefined;
     let current = true;
     const saved = MY_DAY_MOCK_COUNT > 0 ? Promise.resolve(EMPTY_MARKS) : readMarks(key, new Date());
     void saved.then(value => {
-      if (current) setMarks({ key, value });
+      if (current) applyMarks({ key, value });
     });
     return () => {
       current = false;
     };
-  }, [key]);
+  }, [applyMarks, key]);
 
   const refresh = useCallback(async () => {
     if (!key || !userId) return;
@@ -74,12 +80,13 @@ export function useMyDay() {
 
   const updateMarks = useCallback(
     (change: (current: MyDayMarks) => MyDayMarks) => {
-      if (!key || marks?.key !== key) return;
-      const value = change(marks.value);
-      setMarks({ key, value });
+      const saved = latestMarks.current;
+      if (!key || saved?.key !== key) return;
+      const value = change(saved.value);
+      applyMarks({ key, value });
       if (MY_DAY_MOCK_COUNT === 0) void writeMarks(key, value);
     },
-    [key, marks],
+    [applyMarks, key],
   );
 
   const complete = useCallback(

@@ -25,6 +25,7 @@ jest.mock('@/screens/chats/chatsPalette', () => ({ useChatsPalette: () => ({}) }
 jest.mock('@/screens/crm/components/crmIcons', () => ({ CheckIcon: 'Icon', CloseIcon: 'Icon' }));
 jest.mock('@/screens/crm/components/crmUi', () => ({ CRM_TONES: {}, CrmButton: 'CrmButton' }));
 jest.mock('@/screens/crm/components/CrmCircleButton', () => ({ CrmCircleButton: 'Button' }));
+jest.mock('@/screens/crm/components/ConversationPeek', () => ({ ConversationPeek: 'Peek' }));
 jest.mock('../components/MyDayCard', () => ({ MyDayCard: 'MyDayCard' }));
 
 const items = buildMyDay(
@@ -50,6 +51,7 @@ const element = (props: Partial<React.ComponentProps<typeof MyDaySheet>> = {}) =
     onClose={jest.fn()}
     onRetry={jest.fn()}
     onAction={jest.fn()}
+    onResolve={jest.fn()}
     onSnooze={jest.fn()}
     {...props}
   />
@@ -83,6 +85,18 @@ describe('MyDaySheet', () => {
     expect(mockPresent).toHaveBeenCalledTimes(1);
     act(() => tree.update(element()));
     expect(mockDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('peeks at a conversation, and opens it from there', () => {
+    const onAction = jest.fn();
+    const { root } = render({ onAction });
+    const peek = () => root.findByType('Peek' as unknown as React.ComponentType);
+    expect(peek().props.visible).toBe(false);
+    act(() => root.findAllByType('MyDayCard' as unknown as React.ComponentType)[0].props.onPeek());
+    expect(peek().props).toMatchObject({ visible: true, conversationId: 2 });
+    act(() => peek().props.onOpen());
+    expect(peek().props.visible).toBe(false);
+    expect(onAction).toHaveBeenCalledWith(items[0]);
   });
 
   it('celebrates an empty day, but not when the refresh failed', () => {

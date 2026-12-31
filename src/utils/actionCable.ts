@@ -7,6 +7,7 @@ import {
 import { addContact, updateContact, updateContactsPresence } from '@/store/contact/contactSlice';
 import { setTypingUsers, removeTypingUser } from '@/store/conversation/conversationTypingSlice';
 import BaseActionCableConnector from './baseActionCableConnector';
+import { createTypingTimeouts } from './typingTimeouts';
 import { store } from '@/store';
 import { Contact, Conversation, Message, PresenceUpdateData, TypingData } from '@/types';
 import {
@@ -75,13 +76,12 @@ interface ActionCableConfig {
 }
 
 class ActionCableConnector extends BaseActionCableConnector {
-  private CancelTyping: { [key: number]: NodeJS.Timeout | null };
+  private typingTimeouts = createTypingTimeouts(data => this.onTypingOff(data));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   protected events: { [key: string]: (data: any) => void };
 
   constructor(pubSubToken: string, webSocketUrl: string, accountId: number, userId: number) {
     super(pubSubToken, webSocketUrl, accountId, userId);
-    this.CancelTyping = {};
     this.events = {
       'message.created': this.onMessageCreated,
       'message.updated': this.onMessageUpdated,
@@ -310,7 +310,7 @@ class ActionCableConnector extends BaseActionCableConnector {
     const { conversation, user } = typingData;
     const conversationId = conversation.id;
     store.dispatch(setTypingUsers({ conversationId, user }));
-    this.initTimer(typingData);
+    this.typingTimeouts.start(typingData);
   };
 
   onTypingOff = (data: TypingData) => {
@@ -318,26 +318,7 @@ class ActionCableConnector extends BaseActionCableConnector {
     const { conversation, user } = typingData;
     const conversationId = conversation.id;
     store.dispatch(removeTypingUser({ conversationId, user }));
-    this.clearTimer(conversationId);
-  };
-
-  private initTimer = (data: TypingData) => {
-    const { conversation } = data;
-    const conversationId = conversation.id;
-    if (this.CancelTyping[conversationId]) {
-      clearTimeout(this.CancelTyping[conversationId]!);
-      this.CancelTyping[conversationId] = null;
-    }
-    this.CancelTyping[conversationId] = setTimeout(() => {
-      this.onTypingOff(data);
-    }, 30000);
-  };
-
-  private clearTimer = (conversationId: number) => {
-    if (this.CancelTyping[conversationId]) {
-      clearTimeout(this.CancelTyping[conversationId]!);
-      this.CancelTyping[conversationId] = null;
-    }
+    this.typingTimeouts.clear(typingData);
   };
 
   onSalesMethodUpdated = (data: { conversation_id?: number }) => {

@@ -1,7 +1,13 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
 
-import { assetFromPicture, assetFromRecentPhoto, renameExtension } from '../cameraAsset';
+import {
+  assetFromPicture,
+  assetFromRecentMedia,
+  assetFromRecording,
+  type RecentMedia,
+  renameExtension,
+} from '../cameraAsset';
 
 const mockManipulate = jest.fn();
 
@@ -15,7 +21,13 @@ jest.mock('expo-image-manipulator', () => ({
 const getInfo = jest.mocked(FileSystem.getInfoAsync);
 const getAssetInfo = jest.mocked(MediaLibrary.getAssetInfoAsync);
 
-const photo = (filename: string) => ({ id: '7', uri: 'ph://7', filename });
+const photo = (filename: string): RecentMedia => ({
+  id: '7',
+  uri: 'ph://7',
+  filename,
+  mediaType: 'photo',
+  duration: 0,
+});
 
 function resolvePhoto(localUri: string | undefined) {
   getAssetInfo.mockResolvedValue({ localUri } as MediaLibrary.AssetInfo);
@@ -42,9 +54,18 @@ describe('cameraAsset', () => {
     });
   });
 
+  it('describes a recorded video with its type and size', async () => {
+    await expect(assetFromRecording('file:///cache/Camera/clip.mov')).resolves.toEqual({
+      uri: 'file:///cache/Camera/clip.mov',
+      type: 'video/quicktime',
+      fileName: 'clip.mov',
+      fileSize: 2048,
+    });
+  });
+
   it('sends a png from the gallery untouched and drops the ios fragment', async () => {
     resolvePhoto('file:///photos/print.PNG#metadata');
-    const asset = await assetFromRecentPhoto(photo('print.PNG'));
+    const asset = await assetFromRecentMedia(photo('print.PNG'));
     expect(asset).toMatchObject({
       uri: 'file:///photos/print.PNG',
       type: 'image/png',
@@ -55,7 +76,7 @@ describe('cameraAsset', () => {
 
   it('converts an iphone heic photo to jpeg', async () => {
     resolvePhoto('file:///photos/IMG_1.HEIC');
-    const asset = await assetFromRecentPhoto(photo('IMG_1.HEIC'));
+    const asset = await assetFromRecentMedia(photo('IMG_1.HEIC'));
     expect(mockManipulate).toHaveBeenCalledWith('file:///photos/IMG_1.HEIC');
     expect(asset).toMatchObject({
       uri: 'file:///cache/new.jpg',
@@ -66,14 +87,13 @@ describe('cameraAsset', () => {
 
   it('rejects a photo that has no local file', async () => {
     resolvePhoto(undefined);
-    await expect(assetFromRecentPhoto(photo('IMG_2.HEIC'))).rejects.toThrow('photo-unavailable');
+    await expect(assetFromRecentMedia(photo('IMG_2.HEIC'))).rejects.toThrow('media-unavailable');
   });
 
   it('uses the android file directly without reading its location data', async () => {
-    const asset = await assetFromRecentPhoto({
-      id: '9',
+    const asset = await assetFromRecentMedia({
+      ...photo('minha foto.jpg'),
       uri: 'file:///DCIM/minha foto.jpg',
-      filename: 'minha foto.jpg',
     });
     expect(getAssetInfo).not.toHaveBeenCalled();
     expect(asset).toMatchObject({ uri: 'file:///DCIM/minha%20foto.jpg', type: 'image/jpeg' });
@@ -82,8 +102,32 @@ describe('cameraAsset', () => {
   it('rejects a photo whose file no longer exists', async () => {
     getInfo.mockResolvedValue({ exists: false } as FileSystem.FileInfo);
     await expect(
-      assetFromRecentPhoto({ id: '9', uri: 'file:///DCIM/a.jpg', filename: 'a.jpg' }),
-    ).rejects.toThrow('photo-unavailable');
+      assetFromRecentMedia({ ...photo('a.jpg'), uri: 'file:///DCIM/a.jpg' }),
+    ).rejects.toThrow('media-unavailable');
+  });
+
+  it('sends a video as it is, with its type and length', async () => {
+    resolvePhoto('file:///videos/IMG_3.MOV');
+    const asset = await assetFromRecentMedia({
+      ...photo('IMG_3.MOV'),
+      mediaType: 'video',
+      duration: 42,
+    });
+    expect(asset).toEqual({
+      uri: 'file:///videos/IMG_3.MOV',
+      type: 'video/quicktime',
+      fileName: 'IMG_3.MOV',
+      fileSize: 2048,
+      duration: 42,
+    });
+    expect(mockManipulate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a video that has no local file', async () => {
+    resolvePhoto(undefined);
+    await expect(
+      assetFromRecentMedia({ ...photo('IMG_4.MOV'), mediaType: 'video' }),
+    ).rejects.toThrow('media-unavailable');
   });
 
   it('adds the extension when the name has none', () => {

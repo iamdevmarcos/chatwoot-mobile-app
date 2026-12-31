@@ -47,6 +47,7 @@ import { getIsOnline, subscribeNetwork } from '@/store/offline/networkReachabili
 import { runCallReadiness } from '@/screens/call/utils/callReadiness';
 import { RESULTS, checkNotifications, requestNotifications } from 'react-native-permissions';
 import { getMessaging, onTokenRefresh } from '@react-native-firebase/messaging';
+import { GuidedTourProvider } from '@/screens/guided-tour/GuidedTourProvider';
 import { CustomTabBar } from './CustomTabBar';
 
 const Tab = createBottomTabNavigator();
@@ -219,48 +220,50 @@ export const Tabs = () => {
 
   return (
     <SideToolbarProvider>
-      <Tab.Navigator
-        tabBar={CustomTabBar}
-        initialRouteName="Conversations"
-        sceneContainerStyle={
-          sideTabBar
-            ? {
-                backgroundColor: tailwind.color('bg-white'),
-                [sideTabBar.edge === 'right' ? 'paddingRight' : 'paddingLeft']:
-                  sideTabBar.contentPadding,
-              }
-            : undefined
-        }>
-        {hasConversationPermission && (
+      <GuidedTourProvider>
+        <Tab.Navigator
+          tabBar={CustomTabBar}
+          initialRouteName="Conversations"
+          sceneContainerStyle={
+            sideTabBar
+              ? {
+                  backgroundColor: tailwind.color('bg-white'),
+                  [sideTabBar.edge === 'right' ? 'paddingRight' : 'paddingLeft']:
+                    sideTabBar.contentPadding,
+                }
+              : undefined
+          }>
+          {hasConversationPermission && (
+            <Tab.Screen
+              name="Conversations"
+              options={{
+                headerShown: false,
+                tabBarAccessibilityLabel: i18n.t('FOOTER.CONVERSATION'),
+                tabBarTestID: 'tab-conversations',
+              }}
+              component={ConversationStack}
+            />
+          )}
           <Tab.Screen
-            name="Conversations"
+            name="Crm"
             options={{
               headerShown: false,
-              tabBarAccessibilityLabel: i18n.t('FOOTER.CONVERSATION'),
-              tabBarTestID: 'tab-conversations',
+              tabBarAccessibilityLabel: i18n.t('FOOTER.CRM'),
+              tabBarTestID: 'tab-crm',
             }}
-            component={ConversationStack}
+            component={CrmStack}
           />
-        )}
-        <Tab.Screen
-          name="Crm"
-          options={{
-            headerShown: false,
-            tabBarAccessibilityLabel: i18n.t('FOOTER.CRM'),
-            tabBarTestID: 'tab-crm',
-          }}
-          component={CrmStack}
-        />
-        <Tab.Screen
-          name="Settings"
-          options={{
-            headerShown: false,
-            tabBarAccessibilityLabel: i18n.t('FOOTER.SETTINGS'),
-            tabBarTestID: 'tab-settings',
-          }}
-          component={SettingsStack}
-        />
-      </Tab.Navigator>
+          <Tab.Screen
+            name="Settings"
+            options={{
+              headerShown: false,
+              tabBarAccessibilityLabel: i18n.t('FOOTER.SETTINGS'),
+              tabBarTestID: 'tab-settings',
+            }}
+            component={SettingsStack}
+          />
+        </Tab.Navigator>
+      </GuidedTourProvider>
     </SideToolbarProvider>
   );
 };

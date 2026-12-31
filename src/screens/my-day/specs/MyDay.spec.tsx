@@ -11,7 +11,12 @@ import { hoursFromNow, NOW, opportunity } from './fixtures';
 
 const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
-const mockState: { messages: Record<string, unknown>[] } = { messages: [] };
+const mockChangeStatus = jest.fn();
+const mockFailure = jest.fn();
+const mockState: { messages: Record<string, unknown>[]; missing: boolean } = {
+  messages: [],
+  missing: false,
+};
 
 jest.mock('react-redux', () => ({ useStore: () => ({ getState: () => mockState }) }));
 jest.mock('@/hooks', () => ({
@@ -24,10 +29,20 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('@/navigation/split/SplitViewContext', () => ({ useSplitView: jest.fn(() => null) }));
 jest.mock('@/store/conversation/conversationSelectors', () => ({
-  selectConversationById: (state: typeof mockState) => ({ messages: state.messages }),
+  selectConversationById: (state: typeof mockState) =>
+    state.missing ? undefined : { messages: state.messages },
 }));
 jest.mock('@/utils', () => ({ useHaptic: () => jest.fn() }));
 jest.mock('@/i18n', () => ({ t: (key: string) => key }));
+jest.mock('@/screens/conversations/hooks/useStatusChange', () => ({
+  useStatusChange: () => mockChangeStatus,
+}));
+jest.mock('@/store/conversation/conversationActions', () => ({
+  conversationActions: { fetchConversation: (id: number) => ({ type: 'fetch', id }) },
+}));
+jest.mock('@/utils/requestError', () => ({
+  showRequestFailure: (...args: unknown[]) => mockFailure(...args),
+}));
 jest.mock('../myDayMock', () => ({ MY_DAY_MOCK_COUNT: 0 }));
 jest.mock('../useMyDay', () => ({ useMyDay: jest.fn() }));
 jest.mock('../components/MyDayButton', () => ({ MyDayButton: 'MyDayButton' }));
@@ -83,6 +98,7 @@ describe('MyDay', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockState.messages = [];
+    mockState.missing = false;
     jest.mocked(useMyDay).mockReturnValue(day());
     jest.mocked(useSplitView).mockReturnValue(null);
   });
@@ -119,6 +135,38 @@ describe('MyDay', () => {
     ];
     act(() => tree.update(element()));
     expect(complete).toHaveBeenCalledWith(waiting);
+  });
+
+  it('removes the customer once the conversation is resolved', async () => {
+    mockChangeStatus.mockResolvedValue('changed');
+    const tree = render();
+    await act(() => sheet(tree).props.onResolve(waiting));
+    expect(mockChangeStatus).toHaveBeenCalledWith({ messages: [] }, 'resolved');
+    expect(complete).toHaveBeenCalledWith(waiting);
+  });
+
+  it('keeps the customer when resolving fails or the conversation does not load', async () => {
+    mockChangeStatus.mockResolvedValue('failed');
+    const tree = render();
+    await act(() => sheet(tree).props.onResolve(waiting));
+    mockState.missing = true;
+    mockDispatch.mockReturnValueOnce({ unwrap: () => Promise.reject(new Error('404')) });
+    await act(() => sheet(tree).props.onResolve(waiting));
+    expect(mockFailure).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('closes for the required attributes form and comes back afterwards', async () => {
+    mockChangeStatus.mockResolvedValue('needs-attributes');
+    const tree = render();
+    act(() =>
+      tree.root.findByType('MyDayButton' as unknown as React.ComponentType).props.onPress(),
+    );
+    await act(() => sheet(tree).props.onResolve(waiting));
+    expect(sheet(tree).props.visible).toBe(false);
+    expect(complete).not.toHaveBeenCalled();
+    revisit(tree);
+    expect(sheet(tree).props.visible).toBe(true);
   });
 
   it('does not suggest text when the conversation opens as a private note', () => {

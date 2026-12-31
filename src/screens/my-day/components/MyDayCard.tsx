@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { MESSAGE_TYPES } from '@/constants';
 import { useAppSelector } from '@/hooks';
@@ -7,7 +7,7 @@ import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { FilterChannelIcon } from '@/screens/chats/FilterChannelIcon';
 import { PersonAvatar, useContactThumbnail } from '@/screens/chats/PersonAvatar';
-import { ClockIcon } from '@/screens/crm/components/crmIcons';
+import { ClockIcon, EyeIcon } from '@/screens/crm/components/crmIcons';
 import { ScalePressable } from '@/screens/crm/components/crmUi';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
@@ -21,9 +21,11 @@ import type { MyDayItem, MyDayReason, SnoozeChoice } from '../myDayTypes';
 
 const AVATAR_SIZE = 40;
 const BADGE_ICON_SIZE = 13;
+const PEEK_ICON_SIZE = 18;
 const ACTION_HEIGHT = 36;
 const TOUCH_SLOP = 4;
 const CARD_LINE = '#ECECF0';
+const BUTTON_WIDTHS = { fit: 'px-4', grow: 'flex-grow px-3', equal: 'flex-1 px-2' };
 
 const TONES: Record<
   MyDayReason,
@@ -97,14 +99,16 @@ const CardButton = ({
   label,
   accessibilityLabel,
   filled = false,
-  expanded,
+  width = 'fit',
+  busy = false,
   testID,
   onPress,
 }: {
   label: string;
   accessibilityLabel?: string;
   filled?: boolean;
-  expanded?: boolean;
+  width?: keyof typeof BUTTON_WIDTHS;
+  busy?: boolean;
   testID: string;
   onPress: () => void;
 }) => {
@@ -115,19 +119,53 @@ const CardButton = ({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ expanded }}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
       hitSlop={TOUCH_SLOP}
       onPress={onPress}
       style={[
-        tailwind.style('px-4 rounded-full items-center justify-center'),
+        tailwind.style('rounded-full items-center justify-center', BUTTON_WIDTHS[width]),
         { height: ACTION_HEIGHT, backgroundColor: filled ? palette.ink : palette.field },
       ]}>
+      {busy ? (
+        <ActivityIndicator size="small" color={filled ? palette.canvas : palette.ink} />
+      ) : (
+        <Text
+          numberOfLines={1}
+          style={[
+            tailwind.style('text-sm font-inter-semibold-20'),
+            { color: filled ? palette.canvas : palette.ink },
+          ]}>
+          {label}
+        </Text>
+      )}
+    </ScalePressable>
+  );
+};
+
+const PeekButton = ({
+  name,
+  testID,
+  onPress,
+}: {
+  name: string;
+  testID: string;
+  onPress: () => void;
+}) => {
+  const tailwind = useTailwind();
+  const palette = useChatsPalette();
+  return (
+    <ScalePressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={`${i18n.t('CRM.PEEK')}, ${name}`}
+      hitSlop={TOUCH_SLOP}
+      onPress={onPress}
+      style={[tailwind.style('flex-row items-center pl-3'), { height: ACTION_HEIGHT }]}>
+      <EyeIcon color={palette.ink} size={PEEK_ICON_SIZE} />
       <Text
-        style={[
-          tailwind.style('text-sm font-inter-semibold-20'),
-          { color: filled ? palette.canvas : palette.ink },
-        ]}>
-        {label}
+        style={[tailwind.style('text-sm font-inter-semibold-20 ml-1.5'), { color: palette.ink }]}>
+        {i18n.t('MY_DAY.PEEK')}
       </Text>
     </ScalePressable>
   );
@@ -137,16 +175,21 @@ export const MyDayCard = ({
   item,
   now,
   onAction,
+  onPeek,
+  onResolve,
   onSnooze,
 }: {
   item: MyDayItem;
   now: Date;
   onAction: () => void;
+  onPeek: () => void;
+  onResolve: () => Promise<void>;
   onSnooze: (choice: SnoozeChoice) => void;
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
   const [snoozing, setSnoozing] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const stored = useAppSelector(state => selectConversationById(state, item.conversationId));
   const conversation = stored ?? item.conversation;
   const sender = conversation?.meta?.sender;
@@ -155,6 +198,12 @@ export const MyDayCard = ({
   const preview =
     last?.messageType === MESSAGE_TYPES.INCOMING ? getPlainText(last.content ?? '') : '';
   const name = item.name || i18n.t('CRM.NO_NAME');
+
+  const resolve = async () => {
+    setResolving(true);
+    await onResolve();
+    setResolving(false);
+  };
 
   return (
     <View
@@ -199,41 +248,62 @@ export const MyDayCard = ({
           {preview}
         </Text>
       ) : null}
-      <View
-        style={[
-          tailwind.style('flex-row items-center mt-3 pt-3 border-t gap-2'),
-          { borderTopColor: palette.isDark ? palette.hairline : CARD_LINE },
-        ]}>
+      <View style={tailwind.style('flex-row items-center mt-1.5')}>
         <InboxName id={item.inboxId} name={item.inboxName} />
-        <CardButton
-          testID={`my-day-snooze-${item.conversationId}`}
-          label={i18n.t(snoozing ? 'MY_DAY.SNOOZE_CANCEL' : 'MY_DAY.SNOOZE')}
-          expanded={snoozing}
-          onPress={() => setSnoozing(current => !current)}
-        />
-        {snoozing ? null : (
+        {snoozing ? (
           <CardButton
-            testID={`my-day-action-${item.conversationId}`}
-            label={actionLabel(item.action)}
-            accessibilityLabel={`${actionLabel(item.action)}, ${name}`}
-            filled
-            onPress={onAction}
+            testID={`my-day-snooze-cancel-${item.conversationId}`}
+            label={i18n.t('MY_DAY.SNOOZE_CANCEL')}
+            onPress={() => setSnoozing(false)}
           />
+        ) : (
+          <PeekButton testID={`my-day-peek-${item.conversationId}`} name={name} onPress={onPeek} />
         )}
       </View>
-      {snoozing ? (
-        <View style={tailwind.style('flex-row flex-wrap mt-3 gap-2')}>
-          {snoozeChoices(now).map(choice => (
+      <View
+        style={[
+          tailwind.style('flex-row flex-wrap items-center mt-1.5 pt-3 border-t gap-2'),
+          { borderTopColor: palette.isDark ? palette.hairline : CARD_LINE },
+        ]}>
+        {snoozing ? (
+          snoozeChoices(now).map(choice => (
             <CardButton
               key={choice}
               testID={`my-day-snooze-${item.conversationId}-${choice}`}
               label={snoozeLabel(choice)}
               filled
+              width="grow"
               onPress={() => onSnooze(choice)}
             />
-          ))}
-        </View>
-      ) : null}
+          ))
+        ) : (
+          <>
+            <CardButton
+              testID={`my-day-snooze-${item.conversationId}`}
+              label={i18n.t('MY_DAY.SNOOZE')}
+              accessibilityLabel={`${i18n.t('MY_DAY.SNOOZE')}, ${name}`}
+              width="equal"
+              onPress={() => setSnoozing(true)}
+            />
+            <CardButton
+              testID={`my-day-resolve-${item.conversationId}`}
+              label={i18n.t('MY_DAY.RESOLVE')}
+              accessibilityLabel={`${i18n.t('MY_DAY.RESOLVE')}, ${name}`}
+              width="equal"
+              busy={resolving}
+              onPress={() => void resolve()}
+            />
+            <CardButton
+              testID={`my-day-action-${item.conversationId}`}
+              label={actionLabel(item.action)}
+              accessibilityLabel={`${actionLabel(item.action)}, ${name}`}
+              filled
+              width="equal"
+              onPress={onAction}
+            />
+          </>
+        )}
+      </View>
     </View>
   );
 };

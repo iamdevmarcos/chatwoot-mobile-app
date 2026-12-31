@@ -25,19 +25,19 @@ const showStatusOption = (status: ConversationStatus, option: ConversationStatus
   status !== option;
 
 export const conversationContextMenuItems = ({
-  unreadCount,
+  unread,
   pinned,
   status,
   isAdmin,
 }: {
-  unreadCount: number;
+  unread: boolean;
   pinned?: boolean;
   status: ConversationStatus;
   isAdmin: boolean;
 }): ConversationContextMenuItem[] => {
   const items: ConversationContextMenuItem[] = [];
 
-  items.push(unreadCount > 0 ? { key: 'mark_read' } : { key: 'mark_unread' });
+  items.push(unread ? { key: 'mark_read' } : { key: 'mark_unread' });
   items.push(pinned ? { key: 'unpin' } : { key: 'pin' });
 
   if (showStatusOption(status, 'resolved')) {

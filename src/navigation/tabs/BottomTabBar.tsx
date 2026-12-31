@@ -34,6 +34,7 @@ import {
 
 import { TabParamList } from './AppTabs';
 import { useAppSelector } from '@/hooks';
+import { useTourTarget } from '@/screens/guided-tour/GuidedTourContext';
 import { CapsuleFill } from './CapsuleFill';
 import { SideToolbarSlot } from './SideToolbarSlot';
 
@@ -111,6 +112,7 @@ const TabBarBackground = (props: TabBarBackgroundProps) => {
   const { children, style, blurAmount, blurType, capsule, capsuleRadius } = props;
 
   const currentState = useAppSelector(selectCurrentState);
+  const tourTarget = useTourTarget('tab-bar');
 
   const tabBarHeight = useTabBarHeight();
   const sideTabBar = useSideTabBarLayout();
@@ -145,12 +147,12 @@ const TabBarBackground = (props: TabBarBackgroundProps) => {
   // only an absolute-fill background behind the tab items.
   return Platform.OS === 'ios' ? (
     capsule ? (
-      <Animated.View style={[style, animatedTabBarStyle, capsuleShadow]}>
+      <Animated.View {...tourTarget} style={[style, animatedTabBarStyle, capsuleShadow]}>
         <CapsuleFill {...{ blurAmount, blurType }} radius={capsuleRadius} />
         {children}
       </Animated.View>
     ) : (
-      <Animated.View style={[style, animatedTabBarStyle]}>
+      <Animated.View {...tourTarget} style={[style, animatedTabBarStyle]}>
         <BlurView
           {...{ blurAmount, blurType }}
           style={tailwind.style('absolute inset-0 bg-white')}
@@ -159,7 +161,9 @@ const TabBarBackground = (props: TabBarBackgroundProps) => {
       </Animated.View>
     )
   ) : (
-    <Animated.View style={[style, animatedTabBarStyle]}>{children}</Animated.View>
+    <Animated.View {...tourTarget} style={[style, animatedTabBarStyle]}>
+      {children}
+    </Animated.View>
   );
 };
 

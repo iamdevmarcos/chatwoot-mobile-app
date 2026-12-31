@@ -2,6 +2,7 @@ import { getInitials } from '@/components-next/common/avatar/Avatar';
 import type { Conversation } from '@/types';
 import type { Inbox } from '@/types/Inbox';
 import { getLastMessage } from '@/utils';
+import { isConversationUnread } from '@/utils/conversationUtils';
 import { formatRelativeTime, formatTimeToShortForm } from '@/utils/dateTimeUtils';
 
 import { conversationIsNew } from './conversationListFilters';
@@ -36,6 +37,7 @@ export function conversationToChatsRow(
     lastMessage?.attachments?.some(attachment => attachment.fileType === 'image'),
   );
 
+  const unread = isConversationUnread(conversation);
   const assigneeName = conversation.meta?.assignee?.name?.trim() || null;
 
   return {
@@ -45,6 +47,8 @@ export function conversationToChatsRow(
     preview,
     timeLabel: formatTimeToShortForm(formatRelativeTime(conversation.lastActivityAt)),
     unreadCount: conversation.unreadCount ?? 0,
+    unread,
+    resolved: conversation.status === 'resolved',
     isNew: conversationIsNew({
       assigneeId: conversation.meta?.assignee?.id,
       currentUserId,
@@ -53,7 +57,7 @@ export function conversationToChatsRow(
     initials: getInitials(senderName) ?? '',
     avatarColor:
       ROW_AVATAR_COLORS[conversation.id % ROW_AVATAR_COLORS.length] ?? ROW_AVATAR_COLORS[0]!,
-    hasStatusRing: conversation.unreadCount > 0,
+    hasStatusRing: unread,
     previewKind: isPhoto ? 'photo' : 'text',
     senderThumbnail: sender?.thumbnail ?? null,
     inbox: inboxSnapshot(inbox),

@@ -12,15 +12,21 @@ import { ScalePressable } from '@/screens/crm/components/crmUi';
 import { CloseIcon } from '@/svg-icons';
 import { useTailwind } from '@/theme/useTailwind';
 import { useHaptic } from '@/utils';
-import { pickFromGallery } from '@/utils/conversationMediaPicker';
+import { isVideoAsset, pickFromGallery } from '@/utils/conversationMediaPicker';
 
-import { assetFromPicture, assetFromRecentPhoto, type RecentPhoto } from './cameraAsset';
+import { assetFromPicture, assetFromRecentMedia, type RecentMedia } from './cameraAsset';
 import { FlashIcon, FlipCameraIcon, GalleryIcon } from './cameraIcons';
-import { RecentPhotosStrip } from './RecentPhotosStrip';
+import { RecentMediaStrip } from './RecentMediaStrip';
+import { RecordedVideo } from './RecordedVideo';
+import { RecordingClock } from './RecordingClock';
 import { useCaptureAccess } from './useCaptureAccess';
-import { useRecentPhotos } from './useRecentPhotos';
+import { useHoldToRecord } from './useHoldToRecord';
+import { useRecentMedia } from './useRecentMedia';
 
 const PHOTO_QUALITY = 0.85;
+const VIDEO_BITRATE = 2_000_000;
+const HOLD_DELAY_MS = 300;
+const HOLD_DRIFT = 400;
 const ICON_SIZE = 24;
 const WHITE = '#FFFFFF';
 const INK = '#0C0C0C';
@@ -76,22 +82,27 @@ const CameraNotice = ({ text, onOpenSettings }: { text: string; onOpenSettings?:
   );
 };
 
-const PhotoReview = ({
-  photo,
+const CaptureReview = ({
+  capture,
   onRetake,
   onSend,
 }: {
-  photo: Asset;
+  capture: Asset;
   onRetake: () => void;
   onSend: () => void;
 }) => {
   const tailwind = useTailwind();
   const insets = useSafeAreaInsets();
+  const isVideo = isVideoAsset(capture);
   return (
     <View
       testID="camera-review"
       style={[styles.review, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <Image source={{ uri: photo.uri }} contentFit="contain" style={styles.reviewPhoto} />
+      {isVideo && capture.uri ? (
+        <RecordedVideo uri={capture.uri} style={styles.reviewMedia} />
+      ) : (
+        <Image source={{ uri: capture.uri }} contentFit="contain" style={styles.reviewMedia} />
+      )}
       <View style={styles.reviewActions}>
         <ScalePressable
           testID="camera-retake"
@@ -99,7 +110,7 @@ const PhotoReview = ({
           onPress={onRetake}
           style={[styles.reviewButton, styles.retake]}>
           <Text style={[tailwind.style('text-base font-inter-medium-24'), styles.white]}>
-            {i18n.t('CAMERA_CAPTURE.RETAKE')}
+            {i18n.t(isVideo ? 'CAMERA_CAPTURE.RECORD_AGAIN' : 'CAMERA_CAPTURE.RETAKE')}
           </Text>
         </ScalePressable>
         <ScalePressable
@@ -117,6 +128,7 @@ const PhotoReview = ({
 };
 
 export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
+  const tailwind = useTailwind();
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const cameraRef = useRef<CameraView>(null);
@@ -131,7 +143,12 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
   const [flashOn, setFlashOn] = useState(false);
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const { camera, photos: photosAccess, allowPhotos } = useCaptureAccess();
-  const { photos, loadMore, chooseMore } = useRecentPhotos(photosAccess);
+  const { media, loadMore, chooseMore } = useRecentMedia(photosAccess);
+  const { phase, muted, hold, release, markCameraReady } = useHoldToRecord({
+    cameraRef,
+    onRecorded: setTaken,
+    onFailed: () => Alert.alert(i18n.t('CAMERA_CAPTURE.RECORD_FAILED')),
+  });
 
   useEffect(() => {
     open.current = true;
@@ -181,13 +198,13 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
     );
   };
 
-  const pickRecent = (photo: RecentPhoto) => {
+  const pickRecent = (item: RecentMedia) => {
     haptic?.();
-    setPreparingId(photo.id);
+    setPreparingId(item.id);
     void run(
-      async () => [await assetFromRecentPhoto(photo)],
+      async () => [await assetFromRecentMedia(item)],
       deliver,
-      'CAMERA_CAPTURE.PHOTO_FAILED',
+      item.mediaType === 'video' ? 'CAMERA_CAPTURE.VIDEO_FAILED' : 'CAMERA_CAPTURE.PHOTO_FAILED',
     );
   };
 
@@ -195,7 +212,15 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
     void run(pickFromGallery, deliver, 'CAMERA_CAPTURE.PHOTO_FAILED');
   };
 
+  const startRecording = () => {
+    haptic?.();
+    void hold();
+  };
+
   const cameraOn = camera === 'granted' && !failed;
+  const recording = phase === 'recording';
+  const locked = busy || phase !== 'idle';
+  const lit = flashOn && facing === 'back';
 
   return (
     <View
@@ -209,11 +234,13 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
           icon={<CloseIcon stroke={WHITE} />}
           onPress={onClose}
         />
+        {recording ? <RecordingClock /> : null}
         {cameraOn && facing === 'back' ? (
           <RoundButton
             testID="camera-flash"
             label={i18n.t(flashOn ? 'CAMERA_CAPTURE.FLASH_OFF' : 'CAMERA_CAPTURE.FLASH_ON')}
             icon={<FlashIcon off={!flashOn} />}
+            disabled={locked}
             onPress={() => setFlashOn(current => !current)}
           />
         ) : null}
@@ -226,9 +253,17 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
             testID="camera-preview"
             style={styles.preview}
             facing={facing}
-            flash={flashOn && facing === 'back' ? 'on' : 'off'}
+            flash={lit ? 'on' : 'off'}
+            enableTorch={lit && recording}
+            mode={phase === 'idle' ? 'picture' : 'video'}
+            mute={muted}
+            videoQuality="720p"
+            videoBitrate={VIDEO_BITRATE}
             ratio="4:3"
-            onCameraReady={() => setReady(true)}
+            onCameraReady={() => {
+              setReady(true);
+              markCameraReady();
+            }}
             onMountError={() => setFailed(true)}
           />
         ) : null}
@@ -244,11 +279,11 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
       </View>
 
       <View style={styles.controls}>
-        <RecentPhotosStrip
+        <RecentMediaStrip
           access={photosAccess}
-          photos={photos}
+          media={media}
           preparingId={preparingId}
-          disabled={busy}
+          disabled={locked}
           onPick={pickRecent}
           onLoadMore={loadMore}
           onAllow={() => void allowPhotos().catch(() => undefined)}
@@ -259,32 +294,42 @@ export const CameraCapture = ({ onClose, onPicked }: CaptureProps) => {
             testID="camera-gallery"
             label={i18n.t('CAMERA_CAPTURE.OPEN_GALLERY')}
             icon={<GalleryIcon />}
-            disabled={busy}
+            disabled={locked}
             onPress={openGallery}
           />
           <ScalePressable
             testID="camera-shutter"
             accessibilityRole="button"
             accessibilityLabel={i18n.t('CAMERA_CAPTURE.TAKE_PHOTO')}
+            accessibilityHint={i18n.t('CAMERA_CAPTURE.HOLD_HINT')}
             disabled={!cameraOn || !ready || busy}
             onPress={takePhoto}
+            onLongPress={startRecording}
+            onPressOut={release}
+            delayLongPress={HOLD_DELAY_MS}
+            pressRetentionOffset={HOLD_DRIFT}
             style={[styles.shutter, !cameraOn || !ready ? styles.dimmed : null]}>
-            <View style={styles.shutterCore}>
-              {busy && !preparingId ? <ActivityIndicator color={INK} /> : null}
+            <View style={[styles.shutterCore, recording ? styles.recordingCore : null]}>
+              {(busy && !preparingId) || phase === 'preparing' ? (
+                <ActivityIndicator color={INK} />
+              ) : null}
             </View>
           </ScalePressable>
           <RoundButton
             testID="camera-flip"
             label={i18n.t('CAMERA_CAPTURE.FLIP')}
             icon={<FlipCameraIcon />}
-            disabled={!cameraOn || busy}
+            disabled={!cameraOn || locked}
             onPress={() => setFacing(current => (current === 'back' ? 'front' : 'back'))}
           />
         </View>
+        <Text style={[tailwind.style('text-sm font-inter-normal-20 text-center'), styles.white]}>
+          {i18n.t('CAMERA_CAPTURE.HOLD_HINT')}
+        </Text>
       </View>
       {taken ? (
-        <PhotoReview
-          photo={taken}
+        <CaptureReview
+          capture={taken}
           onRetake={() => setTaken(null)}
           onSend={() => {
             haptic?.();
@@ -317,6 +362,7 @@ const styles = StyleSheet.create({
   onGreen: { color: INK },
   topBar: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -363,9 +409,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: WHITE,
   },
+  recordingCore: { backgroundColor: '#FF3B30' },
   dimmed: { opacity: 0.4 },
   review: { ...StyleSheet.absoluteFill, backgroundColor: '#000000' },
-  reviewPhoto: { flex: 1 },
+  reviewMedia: { flex: 1 },
   reviewActions: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 16 },
   reviewButton: {
     flex: 1,

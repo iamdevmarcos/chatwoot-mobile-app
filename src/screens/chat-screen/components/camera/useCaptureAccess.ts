@@ -4,6 +4,7 @@ import { Camera } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library/legacy';
 
 const PHOTOS_ONLY: MediaLibrary.GranularPermission[] = ['photo'];
+const PHOTOS_AND_VIDEOS: MediaLibrary.GranularPermission[] = ['photo', 'video'];
 
 export type CameraAccess = 'checking' | 'granted' | 'denied';
 export type PhotosAccess = 'checking' | 'all' | 'limited' | 'denied';
@@ -28,16 +29,22 @@ async function readCamera(): Promise<CameraAccess> {
   return (await Camera.getCameraPermissionsAsync()).granted ? 'granted' : 'denied';
 }
 
-async function askForPhotosOnce(): Promise<PhotosAccess> {
-  const current = await MediaLibrary.getPermissionsAsync(false, PHOTOS_ONLY);
+async function missesOnlyVideos(answer: MediaLibrary.PermissionResponse): Promise<boolean> {
+  if (photosAccessFrom(answer) === 'all') return false;
+  return photosAccessFrom(await MediaLibrary.getPermissionsAsync(false, PHOTOS_ONLY)) === 'all';
+}
+
+export async function askForPhotosOnce(): Promise<PhotosAccess> {
+  const current = await MediaLibrary.getPermissionsAsync(false, PHOTOS_AND_VIDEOS);
   const undecided = current.status === MediaLibrary.PermissionStatus.UNDETERMINED;
+  const ask = undecided || (await missesOnlyVideos(current));
   return photosAccessFrom(
-    undecided ? await MediaLibrary.requestPermissionsAsync(false, PHOTOS_ONLY) : current,
+    ask ? await MediaLibrary.requestPermissionsAsync(false, PHOTOS_AND_VIDEOS) : current,
   );
 }
 
 async function readPhotos(): Promise<PhotosAccess> {
-  return photosAccessFrom(await MediaLibrary.getPermissionsAsync(false, PHOTOS_ONLY));
+  return photosAccessFrom(await MediaLibrary.getPermissionsAsync(false, PHOTOS_AND_VIDEOS));
 }
 
 export function useCaptureAccess() {
@@ -72,12 +79,14 @@ export function useCaptureAccess() {
   }, []);
 
   const allowPhotos = useCallback(async () => {
-    const current = await MediaLibrary.getPermissionsAsync(false, PHOTOS_ONLY);
+    const current = await MediaLibrary.getPermissionsAsync(false, PHOTOS_AND_VIDEOS);
     if (!current.granted && !current.canAskAgain) {
       await Linking.openSettings();
       return;
     }
-    setPhotos(photosAccessFrom(await MediaLibrary.requestPermissionsAsync(false, PHOTOS_ONLY)));
+    setPhotos(
+      photosAccessFrom(await MediaLibrary.requestPermissionsAsync(false, PHOTOS_AND_VIDEOS)),
+    );
   }, []);
 
   return { camera, photos, allowPhotos };

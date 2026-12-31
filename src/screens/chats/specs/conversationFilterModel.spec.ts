@@ -2,6 +2,7 @@ import {
   activeFilterCount,
   buildConversationListQuery,
   FILTER_STATUS_OPTIONS,
+  filterSummary,
 } from '../conversationFilterModel';
 import { EMPTY_SCOPE } from '../conversationListFilters';
 import { shouldFallbackToGlobalSearch } from '../conversationListSearch';
@@ -19,6 +20,22 @@ describe('conversation filter model', () => {
 
   it('leaves status out of the count when every status is included', () => {
     expect(activeFilterCount({ status: 'all', unattended: false })).toBe(1);
+  });
+
+  it('summarizes what the list is showing', () => {
+    expect(filterSummary({ status: 'all', sortBy: 'latest', unattended: false })).toEqual({
+      text: 'Todas · Última atividade ↓',
+      spoken: 'Todas, Última atividade, Recentes primeiro',
+    });
+    expect(
+      filterSummary({ status: 'open', sortBy: 'waiting_since_asc', unattended: true }).text,
+    ).toBe('Abertas · Não atendidas · Resposta pendente ↑');
+  });
+
+  it('skips a status it does not know', () => {
+    expect(filterSummary({ status: 'other', sortBy: 'other', unattended: false }).text).toBe(
+      'Última atividade ↓',
+    );
   });
 
   it('maps sort field and direction onto the API value', () => {

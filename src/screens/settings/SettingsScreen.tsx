@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
-import { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, Text } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -15,6 +15,7 @@ import { Sheet } from '@/components-next/common/sheet/Sheet';
 import { HeaderSpacer, ScrollEdgeHeader, useScrollEdge } from '@/components-next/side-toolbar';
 import { useRefsContext } from '@/context';
 import { useAppDispatch, useAppSelector } from '@/hooks';
+import { TourTarget, useGuidedTour, useTourChapter } from '@/screens/guided-tour/GuidedTourContext';
 import type { SettingsStackParamList } from '@/navigation/stack/settingsStackTypes';
 import { authActions } from '@/store/auth/authActions';
 import { selectCurrentUserAvailability, selectUser } from '@/store/auth/authSelectors';
@@ -38,6 +39,7 @@ import { BRAND_LINKS, storeListingUrl } from './brandLinks';
 import { opensAccountDirectly } from './notificationFlags';
 import { DebugActions } from './components/DebugActions';
 import {
+  CompassIcon,
   FlagIcon,
   PenIcon,
   ShieldIcon,
@@ -73,6 +75,13 @@ const SettingsScreen = () => {
   const sideTabBar = useSideTabBarLayout();
   const hasOverlayHeader = IOS_DESIGN || sideTabBar !== null;
   const scrollEdge = useScrollEdge();
+  const scrollRef = useRef<Animated.ScrollView>(null);
+  const guidedTour = useGuidedTour();
+  const tourAnchor = useTourChapter('settings', {
+    ready: true,
+    anchored: true,
+    scrollTo: y => scrollRef.current?.scrollTo({ y, animated: false }),
+  });
   const [headerHeight, setHeaderHeight] = useState(0);
   const pageBackground = 'bg-gray-50';
   const hapticSelection = useHaptic();
@@ -160,12 +169,14 @@ const SettingsScreen = () => {
       style={tailwind.style('flex-1', pageBackground)}>
       {hasOverlayHeader ? null : <SettingsHeader />}
       <Animated.ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         onScroll={hasOverlayHeader ? scrollEdge.onScroll : undefined}
         scrollEventThrottle={16}
         scrollIndicatorInsets={hasOverlayHeader ? { top: headerHeight } : undefined}
         style={tailwind.style('flex-1', pageBackground)}
         contentContainerStyle={tailwind.style(`pb-[${tabBarHeight}px]`)}>
+        <View ref={tourAnchor} collapsable={false} />
         {hasOverlayHeader ? <HeaderSpacer height={headerHeight} /> : null}
         <Animated.View style={tailwind.style('items-center pt-4 gap-3 px-6')}>
           <UserAvatar
@@ -186,106 +197,124 @@ const SettingsScreen = () => {
           </Animated.View>
         </Animated.View>
 
-        <SettingsSection
-          title={i18n.t('SETTINGS.ACCOUNT')}
-          rows={[
-            {
-              key: 'accounts',
-              title: i18n.t('SETTINGS.ACCOUNTS'),
-              icon: <UsersIcon />,
-              onPress: () => navigation.navigate('Accounts'),
-            },
-            {
-              key: 'profile',
-              title: i18n.t('SETTINGS.EDIT_PROFILE'),
-              icon: <UserIcon />,
-              onPress: () => navigation.navigate('EditProfile'),
-            },
-            {
-              key: 'password',
-              title: i18n.t('SETTINGS.CHANGE_PASSWORD'),
-              icon: <LockKeyholeIcon />,
-              onPress: () => navigation.navigate('ChangePassword'),
-            },
-          ]}
-        />
-        <SettingsSection
-          title={i18n.t('SETTINGS.SERVICE')}
-          rows={[
-            {
-              key: 'status',
-              title: i18n.t('SETTINGS.STATUS'),
-              icon: <SwitchIcon />,
-              value: i18n.t(`AVAILABILITY.${availabilityStatus.toUpperCase()}`),
-              onPress: openStatus,
-            },
-            {
-              key: 'signature',
-              title: i18n.t('SETTINGS.MESSAGE_SIGNATURE'),
-              icon: <PenIcon />,
-              onPress: () => navigation.navigate('MessageSignature'),
-            },
-          ]}
-        />
-        <SettingsSection
-          title={i18n.t('SETTINGS.NOTIFICATIONS')}
-          rows={[
-            {
-              key: 'notifications',
-              title: i18n.t('SETTINGS.NOTIFICATIONS'),
-              icon: <NotificationIcon />,
-              onPress: openNotifications,
-            },
-          ]}
-        />
-        <SettingsSection
-          title={i18n.t('SETTINGS.APPEARANCE')}
-          rows={[
-            {
-              key: 'theme',
-              title: i18n.t('SETTINGS.THEME'),
-              icon: <AppearanceIcon />,
-              value: themeLabel(theme),
-              onPress: () => navigation.navigate('Appearance'),
-            },
-          ]}
-        />
-        <SettingsSection
-          title={i18n.t('SETTINGS.PRIVACY')}
-          rows={[
-            {
-              key: 'legal',
-              title: i18n.t('SETTINGS.PRIVACY_AND_TERMS'),
-              icon: <ShieldIcon />,
-              onPress: openLegal,
-            },
-            {
-              key: 'permissions',
-              title: i18n.t('SETTINGS.APP_PERMISSIONS'),
-              icon: <SlidersIcon />,
-              onPress: () => {
-                void Linking.openSettings();
+        <TourTarget id="settings-account">
+          <SettingsSection
+            title={i18n.t('SETTINGS.ACCOUNT')}
+            rows={[
+              {
+                key: 'accounts',
+                title: i18n.t('SETTINGS.ACCOUNTS'),
+                icon: <UsersIcon />,
+                onPress: () => navigation.navigate('Accounts'),
               },
-            },
-          ]}
-        />
-        <SettingsSection
-          title={i18n.t('SETTINGS.HELP')}
-          rows={[
-            {
-              key: 'feedback',
-              title: i18n.t('SETTINGS.FEEDBACK'),
-              icon: <FlagIcon />,
-              onPress: openFeedback,
-            },
-            {
-              key: 'rate',
-              title: i18n.t('SETTINGS.RATE_APP'),
-              icon: <StarIcon />,
-              onPress: openStore,
-            },
-          ]}
-        />
+              {
+                key: 'profile',
+                title: i18n.t('SETTINGS.EDIT_PROFILE'),
+                icon: <UserIcon />,
+                onPress: () => navigation.navigate('EditProfile'),
+              },
+              {
+                key: 'password',
+                title: i18n.t('SETTINGS.CHANGE_PASSWORD'),
+                icon: <LockKeyholeIcon />,
+                onPress: () => navigation.navigate('ChangePassword'),
+              },
+            ]}
+          />
+        </TourTarget>
+        <TourTarget id="settings-service">
+          <SettingsSection
+            title={i18n.t('SETTINGS.SERVICE')}
+            rows={[
+              {
+                key: 'status',
+                title: i18n.t('SETTINGS.STATUS'),
+                icon: <SwitchIcon />,
+                value: i18n.t(`AVAILABILITY.${availabilityStatus.toUpperCase()}`),
+                onPress: openStatus,
+              },
+              {
+                key: 'signature',
+                title: i18n.t('SETTINGS.MESSAGE_SIGNATURE'),
+                icon: <PenIcon />,
+                onPress: () => navigation.navigate('MessageSignature'),
+              },
+            ]}
+          />
+        </TourTarget>
+        <TourTarget id="settings-notifications">
+          <SettingsSection
+            title={i18n.t('SETTINGS.NOTIFICATIONS')}
+            rows={[
+              {
+                key: 'notifications',
+                title: i18n.t('SETTINGS.NOTIFICATIONS'),
+                icon: <NotificationIcon />,
+                onPress: openNotifications,
+              },
+            ]}
+          />
+        </TourTarget>
+        <TourTarget id="settings-appearance">
+          <SettingsSection
+            title={i18n.t('SETTINGS.APPEARANCE')}
+            rows={[
+              {
+                key: 'theme',
+                title: i18n.t('SETTINGS.THEME'),
+                icon: <AppearanceIcon />,
+                value: themeLabel(theme),
+                onPress: () => navigation.navigate('Appearance'),
+              },
+            ]}
+          />
+        </TourTarget>
+        <TourTarget id="settings-privacy">
+          <SettingsSection
+            title={i18n.t('SETTINGS.PRIVACY')}
+            rows={[
+              {
+                key: 'legal',
+                title: i18n.t('SETTINGS.PRIVACY_AND_TERMS'),
+                icon: <ShieldIcon />,
+                onPress: openLegal,
+              },
+              {
+                key: 'permissions',
+                title: i18n.t('SETTINGS.APP_PERMISSIONS'),
+                icon: <SlidersIcon />,
+                onPress: () => {
+                  void Linking.openSettings();
+                },
+              },
+            ]}
+          />
+        </TourTarget>
+        <TourTarget id="settings-help">
+          <SettingsSection
+            title={i18n.t('SETTINGS.HELP')}
+            rows={[
+              {
+                key: 'guided-tour',
+                title: i18n.t('SETTINGS.GUIDED_TOUR'),
+                icon: <CompassIcon />,
+                onPress: guidedTour.start,
+              },
+              {
+                key: 'feedback',
+                title: i18n.t('SETTINGS.FEEDBACK'),
+                icon: <FlagIcon />,
+                onPress: openFeedback,
+              },
+              {
+                key: 'rate',
+                title: i18n.t('SETTINGS.RATE_APP'),
+                icon: <StarIcon />,
+                onPress: openStore,
+              },
+            ]}
+          />
+        </TourTarget>
         <SettingsSignOut
           label={
             logoutName

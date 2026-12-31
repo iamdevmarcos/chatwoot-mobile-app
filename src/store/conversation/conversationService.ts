@@ -230,9 +230,10 @@ export class ConversationService {
   static async markMessageRead(
     payload: MarkMessageReadPayload,
   ): Promise<MarkMessageReadOrUnreadResponse> {
-    const { conversationId } = payload;
+    const { conversationId, force = false } = payload;
     const response = await apiService.post<MarkMessageReadAPIResponse>(
       `conversations/${conversationId}/update_last_seen`,
+      { force },
     );
     const { id, unread_count: unreadCount, agent_last_seen_at: agentLastSeenAt } = response.data;
     return {

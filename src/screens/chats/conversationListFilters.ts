@@ -31,6 +31,18 @@ export const EMPTY_SCOPE: ConversationScope = {
   unattended: false,
 };
 
+const ALL_INBOXES = '0';
+
+export const inboxFilterFor = (channelId: string | null) => channelId ?? ALL_INBOXES;
+
+export const scopeForInbox = (
+  scope: ConversationScope,
+  inboxFilter: string,
+): ConversationScope => ({
+  ...scope,
+  channelId: inboxFilter === ALL_INBOXES ? null : inboxFilter,
+});
+
 export interface ConversationListQuery {
   inboxId: number;
   labels?: string[];

@@ -1,7 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,9 +12,18 @@ import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { subscribeCommercialUpdated } from '@/screens/chat-screen/side-panels/sidePanelEvents';
 import { formatStamp } from '@/screens/chat-screen/side-panels/sidePanelLogic';
+import {
+  TourTarget,
+  useGuidedTour,
+  useTourChapter,
+  useTourSample,
+  useTourTarget,
+} from '@/screens/guided-tour/GuidedTourContext';
 import { AccountMark } from '@/screens/settings/account-switcher/AccountMark';
 import { AccountSwitcherSheet } from '@/screens/settings/account-switcher/AccountSwitcherSheet';
 import { useAccountSessions } from '@/screens/settings/account-switcher/useAccountSessions';
+import type { GuidedTourTarget } from '@/screens/guided-tour/guidedTour';
+import { sampleDashboard, sampleSchedule, TOUR_PERIOD } from '@/screens/guided-tour/tourSample';
 import {
   selectAccounts,
   selectCurrentUserAccount,
@@ -69,6 +78,7 @@ import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 
 const PERIODS: DashboardPreset[] = ['last_7', 'last_30', 'month', 'last_90'];
 const FOLLOW_UP_REFRESH_MS = 800;
+const NO_STAGES: string[] = [];
 
 const CrmHomeScreen = () => {
   const tailwind = useTailwind();
@@ -86,21 +96,36 @@ const CrmHomeScreen = () => {
   const accountSheet = useRef<SheetRef>(null);
   const kanbanSheet = useRef<SheetRef>(null);
   const rangeSheet = useRef<SheetRef>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const { setBoard } = useGuidedTour();
+  const kanbanFilterTarget = useTourTarget('crm-kanban-filter');
   const { active, activeExpired } = useAccountSessions();
-  const [dashboard, setDashboard] = useState<CrmDashboard | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [period, setPeriod] = useState<DashboardPeriod>('month');
+  const sampling = useTourSample();
+  const [loadedDashboard, setDashboard] = useState<CrmDashboard | null>(null);
+  const [selectedStages, setSelected] = useState<string[]>([]);
+  const [chosenPeriod, setPeriod] = useState<DashboardPeriod>('month');
   const [customRange, setCustomRange] = useState<DashboardRange | null>(null);
   const [rangeDraft, setRangeDraft] = useState(0);
   const [inboxId, setInboxId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [fetching, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [scopedAccountId, setScopedAccountId] = useState(accountId);
-  const [followSummary, setFollowSummary] = useState<ScheduledActionsPage['summary'] | null>(null);
-  const [followRows, setFollowRows] = useState<ReturnType<typeof followUpRows>>([]);
+  const [loadedSummary, setFollowSummary] = useState<ScheduledActionsPage['summary'] | null>(null);
+  const [loadedRows, setFollowRows] = useState<ReturnType<typeof followUpRows>>([]);
   const request = useRef(0);
   const queueRequest = useRef(0);
+  const sample = useMemo(() => {
+    if (!sampling) return null;
+    const now = new Date();
+    return { dashboard: sampleDashboard(now), schedule: sampleSchedule(now) };
+  }, [sampling]);
+  const dashboard = sample ? sample.dashboard : loadedDashboard;
+  const selected = sample ? NO_STAGES : selectedStages;
+  const period = sample ? TOUR_PERIOD : chosenPeriod;
+  const loading = fetching && !sample;
+  const followSummary = sample ? sample.schedule.summary : loadedSummary;
+  const followRows = sample ? sample.schedule.rows : loadedRows;
 
   if (scopedAccountId !== accountId) {
     request.current += 1;
@@ -157,12 +182,13 @@ const CrmHomeScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
-      void load(period, customRange);
-    }, [load, period, customRange]),
+      if (!sampling) void load(chosenPeriod, customRange);
+    }, [chosenPeriod, customRange, load, sampling]),
   );
 
   useFocusEffect(
     useCallback(() => {
+      if (sampling) return undefined;
       void loadQueue();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const unsubscribe = subscribeCommercialUpdated(() => {
@@ -175,7 +201,7 @@ const CrmHomeScreen = () => {
         clearTimeout(timer);
         unsubscribe();
       };
-    }, [loadQueue]),
+    }, [loadQueue, sampling]),
   );
 
   const locale = i18n.locale.replace('_', '-');
@@ -196,6 +222,24 @@ const CrmHomeScreen = () => {
     dashboard?.period.end || query.to,
     locale,
   );
+
+  const tourInbox = visibleInboxes.find(inbox => inbox.kanbanEnabled);
+  const tourInboxId = tourInbox?.id;
+  const tourInboxName = tourInbox?.name ?? '';
+  const tourAnchor = useTourChapter('crm', {
+    ready: dashboard !== null || !loading,
+    anchored: true,
+    scrollTo: y => scrollRef.current?.scrollTo({ y, animated: false }),
+  });
+
+  useEffect(() => {
+    if (tourInboxId === undefined) return undefined;
+    setBoard({
+      open: () => navigation.navigate('Kanban', { inboxId: tourInboxId, inboxName: tourInboxName }),
+      close: () => navigation.navigate('CrmHome'),
+    });
+    return () => setBoard(null);
+  }, [navigation, setBoard, tourInboxId, tourInboxName]);
 
   const accountName = account?.name || i18n.t('SETTINGS.ACCOUNTS');
   const kanbanLabel =
@@ -231,6 +275,7 @@ const CrmHomeScreen = () => {
   return (
     <View style={[tailwind.style('flex-1'), { backgroundColor: palette.canvas }]}>
       <ScrollView
+        ref={scrollRef}
         style={tailwind.style('flex-1')}
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: tabBarHeight + 28 }}
         refreshControl={
@@ -244,6 +289,7 @@ const CrmHomeScreen = () => {
             tintColor={palette.ink}
           />
         }>
+        <View ref={tourAnchor} collapsable={false} />
         <View
           style={{
             marginTop: 8,
@@ -270,7 +316,7 @@ const CrmHomeScreen = () => {
             }}>
             <AccountMark
               name={accountName}
-              expired={activeExpired}
+              expired={activeExpired && !sampling}
               size={28}
               fill={palette.field}
               ink={palette.ink}
@@ -298,6 +344,7 @@ const CrmHomeScreen = () => {
           </Pressable>
           {dashboard && dashboard.inboxes.length > 0 ? (
             <Pressable
+              {...kanbanFilterTarget}
               testID="crm-kanban-filter"
               accessibilityRole="button"
               accessibilityLabel={kanbanLabel}
@@ -332,7 +379,7 @@ const CrmHomeScreen = () => {
             </Pressable>
           ) : null}
         </View>
-        {activeExpired ? (
+        {activeExpired && !sampling ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -359,7 +406,7 @@ const CrmHomeScreen = () => {
           </Pressable>
         ) : null}
 
-        <View style={tailwind.style('px-4 pb-1 mt-3')}>
+        <TourTarget id="crm-title" style={tailwind.style('px-4 pb-1 mt-3')}>
           <Text
             style={[tailwind.style('text-[32px] font-inter-semibold-20'), { color: palette.ink }]}>
             {i18n.t('CRM.TITLE')}
@@ -377,7 +424,7 @@ const CrmHomeScreen = () => {
               {range}
             </Text>
           ) : null}
-        </View>
+        </TourTarget>
 
         <FollowUpCard
           summary={followSummary}
@@ -392,22 +439,24 @@ const CrmHomeScreen = () => {
           }}
         />
 
-        <PeriodSegment
-          periods={PERIODS}
-          value={period}
-          customActive={period === 'custom'}
-          onChange={item => {
-            if (item === period) return;
-            haptic?.();
-            setCustomRange(null);
-            setPeriod(item);
-          }}
-          onCustom={() => {
-            haptic?.();
-            setRangeDraft(current => current + 1);
-            rangeSheet.current?.present();
-          }}
-        />
+        <TourTarget id="crm-period">
+          <PeriodSegment
+            periods={PERIODS}
+            value={period}
+            customActive={period === 'custom'}
+            onChange={item => {
+              if (item === period) return;
+              haptic?.();
+              setCustomRange(null);
+              setPeriod(item);
+            }}
+            onCustom={() => {
+              haptic?.();
+              setRangeDraft(current => current + 1);
+              rangeSheet.current?.present();
+            }}
+          />
+        </TourTarget>
 
         {loading && !dashboard ? (
           <>
@@ -440,6 +489,7 @@ const CrmHomeScreen = () => {
         {visibleInboxes.map(inbox => (
           <InboxCard
             key={inbox.id}
+            tourTarget={inbox === (tourInbox ?? visibleInboxes[0]) ? 'crm-inbox' : null}
             inbox={inbox}
             selected={selected}
             onToggle={stageId => {
@@ -474,14 +524,14 @@ const CrmHomeScreen = () => {
                 ) : undefined
               }
             />
-            <View style={tailwind.style('mx-4')}>
+            <TourTarget id="crm-chart" style={tailwind.style('mx-4')}>
               <StageChart
                 values={cumulativeCounts(counts)}
                 counts={counts}
                 dates={dashboard.newOpportunities.map(day => day.date)}
                 total={counts.reduce((sum, count) => sum + count, 0)}
               />
-            </View>
+            </TourTarget>
           </>
         ) : null}
       </ScrollView>
@@ -544,6 +594,7 @@ const FollowUpCard = ({
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
+  const tourTarget = useTourTarget('crm-scheduled');
   const late = summary?.overdue ?? 0;
   const alert = late > 0 || (summary?.failed ?? 0) > 0;
   const counts =
@@ -553,6 +604,7 @@ const FollowUpCard = ({
 
   return (
     <View
+      {...tourTarget}
       style={[
         tailwind.style('mx-4 mt-4 rounded-[20px]'),
         { backgroundColor: palette.canvas, borderColor: palette.hairline, borderWidth: 1 },
@@ -660,17 +712,20 @@ const FollowUpCard = ({
 
 const InboxCard = ({
   inbox,
+  tourTarget,
   selected,
   onToggle,
   onOpen,
 }: {
   inbox: DashboardInbox;
+  tourTarget: GuidedTourTarget | null;
   selected: string[];
   onToggle: (stageId: number) => void;
   onOpen: (boardId?: number) => void;
 }) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
+  const target = useTourTarget(tourTarget);
   const [officialHint, setOfficialHint] = useState(false);
   const official = isOfficialWhatsappInbox(inbox.provider);
   const officialLabel = i18n.t('CRM.OFFICIAL_WHATSAPP');
@@ -684,6 +739,7 @@ const InboxCard = ({
 
   return (
     <View
+      {...target}
       testID="crm-inbox"
       style={[
         tailwind.style('mx-4 mb-3 rounded-[20px] p-4'),

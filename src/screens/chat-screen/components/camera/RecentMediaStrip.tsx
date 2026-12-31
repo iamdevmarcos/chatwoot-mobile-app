@@ -5,7 +5,9 @@ import { Image } from 'expo-image';
 import { useTailwind } from '@/theme/useTailwind';
 import i18n from '@/i18n';
 
-import type { RecentPhoto } from './cameraAsset';
+import { formatVoiceClock } from '../message-components/voiceWaveformModel';
+import type { RecentMedia } from './cameraAsset';
+import { VideoIcon } from './cameraIcons';
 import type { PhotosAccess } from './useCaptureAccess';
 
 const THUMB_SIZE = 72;
@@ -14,13 +16,24 @@ const THUMB_GAP = 6;
 const EDGE_INSET = 16;
 const LOAD_MORE_THRESHOLD = 1;
 const WHITE = '#FFFFFF';
+const VIDEO_ICON_SIZE = 12;
+const MS_PER_SECOND = 1000;
 
-type RecentPhotosStripProps = {
+function videoClock(seconds: number) {
+  return formatVoiceClock(Math.max(1, Math.round(seconds)) * MS_PER_SECOND);
+}
+
+function thumbLabel({ mediaType, duration }: RecentMedia, position: number) {
+  if (mediaType !== 'video') return i18n.t('CAMERA_CAPTURE.RECENT_PHOTO', { position });
+  return i18n.t('CAMERA_CAPTURE.RECENT_VIDEO', { position, duration: videoClock(duration) });
+}
+
+type RecentMediaStripProps = {
   access: PhotosAccess;
-  photos: RecentPhoto[];
+  media: RecentMedia[];
   preparingId: string | null;
   disabled: boolean;
-  onPick: (photo: RecentPhoto) => void;
+  onPick: (item: RecentMedia) => void;
   onLoadMore: () => void;
   onAllow: () => void;
   onChooseMore: () => void;
@@ -45,16 +58,30 @@ const StripAction = ({
   );
 };
 
-export const RecentPhotosStrip = ({
+const VideoLength = ({ seconds }: { seconds: number }) => {
+  const tailwind = useTailwind();
+  return (
+    <View pointerEvents="none" style={styles.videoLength}>
+      <VideoIcon size={VIDEO_ICON_SIZE} />
+      <Text
+        testID="camera-video-length"
+        style={[tailwind.style('text-[11px] font-inter-semibold-20'), styles.label]}>
+        {videoClock(seconds)}
+      </Text>
+    </View>
+  );
+};
+
+export const RecentMediaStrip = ({
   access,
-  photos,
+  media,
   preparingId,
   disabled,
   onPick,
   onLoadMore,
   onAllow,
   onChooseMore,
-}: RecentPhotosStripProps) => {
+}: RecentMediaStripProps) => {
   if (access === 'checking') return <View style={styles.strip} />;
 
   if (access === 'denied') {
@@ -76,8 +103,8 @@ export const RecentPhotosStrip = ({
       style={styles.strip}
       contentContainerStyle={styles.content}
       showsHorizontalScrollIndicator={false}
-      data={photos}
-      keyExtractor={photo => photo.id}
+      data={media}
+      keyExtractor={item => item.id}
       onEndReached={onLoadMore}
       onEndReachedThreshold={LOAD_MORE_THRESHOLD}
       ListFooterComponent={
@@ -93,7 +120,7 @@ export const RecentPhotosStrip = ({
         <Pressable
           testID={`camera-recent-${item.id}`}
           accessibilityRole="imagebutton"
-          accessibilityLabel={i18n.t('CAMERA_CAPTURE.RECENT_PHOTO', { position: index + 1 })}
+          accessibilityLabel={thumbLabel(item, index + 1)}
           disabled={disabled}
           onPress={() => onPick(item)}
           style={styles.thumb}>
@@ -103,6 +130,7 @@ export const RecentPhotosStrip = ({
             contentFit="cover"
             style={StyleSheet.absoluteFill}
           />
+          {item.mediaType === 'video' ? <VideoLength seconds={item.duration} /> : null}
           {preparingId === item.id ? (
             <View style={[StyleSheet.absoluteFill, styles.preparing]}>
               <ActivityIndicator color={WHITE} />
@@ -124,6 +152,18 @@ const styles = StyleSheet.create({
     borderRadius: THUMB_RADIUS,
     overflow: 'hidden',
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  videoLength: {
+    position: 'absolute',
+    left: 4,
+    bottom: 4,
+    height: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
   preparing: {
     alignItems: 'center',

@@ -10,6 +10,7 @@ import Animated, {
 
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { useTourTarget } from '@/screens/guided-tour/GuidedTourContext';
 import { AlertIcon, CheckIcon } from '@/screens/crm/components/crmIcons';
 import { CRM_TONES } from '@/screens/crm/components/crmUi';
 
@@ -42,6 +43,7 @@ export const MyDayButton = ({
   onPress: () => void;
 }) => {
   const palette = useChatsPalette();
+  const tourTarget = useTourTarget('chats-my-day');
   const StateIcon = failed ? AlertIcon : CheckIcon;
   const emptyLabel = i18n.t(failed ? 'MY_DAY.OPEN_FAILED' : 'MY_DAY.OPEN_EMPTY');
   const [labelWidth, setLabelWidth] = useState(0);
@@ -66,6 +68,7 @@ export const MyDayButton = ({
 
   return (
     <Pressable
+      {...tourTarget}
       testID="my-day-button"
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? i18n.t('MY_DAY.OPEN', { count }) : emptyLabel}

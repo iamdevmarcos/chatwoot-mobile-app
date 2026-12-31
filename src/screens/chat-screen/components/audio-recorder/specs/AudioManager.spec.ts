@@ -1,4 +1,13 @@
-import { AudioStatus, seekTo, startPlayer, stopPlayer, stopPlayerFor } from '../AudioManager';
+import {
+  AudioStatus,
+  pausePlayer,
+  resumePlayer,
+  seekTo,
+  setPlayerSpeed,
+  startPlayer,
+  stopPlayer,
+  stopPlayerFor,
+} from '../AudioManager';
 
 type PlayerDouble = {
   startPlayer: jest.Mock;
@@ -8,6 +17,7 @@ type PlayerDouble = {
   stopPlayer: jest.Mock;
   removePlayBackListener: jest.Mock;
   addPlayBackListener: jest.Mock;
+  setPlaybackSpeed: jest.Mock;
 };
 
 jest.mock('react-native-audio-recorder-player', () => {
@@ -26,6 +36,7 @@ jest.mock('react-native-audio-recorder-player', () => {
     stopPlayer = jest.fn(async () => undefined);
     removePlayBackListener = jest.fn();
     addPlayBackListener = jest.fn();
+    setPlaybackSpeed = jest.fn(async () => undefined);
 
     constructor() {
       created.push(this as unknown as PlayerDouble);
@@ -158,5 +169,50 @@ describe('end of playback', () => {
     await emit({ currentPosition: 1000, duration: 9000, isFinished: true });
 
     expect(statuses[statuses.length - 1]).toBe(AudioStatus.PAUSED);
+  });
+});
+
+describe('playback speed', () => {
+  beforeEach(async () => {
+    await stopPlayer();
+    await setPlayerSpeed(1);
+    players().length = 0;
+  });
+
+  afterEach(() => setPlayerSpeed(1));
+
+  it('keeps the chosen speed for the next clips', async () => {
+    await startPlayer(clip, () => undefined);
+    expect(players()[0].setPlaybackSpeed).not.toHaveBeenCalled();
+    await setPlayerSpeed(2);
+    expect(players()[0].setPlaybackSpeed).toHaveBeenCalledWith(2);
+
+    await startPlayer(otherClip, () => undefined);
+    expect(players()[1].setPlaybackSpeed).toHaveBeenCalledWith(2);
+  });
+
+  it('waits for the clip to resume, since a new speed would start a paused one', async () => {
+    await startPlayer(clip, () => undefined);
+    await pausePlayer();
+    await setPlayerSpeed(3);
+    expect(players()[0].setPlaybackSpeed).not.toHaveBeenCalled();
+    await resumePlayer();
+    expect(players()[0].setPlaybackSpeed).toHaveBeenCalledWith(3);
+  });
+
+  it('plays at normal speed when the device refuses the chosen one', async () => {
+    await startPlayer(clip, () => undefined);
+    players()[0].setPlaybackSpeed.mockRejectedValue(new Error('unsupported'));
+    await expect(setPlayerSpeed(3)).resolves.toBeUndefined();
+  });
+
+  it('does not mistake the end of a fast clip for an interruption', async () => {
+    const statuses: AudioStatus[] = [];
+    await setPlayerSpeed(3);
+    await startPlayer(clip, ({ status }) => statuses.push(status));
+    const emit = players()[0].addPlayBackListener.mock.calls[0][0];
+    await emit({ currentPosition: 7300, duration: 9000, isFinished: false });
+    await emit({ currentPosition: 9000, duration: 9000, isFinished: true });
+    expect(statuses[statuses.length - 1]).toBe(AudioStatus.STOPPED);
   });
 });

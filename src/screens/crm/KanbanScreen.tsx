@@ -1,7 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { StackActions, useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import Clipboard from '@react-native-clipboard/clipboard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -14,6 +14,8 @@ import { useAppSelector } from '@/hooks';
 import i18n from '@/i18n';
 import type { CrmStackParamList } from '@/navigation/stack/CrmStack';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { TourTarget, useTourChapter, useTourTarget } from '@/screens/guided-tour/GuidedTourContext';
+import { isTourInbox, sampleBoard, sampleColumnPage } from '@/screens/guided-tour/tourSample';
 import { subscribeKanbanRealtime } from '@/screens/chat-screen/side-panels/sidePanelEvents';
 import { showToast } from '@/utils/toastUtils';
 import { useHaptic, useTabBarHeight } from '@/utils';
@@ -111,6 +113,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   const account = useAppSelector(selectCurrentUserAccount);
   const user = useAppSelector(selectUser);
   const isAdmin = hasCrmAdminAccess(account?.role, user?.type);
+  const sampling = isTourInbox(inboxId);
   const inbox = useAppSelector(state => selectInboxById(state, inboxId));
   const inboxChoices = useAppSelector(selectAllInboxes)
     .filter(item => item.kanbanEnabled || item.id === inboxId)
@@ -119,6 +122,8 @@ const KanbanScreen = ({ navigation, route }: Props) => {
     inboxChoices.push({ id: inboxId, name: inboxName, provider: inbox?.provider ?? '' });
   }
   inboxChoices.sort((left, right) => left.name.localeCompare(right.name, 'pt-BR'));
+  const listRef = useRef<FlashListRef<CrmOpportunity>>(null);
+  const sortTarget = useTourTarget('kanban-sort');
   const [boards, setBoards] = useState<KanbanBoard[]>([]);
   const [boardId, setBoardId] = useState<number | null>(null);
   const [columnId, setColumnId] = useState<number | null>(stageId ?? null);
@@ -206,18 +211,20 @@ const KanbanScreen = ({ navigation, route }: Props) => {
       const token = ++request.current;
       if (append) setLoadingMore(true);
       try {
-        const result = await fetchColumnPage(
-          {
-            boardId: target.id,
-            columnId: targetColumn.id,
-            page: nextPage,
-            search: appliedSearch,
-            sort,
-            range,
-            filters: advanced,
-          },
-          signal,
-        );
+        const result = sampling
+          ? sampleColumnPage(isAdmin, new Date())
+          : await fetchColumnPage(
+              {
+                boardId: target.id,
+                columnId: targetColumn.id,
+                page: nextPage,
+                search: appliedSearch,
+                sort,
+                range,
+                filters: advanced,
+              },
+              signal,
+            );
         if (signal?.aborted || token !== request.current) return;
         setLeads(current =>
           append ? [...current, ...result.opportunities] : result.opportunities,
@@ -243,7 +250,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
         }
       }
     },
-    [advanced, appliedSearch, range, sort],
+    [advanced, appliedSearch, isAdmin, range, sampling, sort],
   );
 
   useEffect(() => {
@@ -259,7 +266,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
       setListedColumnId(null);
       setCount(0);
       try {
-        const loaded = await fetchInboxBoards(inboxId);
+        const loaded = sampling ? [sampleBoard()] : await fetchInboxBoards(inboxId);
         if (cancelled) return;
         const picked = loaded.find(item => item.id === routeBoardId) ?? activeBoard(loaded);
         setBoards(loaded);
@@ -281,10 +288,11 @@ const KanbanScreen = ({ navigation, route }: Props) => {
     return () => {
       cancelled = true;
     };
-  }, [attempt, inboxId, routeBoardId, stageId]);
+  }, [attempt, inboxId, routeBoardId, sampling, stageId]);
 
   const refreshCounts = useCallback(
     async (target: KanbanBoard, signal?: AbortSignal, includeListed = false) => {
+      if (sampling) return;
       const token = ++countToken.current;
       const listedId = activeColumnId.current;
       const ids = includeListed
@@ -314,7 +322,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
         if (isCanceledRequest(countError) || signal?.aborted) return;
       }
     },
-    [advanced, appliedSearch, range, sort],
+    [advanced, appliedSearch, range, sampling, sort],
   );
 
   const reloadBoards = useCallback(
@@ -372,7 +380,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   }, [advanced, appliedSearch, board, focusTick, nextCountSignal, range, refreshCounts, sort]);
 
   useEffect(() => {
-    if (!board) return undefined;
+    if (!board || sampling) return undefined;
     return subscribeKanbanRealtime(event => {
       const current = realtime.current;
       if (current.columnId == null) return;
@@ -442,7 +450,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
           if (isCanceledRequest(error)) return;
         });
     });
-  }, [board, nextCountSignal, refreshCounts]);
+  }, [board, nextCountSignal, refreshCounts, sampling]);
 
   useEffect(() => {
     const plan = planKanbanSearch(search, appliedSearch);
@@ -598,7 +606,12 @@ const KanbanScreen = ({ navigation, route }: Props) => {
     ? i18n.t('CRM.FILTERS_BUTTON', { count: filterCount })
     : i18n.t('CRM.FILTERS');
 
-  const canSwitch = inboxChoices.length > 1 || boards.length > 1;
+  const canSwitch = sampling || inboxChoices.length > 1 || boards.length > 1;
+
+  useTourChapter('kanban', {
+    ready: !loading && (Boolean(error) || listedColumnId === (column?.id ?? null)),
+    scrollTo: offset => listRef.current?.scrollToOffset({ offset, animated: false }),
+  });
 
   const toggleSearch = () => {
     haptic?.();
@@ -667,6 +680,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
             {i18n.t('CRM.LEADS_COUNT', { count })}
           </Text>
           <Pressable
+            {...sortTarget}
             testID="crm-sort"
             accessibilityRole="button"
             accessibilityLabel={i18n.t('CRM.SORT_TITLE')}
@@ -693,6 +707,7 @@ const KanbanScreen = ({ navigation, route }: Props) => {
   return (
     <View style={[tailwind.style('flex-1'), { backgroundColor: palette.canvas }]}>
       <FlashList
+        ref={listRef}
         key={`${column?.id ?? 'none'}-${listedColumnId ?? 'loading'}`}
         extraData={`${column?.id ?? 0}:${listedColumnId ?? ''}:${leads.length}:${loading}`}
         data={listedColumnId === column?.id ? leads : []}
@@ -731,16 +746,18 @@ const KanbanScreen = ({ navigation, route }: Props) => {
             />
           )
         }
-        renderItem={({ item }) => (
-          <OpportunityCard
-            opportunity={item}
-            now={now}
-            locale={locale}
-            isAdmin={isAdmin}
-            onPress={() => openLead(item)}
-            onActions={() => showActions(item)}
-            onPeek={() => openPeek(item)}
-          />
+        renderItem={({ item, index }) => (
+          <TourTarget id={index === 0 ? 'kanban-card' : null}>
+            <OpportunityCard
+              opportunity={item}
+              now={now}
+              locale={locale}
+              isAdmin={isAdmin}
+              onPress={() => openLead(item)}
+              onActions={() => showActions(item)}
+              onPeek={() => openPeek(item)}
+            />
+          </TourTarget>
         )}
         onEndReached={() => {
           if (!board || !column || loadingMore || page >= totalPages) return;
@@ -750,32 +767,36 @@ const KanbanScreen = ({ navigation, route }: Props) => {
       />
 
       {column && board ? (
-        <ScalePressable
-          testID="crm-create"
-          accessibilityRole="button"
-          accessibilityLabel={i18n.t('CRM.CREATE')}
-          onPress={() => {
-            haptic?.();
-            navigation.navigate('CreateOpportunity', {
-              boardId: board.id,
-              columnId: column.id,
-              inboxId,
-              inboxName,
-            });
-          }}
-          style={[
-            tailwind.style('absolute right-4 px-5 rounded-full flex-row items-center'),
-            { backgroundColor: CRM_TONES.neon, bottom: tabBarHeight + 16, height: FAB_HEIGHT },
-          ]}>
-          <PlusIcon color={CRM_TONES.neonInk} size={18} />
-          <Text
+        <TourTarget
+          id="kanban-create"
+          style={[tailwind.style('absolute right-4'), { bottom: tabBarHeight + 16 }]}>
+          <ScalePressable
+            testID="crm-create"
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t('CRM.CREATE')}
+            onPress={() => {
+              haptic?.();
+              navigation.navigate('CreateOpportunity', {
+                boardId: board.id,
+                columnId: column.id,
+                inboxId,
+                inboxName,
+              });
+            }}
             style={[
-              tailwind.style('text-base font-inter-semibold-20 ml-1.5'),
-              { color: CRM_TONES.neonInk },
+              tailwind.style('px-5 rounded-full flex-row items-center'),
+              { backgroundColor: CRM_TONES.neon, height: FAB_HEIGHT },
             ]}>
-            {i18n.t('CRM.CREATE')}
-          </Text>
-        </ScalePressable>
+            <PlusIcon color={CRM_TONES.neonInk} size={18} />
+            <Text
+              style={[
+                tailwind.style('text-base font-inter-semibold-20 ml-1.5'),
+                { color: CRM_TONES.neonInk },
+              ]}>
+              {i18n.t('CRM.CREATE')}
+            </Text>
+          </ScalePressable>
+        </TourTarget>
       ) : null}
 
       <Sheet ref={actionsSheet} maxHeight={SHEET_MAX_HEIGHT} onDismiss={() => setActionLead(null)}>

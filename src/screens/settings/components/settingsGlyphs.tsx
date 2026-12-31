@@ -58,3 +58,10 @@ export const StarIcon = ({ stroke }: IconProps): React.JSX.Element => (
     />
   </Svg>
 );
+
+export const CompassIcon = ({ stroke }: IconProps): React.JSX.Element => (
+  <Svg width="100%" height="100%" viewBox="0 0 24 24" fill="none">
+    <Path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" {...strokeProps(stroke)} />
+    <Path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" {...strokeProps(stroke)} />
+  </Svg>
+);

@@ -253,6 +253,7 @@ export interface PinConversationResponse {
 
 export interface MarkMessageReadPayload {
   conversationId: number;
+  force?: boolean;
 }
 
 export interface MarkMessagesUnreadAPIResponse {

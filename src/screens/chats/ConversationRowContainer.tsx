@@ -7,6 +7,7 @@ import { selectAllLabels } from '@/store/label/labelSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import type { Conversation } from '@/types';
 
+import { ConversationSwipe } from './ConversationSwipe';
 import { conversationToChatsRow } from './conversationToChatsRow';
 
 type ConversationRowContainerProps = {
@@ -27,5 +28,9 @@ export function ConversationRowContainer({
     [conversation, inbox, userId],
   );
 
-  return <ConversationRow conversation={row} allLabels={allLabels} onLongPress={onLongPress} />;
+  return (
+    <ConversationSwipe conversation={conversation}>
+      <ConversationRow conversation={row} allLabels={allLabels} onLongPress={onLongPress} />
+    </ConversationSwipe>
+  );
 }

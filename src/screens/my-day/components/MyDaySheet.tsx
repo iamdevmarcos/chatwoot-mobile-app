@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,6 +6,7 @@ import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
 import { CheckIcon, CloseIcon } from '@/screens/crm/components/crmIcons';
+import { ConversationPeek } from '@/screens/crm/components/ConversationPeek';
 import { CrmCircleButton } from '@/screens/crm/components/CrmCircleButton';
 import { CRM_TONES, CrmButton } from '@/screens/crm/components/crmUi';
 import { useTailwind } from '@/theme/useTailwind';
@@ -27,6 +28,7 @@ type MyDayListProps = {
   onClose: () => void;
   onRetry: () => void;
   onAction: (item: MyDayItem) => void;
+  onResolve: (item: MyDayItem) => Promise<void>;
   onSnooze: (item: MyDayItem, choice: SnoozeChoice) => void;
 };
 
@@ -121,13 +123,21 @@ const MyDayList = ({
   onClose,
   onRetry,
   onAction,
+  onResolve,
   onSnooze,
 }: MyDayListProps) => {
   const tailwind = useTailwind();
   const palette = useChatsPalette();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const [peeked, setPeeked] = useState<MyDayItem | null>(null);
   const groups = groupByReason(items);
+
+  const openPeeked = () => {
+    if (!peeked) return;
+    setPeeked(null);
+    onAction(peeked);
+  };
   return (
     <View testID="my-day-sheet">
       <MyDayHeader count={items.length} failed={failed} onClose={onClose} />
@@ -158,12 +168,21 @@ const MyDayList = ({
                 item={item}
                 now={now}
                 onAction={() => onAction(item)}
+                onPeek={() => setPeeked(item)}
+                onResolve={() => onResolve(item)}
                 onSnooze={choice => onSnooze(item, choice)}
               />
             ))}
           </View>,
         ])}
       </ScrollView>
+      <ConversationPeek
+        conversationId={peeked?.conversationId ?? null}
+        name={peeked?.name || i18n.t('CRM.NO_NAME')}
+        visible={peeked !== null}
+        onClose={() => setPeeked(null)}
+        onOpen={openPeeked}
+      />
     </View>
   );
 };

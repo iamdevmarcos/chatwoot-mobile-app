@@ -1,12 +1,14 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useSharedValue } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
   selectCurrentPlayingAudioSrc,
+  selectPlaybackSpeed,
   setCurrentPlayingAudioSrc,
+  setPlaybackSpeed,
 } from '@/store/conversation/audioPlayerSlice';
 
 import { IconProps } from '@/types';
@@ -17,9 +19,13 @@ import i18n from '@/i18n';
 import { Spinner } from '@/components-next/spinner';
 import {
   AudioStatus,
+  knownAudioDuration,
+  loadAudioDuration,
+  nextPlaybackSpeed,
   pausePlayer,
   resumePlayer,
   seekTo,
+  setPlayerSpeed,
   startPlayer,
   stopPlayerFor,
   type Callback,
@@ -77,8 +83,10 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   const dispatch = useDispatch();
   const currentPlayingAudioSrc = useAppSelector(selectCurrentPlayingAudioSrc);
 
+  const playbackSpeed = useAppSelector(selectPlaybackSpeed);
+
   const currentPosition = useSharedValue(0);
-  const totalDuration = useSharedValue(0);
+  const totalDuration = useSharedValue(knownAudioDuration(audioSrc));
   const pendingSeek = React.useRef<number | null>(null);
   const holdProgress = React.useRef(false);
   const seekGuard = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -173,6 +181,17 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     };
   }, [audioSrc, contentType, extension, retryCount]);
 
+  useEffect(() => {
+    let active = true;
+    totalDuration.value = knownAudioDuration(convertedAudioSrc);
+    void loadAudioDuration(convertedAudioSrc).then(duration => {
+      if (active && duration > 0) totalDuration.value = duration;
+    });
+    return () => {
+      active = false;
+    };
+  }, [convertedAudioSrc, totalDuration]);
+
   const reportFailure = useCallback((error: unknown) => {
     Sentry.captureException(error);
     setAudioPlaying(false);
@@ -183,6 +202,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     async (from = 0) => {
       setIsSoundLoading(true);
       try {
+        await setPlayerSpeed(playbackSpeed);
         const started = await startPlayer(convertedAudioSrc, audioPlayBackStatus, from);
         if (!started) return;
         setAudioPlaying(true);
@@ -193,8 +213,14 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
         setIsSoundLoading(false);
       }
     },
-    [audioPlayBackStatus, convertedAudioSrc, dispatch, reportFailure],
+    [audioPlayBackStatus, convertedAudioSrc, dispatch, playbackSpeed, reportFailure],
   );
+
+  const changeSpeed = useCallback(() => {
+    const next = nextPlaybackSpeed(playbackSpeed);
+    dispatch(setPlaybackSpeed(next));
+    void setPlayerSpeed(next);
+  }, [dispatch, playbackSpeed]);
 
   const togglePlayback = useCallback(() => {
     if (convertedAudioSrc === currentPlayingAudioSrc) {
@@ -253,9 +279,8 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
   useEffect(() => {
     if (currentPlayingAudioSrc && currentPlayingAudioSrc !== convertedAudioSrc) {
       currentPosition.value = 0;
-      totalDuration.value = 0;
     }
-  }, [currentPlayingAudioSrc, convertedAudioSrc, currentPosition, totalDuration]);
+  }, [currentPlayingAudioSrc, convertedAudioSrc, currentPosition]);
 
   useEffect(() => {
     return () => {
@@ -325,6 +350,24 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
         )}
       </Pressable>
       <VoiceWaveform {...waveformProps} />
+      {currentPlayingAudioSrc === convertedAudioSrc ? (
+        <Pressable
+          testID="audio-speed"
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t('CONVERSATION.ATTACHMENTS.audio.SPEED', {
+            speed: playbackSpeed,
+          })}
+          hitSlop={10}
+          onPress={changeSpeed}
+          style={tailwind.style(
+            'ml-2 h-6 min-w-[40px] px-1.5 rounded-full items-center justify-center',
+            controls.buttonClass,
+          )}>
+          <Text style={[tailwind.style('text-xs font-inter-semibold-20'), { color: iconColor }]}>
+            {`${playbackSpeed}x`}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 });

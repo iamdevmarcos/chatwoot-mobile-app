@@ -28,7 +28,11 @@ import {
   type SortField,
 } from '@/store/conversation/conversationSort';
 
-import { FILTER_SORT_FIELDS, FILTER_STATUS_OPTIONS } from './conversationFilterModel';
+import {
+  FILTER_SORT_DIRECTIONS,
+  FILTER_SORT_FIELDS,
+  FILTER_STATUS_OPTIONS,
+} from './conversationFilterModel';
 
 const SHEET_RADIUS = 28;
 const APPLY_INK = '#0C0C0C';
@@ -357,12 +361,7 @@ export function ConversationFiltersSheet({
                 backgroundColor: palette.field,
                 flexDirection: 'row',
               }}>
-              {(
-                [
-                  { id: 'desc', label: 'Recentes primeiro' },
-                  { id: 'asc', label: 'Antigas primeiro' },
-                ] as const
-              ).map(option => {
+              {FILTER_SORT_DIRECTIONS.map(option => {
                 const selected = selection.direction === option.id;
                 return (
                   <Pressable

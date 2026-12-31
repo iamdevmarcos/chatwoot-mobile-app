@@ -15,6 +15,7 @@ import { useChatsPalette } from '@/screens/chats/chatsPalette';
 type ListMessagePreviewProps = {
   message: Message | null;
   fallback: string;
+  unread?: boolean;
 };
 
 function attachmentIcon(fileType?: string) {
@@ -23,14 +24,19 @@ function attachmentIcon(fileType?: string) {
   return <DocumentAttachmentIcon />;
 }
 
-export function ListMessagePreview({ message, fallback }: ListMessagePreviewProps) {
+export function ListMessagePreview({ message, fallback, unread = false }: ListMessagePreviewProps) {
   const palette = useChatsPalette();
+  const textStyle = [
+    tailwind.style(
+      'flex-1 text-[15px] leading-[20px]',
+      unread ? 'font-inter-medium-24' : 'font-inter-normal-20',
+    ),
+    { color: unread ? palette.ink : palette.preview },
+  ];
 
   if (!message) {
     return (
-      <Text
-        numberOfLines={2}
-        style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
+      <Text numberOfLines={2} style={textStyle}>
         {fallback || i18n.t('CONVERSATION.NO_CONTENT')}
       </Text>
     );
@@ -44,10 +50,7 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
     return (
       <View style={tailwind.style('flex-1 flex-row items-start gap-1')}>
         {lead}
-        <Text
-          numberOfLines={2}
-          ellipsizeMode="tail"
-          style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
+        <Text numberOfLines={2} ellipsizeMode="tail" style={textStyle}>
           {plain}
         </Text>
       </View>
@@ -60,9 +63,7 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
       <View style={tailwind.style('flex-1 flex-row items-start gap-1')}>
         {lead}
         <Icon icon={attachmentIcon(fileType)} />
-        <Text
-          numberOfLines={2}
-          style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
+        <Text numberOfLines={2} style={textStyle}>
           {attachmentContentLabel(fileType)}
         </Text>
       </View>
@@ -72,9 +73,7 @@ export function ListMessagePreview({ message, fallback }: ListMessagePreviewProp
   return (
     <View style={tailwind.style('flex-1 flex-row items-start gap-1')}>
       {lead}
-      <Text
-        numberOfLines={2}
-        style={[tailwind.style('flex-1 text-[15px] leading-[20px]'), { color: palette.preview }]}>
+      <Text numberOfLines={2} style={textStyle}>
         {fallback}
       </Text>
     </View>

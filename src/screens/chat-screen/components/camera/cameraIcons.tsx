@@ -32,3 +32,10 @@ export const GalleryIcon = () => (
     <Path d="M21 15.5L16.5 11L6 21" {...line} />
   </Svg>
 );
+
+export const VideoIcon = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="2" y="5" width="14" height="14" rx="4" fill={WHITE} />
+    <Path d="M18 10.5L22 7.5V16.5L18 13.5V10.5Z" fill={WHITE} {...line} />
+  </Svg>
+);

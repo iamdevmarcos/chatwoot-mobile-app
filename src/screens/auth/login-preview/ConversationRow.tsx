@@ -19,10 +19,14 @@ import { PinIcon } from '@/svg-icons';
 
 import { CHANNELS } from './inboxCatalog';
 import { labelInk } from './labelInk';
+import { CheckIcon } from '@/screens/crm/components/crmIcons';
+import i18n from '@/i18n';
 
 const AVATAR_SIZE = 52;
 const RING_WIDTH = 2;
 const BADGE_SIZE = 20;
+const UNREAD_DOT_SIZE = 12;
+const RESOLVED_ICON_SIZE = 20;
 const COLOR_TIME = '#8E8E93';
 const COLOR_NEON = '#70F250';
 const COLOR_ONLINE = '#2FB344';
@@ -32,6 +36,16 @@ const COLOR_NEW_INK = '#1668B8';
 const META_LINE = 16;
 const TITLE_LINE = 24;
 const ROW_PADDING_VERTICAL = 16;
+
+function rowLabel({ title, unread, resolved }: ChatsListRowData) {
+  return [
+    title,
+    unread ? i18n.t('CONVERSATION.SWIPE.UNREAD') : null,
+    resolved ? i18n.t('CONVERSATION.RESOLVED_INDICATOR') : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 interface ConversationRowProps {
   conversation: ChatsListRowData;
@@ -86,7 +100,7 @@ export function ConversationRow({
 }: ConversationRowProps) {
   const palette = useChatsPalette();
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
-  const hasUnread = conversation.unreadCount > 0;
+  const hasUnread = conversation.unread;
   const channel = CHANNELS.find(item => item.id === conversation.channelId);
   const showMetaRow = Boolean(conversation.inbox?.name || conversation.assigneeName);
   const isOnline = conversation.availabilityStatus === 'online';
@@ -122,7 +136,7 @@ export function ConversationRow({
     <Pressable
       testID="conversation-row"
       accessibilityRole="button"
-      accessibilityLabel={conversation.title}
+      accessibilityLabel={rowLabel(conversation)}
       onPress={openConversation}
       onLongPress={onLongPress}
       delayLongPress={400}
@@ -269,6 +283,7 @@ export function ConversationRow({
               <ListMessagePreview
                 message={conversation.lastMessage}
                 fallback={conversation.preview}
+                unread={hasUnread}
               />
             </View>
             {conversation.labels.length > 0 ? (
@@ -297,7 +312,23 @@ export function ConversationRow({
                 </Text>
               </View>
             ) : null}
-            {hasUnread ? (
+            {conversation.resolved ? (
+              <View testID="conversation-resolved" style={{ marginRight: hasUnread ? 4 : 0 }}>
+                <CheckIcon color={palette.unreadTime} size={RESOLVED_ICON_SIZE} />
+              </View>
+            ) : null}
+            {hasUnread && conversation.unreadCount === 0 ? (
+              <View
+                testID="conversation-unread-dot"
+                style={{
+                  width: UNREAD_DOT_SIZE,
+                  height: UNREAD_DOT_SIZE,
+                  borderRadius: UNREAD_DOT_SIZE / 2,
+                  backgroundColor: palette.chip,
+                }}
+              />
+            ) : null}
+            {conversation.unreadCount > 0 ? (
               <View
                 style={{
                   minWidth: BADGE_SIZE,

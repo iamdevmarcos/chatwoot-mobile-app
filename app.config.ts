@@ -48,7 +48,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         NSPhotoLibraryUsageDescription:
           'This app requires access to the photo library to upload images.',
         NSMicrophoneUsageDescription:
-          'O CriaChat usa o microfone para chamadas e para gravar mensagens de áudio.',
+          'O CriaChat usa o microfone para chamadas e para gravar mensagens de áudio e vídeos.',
         NSAppleMusicUsageDescription:
           'This app does not use Apple Music, but a system API may require this permission.',
         UIBackgroundModes: ['fetch', 'remote-notification', 'audio', 'voip'],
@@ -138,7 +138,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ['expo-camera', { barcodeScannerEnabled: false }],
       [
         'expo-media-library',
-        { granularPermissions: ['photo'], preventAutomaticLimitedAccessAlert: true },
+        { granularPermissions: ['photo', 'video'], preventAutomaticLimitedAccessAlert: true },
       ],
       '@config-plugins/react-native-webrtc',
       '@react-native-community/datetimepicker',
@@ -156,7 +156,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             minSdkVersion: 24,
             compileSdkVersion: 36,
             targetSdkVersion: 36,
-            enableProguardInReleaseBuilds: true,
+            enableMinifyInReleaseBuilds: true,
+            enableShrinkResourcesInReleaseBuilds: true,
+            extraProguardRules: [
+              '-dontwarn com.google.mlkit.vision.barcode.**',
+              '-dontwarn com.google.mlkit.vision.codescanner.**',
+              '-dontwarn com.google.mlkit.vision.common.InputImage',
+            ].join('\n'),
           },
         },
       ],

@@ -7,6 +7,7 @@ import { SideToolbarButton } from '@/components-next/side-toolbar';
 import { useSideToolbar } from '@/context';
 import i18n from '@/i18n';
 import { useChatsPalette } from '@/screens/chats/chatsPalette';
+import { TourTarget, useTourTarget } from '@/screens/guided-tour/GuidedTourContext';
 import { ChevronLeft } from '@/svg-icons';
 import { useSideTabBarLayout } from '@/utils';
 
@@ -153,6 +154,7 @@ export const KanbanTop = ({
   const palette = useChatsPalette();
   const sideTabBar = useSideTabBarLayout();
   const inputRef = useRef<TextInput>(null);
+  const switchTarget = useTourTarget(canSwitch ? 'kanban-switch' : null);
   const backItem = useMemo(
     () => (
       <SideToolbarButton
@@ -187,6 +189,7 @@ export const KanbanTop = ({
           />
         )}
         <Pressable
+          {...switchTarget}
           testID={canSwitch ? 'crm-kanban-switch' : undefined}
           accessibilityRole={canSwitch ? 'button' : 'header'}
           accessibilityLabel={canSwitch ? `${title}, ${i18n.t('CRM.SWITCH_KANBAN')}` : title}
@@ -206,26 +209,28 @@ export const KanbanTop = ({
           </Text>
           {canSwitch ? <ChevronDownIcon color={palette.ink} size={TITLE_ICON} /> : null}
         </Pressable>
-        <CircleButton
-          testID="crm-search-toggle"
-          label={searchOpen ? i18n.t('CRM.SEARCH_CLOSE') : i18n.t('CRM.SEARCH_OPEN')}
-          expanded={searchOpen}
-          onPress={onToggleSearch}
-          icon={
-            searchOpen ? (
-              <CloseIcon color={palette.ink} size={HEADER_ICON} />
-            ) : (
-              <SearchIcon color={palette.ink} size={HEADER_ICON} />
-            )
-          }
-        />
-        <CircleButton
-          testID="crm-filters"
-          label={filterLabel}
-          marked={filtersActive}
-          onPress={onFilters}
-          icon={<SlidersIcon color={palette.ink} size={HEADER_ICON} />}
-        />
+        <TourTarget id="kanban-tools" style={tailwind.style('flex-row items-center gap-2')}>
+          <CircleButton
+            testID="crm-search-toggle"
+            label={searchOpen ? i18n.t('CRM.SEARCH_CLOSE') : i18n.t('CRM.SEARCH_OPEN')}
+            expanded={searchOpen}
+            onPress={onToggleSearch}
+            icon={
+              searchOpen ? (
+                <CloseIcon color={palette.ink} size={HEADER_ICON} />
+              ) : (
+                <SearchIcon color={palette.ink} size={HEADER_ICON} />
+              )
+            }
+          />
+          <CircleButton
+            testID="crm-filters"
+            label={filterLabel}
+            marked={filtersActive}
+            onPress={onFilters}
+            icon={<SlidersIcon color={palette.ink} size={HEADER_ICON} />}
+          />
+        </TourTarget>
       </View>
 
       {searchOpen ? (
@@ -275,103 +280,110 @@ export const KanbanTop = ({
 
       {showStages ? (
         <Animated.View layout={stageShift} style={tailwind.style('mt-2')}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            style={{ marginBottom: -1, zIndex: 1 }}
-            contentContainerStyle={{
-              paddingHorizontal: 16,
-              gap: STAGE_GAP,
-            }}>
-            {stages.map(stage => {
-              const active = stage.id === activeStageId;
-              return (
+          <TourTarget id="kanban-stages">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={{ marginBottom: -1, zIndex: 1 }}
+              contentContainerStyle={{
+                paddingHorizontal: 16,
+                gap: STAGE_GAP,
+              }}>
+              {stages.map(stage => {
+                const active = stage.id === activeStageId;
+                return (
+                  <Pressable
+                    key={stage.id}
+                    testID="crm-stage-tab"
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => onSelectStage(stage.id)}
+                    onLongPress={onStageMenu ? () => onStageMenu(stage.id) : undefined}
+                    style={[
+                      tailwind.style('flex-row items-center'),
+                      { height: STAGE_HEIGHT, gap: 7 },
+                    ]}>
+                    {stage.gia ? (
+                      <SparkIcon color={CRM_TONES.violet} size={12} />
+                    ) : (
+                      <View
+                        style={{
+                          width: DOT_SIZE,
+                          height: DOT_SIZE,
+                          borderRadius: DOT_SIZE / 2,
+                          backgroundColor: stage.color,
+                        }}
+                      />
+                    )}
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        tailwind.style(
+                          active
+                            ? 'text-md font-inter-semibold-20'
+                            : 'text-md font-inter-medium-24',
+                        ),
+                        { color: active ? palette.ink : palette.muted },
+                      ]}>
+                      {stage.name}
+                    </Text>
+                    <Text
+                      style={[
+                        tailwind.style('text-cxs font-inter-medium-24'),
+                        { color: palette.muted },
+                      ]}>
+                      {stage.count}
+                    </Text>
+                    {active && onStageMenu ? (
+                      <Pressable
+                        testID="crm-column-menu"
+                        accessibilityRole="button"
+                        accessibilityLabel={i18n.t('CRM.COLUMN_OPTIONS', { stage: stage.name })}
+                        hitSlop={6}
+                        onPress={() => onStageMenu(stage.id)}
+                        style={tailwind.style('h-11 items-center justify-center pl-1')}>
+                        <MoreIcon color={palette.subtle} size={16} />
+                      </Pressable>
+                    ) : null}
+                    {active ? (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: UNDERLINE,
+                          backgroundColor: palette.ink,
+                        }}
+                      />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+              {onAddStage ? (
                 <Pressable
-                  key={stage.id}
-                  testID="crm-stage-tab"
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => onSelectStage(stage.id)}
-                  onLongPress={onStageMenu ? () => onStageMenu(stage.id) : undefined}
+                  testID="crm-add-column"
+                  accessibilityRole="button"
+                  accessibilityLabel={i18n.t('CRM.COLUMN_ADD')}
+                  onPress={onAddStage}
                   style={[
                     tailwind.style('flex-row items-center'),
-                    { height: STAGE_HEIGHT, gap: 7 },
+                    { height: STAGE_HEIGHT, gap: 6 },
                   ]}>
-                  {stage.gia ? (
-                    <SparkIcon color={CRM_TONES.violet} size={12} />
-                  ) : (
-                    <View
-                      style={{
-                        width: DOT_SIZE,
-                        height: DOT_SIZE,
-                        borderRadius: DOT_SIZE / 2,
-                        backgroundColor: stage.color,
-                      }}
-                    />
-                  )}
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      tailwind.style(
-                        active ? 'text-md font-inter-semibold-20' : 'text-md font-inter-medium-24',
-                      ),
-                      { color: active ? palette.ink : palette.muted },
-                    ]}>
-                    {stage.name}
-                  </Text>
+                  <PlusIcon color={palette.muted} size={14} />
                   <Text
                     style={[
-                      tailwind.style('text-cxs font-inter-medium-24'),
+                      tailwind.style('text-md font-inter-medium-24'),
                       { color: palette.muted },
                     ]}>
-                    {stage.count}
+                    {i18n.t('CRM.COLUMN_ADD')}
                   </Text>
-                  {active && onStageMenu ? (
-                    <Pressable
-                      testID="crm-column-menu"
-                      accessibilityRole="button"
-                      accessibilityLabel={i18n.t('CRM.COLUMN_OPTIONS', { stage: stage.name })}
-                      hitSlop={6}
-                      onPress={() => onStageMenu(stage.id)}
-                      style={tailwind.style('h-11 items-center justify-center pl-1')}>
-                      <MoreIcon color={palette.subtle} size={16} />
-                    </Pressable>
-                  ) : null}
-                  {active ? (
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: UNDERLINE,
-                        backgroundColor: palette.ink,
-                      }}
-                    />
-                  ) : null}
                 </Pressable>
-              );
-            })}
-            {onAddStage ? (
-              <Pressable
-                testID="crm-add-column"
-                accessibilityRole="button"
-                accessibilityLabel={i18n.t('CRM.COLUMN_ADD')}
-                onPress={onAddStage}
-                style={[tailwind.style('flex-row items-center'), { height: STAGE_HEIGHT, gap: 6 }]}>
-                <PlusIcon color={palette.muted} size={14} />
-                <Text
-                  style={[
-                    tailwind.style('text-md font-inter-medium-24'),
-                    { color: palette.muted },
-                  ]}>
-                  {i18n.t('CRM.COLUMN_ADD')}
-                </Text>
-              </Pressable>
-            ) : null}
-          </ScrollView>
+              ) : null}
+            </ScrollView>
+          </TourTarget>
           <View style={{ height: 1, backgroundColor: palette.hairline }} />
         </Animated.View>
       ) : null}

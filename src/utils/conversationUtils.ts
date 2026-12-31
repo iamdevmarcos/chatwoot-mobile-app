@@ -1,10 +1,10 @@
-import type { Conversation } from '@/types';
-import type { Message } from '@/types';
-import { groupBy } from 'lodash';
+import type { Conversation, Message } from '@/types';
+import fromUnixTime from 'date-fns/fromUnixTime';
+import { MESSAGE_TYPES } from '@/constants';
 
 import type { FilterState } from '@/store/conversation/conversationFilterSlice';
 import { PendingMessage } from '@/store/conversation/conversationTypes';
-import { formatDate } from '@/utils/dateTimeUtils';
+import { formatDate, type MessageCalendar } from '@/utils/dateTimeUtils';
 
 const filterByStatus = (chatStatus: string, filterStatus: string) =>
   filterStatus === 'all' ? true : chatStatus === filterStatus;
@@ -22,44 +22,28 @@ export const shouldApplyFilters = (conversation: Conversation, filters: FilterSt
   return shouldFilter;
 };
 
-const getLastNonActivityMessage = (
-  messageInStore: Message | null,
-  messageFromAPI: Message | null,
-): Message | null => {
-  if (messageInStore && messageFromAPI) {
-    return messageInStore.createdAt >= messageFromAPI.createdAt ? messageInStore : messageFromAPI;
-  }
-  return messageInStore || messageFromAPI;
-};
-
-export const filterDuplicateSourceMessages = (messages: Message[] = []): Message[] => {
-  const messagesWithoutDuplicates: Message[] = [];
-  messages.forEach(m1 => {
-    if (m1.sourceId) {
-      const index = messagesWithoutDuplicates.findIndex(m2 => m1.sourceId === m2.sourceId);
-      if (index < 0) {
-        messagesWithoutDuplicates.push(m1);
-      }
-    } else {
-      messagesWithoutDuplicates.push(m1);
-    }
+export function filterDuplicateSourceMessages(messages: Message[] = []): Message[] {
+  const seen = new Set<string>();
+  return messages.filter(({ sourceId }) => {
+    if (!sourceId) return true;
+    if (seen.has(sourceId)) return false;
+    seen.add(sourceId);
+    return true;
   });
-  return messagesWithoutDuplicates;
-};
+}
 
 export const getLastMessage = (conversation: Conversation): Message | null => {
   // transformConversation normalises this, so the fallback only covers
   // conversations built outside that path.
   const messages = conversation.messages ?? [];
-  const lastMessageIncludingActivity = messages[messages.length - 1];
-  const nonActivityMessages = messages.filter(message => message.messageType !== 2);
-  const lastNonActivityMessageInStore = nonActivityMessages[nonActivityMessages.length - 1];
-  const lastNonActivityMessageFromAPI = conversation.lastNonActivityMessage;
-
-  if (!lastNonActivityMessageInStore && !lastNonActivityMessageFromAPI) {
-    return lastMessageIncludingActivity ?? null;
+  const fromApi = conversation.lastNonActivityMessage;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.messageType !== MESSAGE_TYPES.ACTIVITY) {
+      return !fromApi || message.createdAt >= fromApi.createdAt ? message : fromApi;
+    }
   }
-  return getLastNonActivityMessage(lastNonActivityMessageInStore, lastNonActivityMessageFromAPI);
+  return fromApi ?? messages[messages.length - 1] ?? null;
 };
 
 export const getReadMessages = (messages: Message[], agentLastSeenAt: number): Message[] => {
@@ -83,33 +67,30 @@ export type SectionGroupMessages = {
   date: string;
 };
 
-export const getGroupedMessages = (messages: Message[]): SectionGroupMessages[] => {
-  const conversationGroupedByDate = groupBy(Object.values(messages), (message: Message) =>
-    formatDate(message.createdAt),
-  );
-  return Object.keys(conversationGroupedByDate).map(date => {
-    const groupedMessages = conversationGroupedByDate[date].map(
-      (message: Message, index: number) => {
-        let shouldRenderAvatar = false;
-        if (index === conversationGroupedByDate[date].length - 1) {
-          shouldRenderAvatar = true;
-        } else {
-          const nextMessage = conversationGroupedByDate[date][index + 1];
-          const currentSender = message.sender ? message.sender.name : '';
-          const nextSender = nextMessage.sender ? nextMessage.sender.name : '';
-          shouldRenderAvatar =
-            currentSender !== nextSender || message.messageType !== nextMessage.messageType;
-        }
-        return { ...message, shouldRenderAvatar };
-      },
-    );
+export function getGroupedMessages(
+  messages: Message[],
+  calendar?: MessageCalendar,
+): SectionGroupMessages[] {
+  const sections = new Map<string, SectionGroupMessages>();
+  for (const message of messages) {
+    const day = fromUnixTime(message.createdAt).toDateString();
+    let section = sections.get(day);
+    if (!section) {
+      section = { date: formatDate(message.createdAt, undefined, calendar), data: [] };
+      sections.set(day, section);
+    }
 
-    return {
-      data: groupedMessages,
-      date,
-    };
-  });
-};
+    const previous = section.data[section.data.length - 1];
+    if (previous) {
+      const previousSender = previous.sender ? previous.sender.name : '';
+      const sender = message.sender ? message.sender.name : '';
+      previous.shouldRenderAvatar =
+        previousSender !== sender || previous.messageType !== message.messageType;
+    }
+    section.data.push({ ...message, shouldRenderAvatar: true });
+  }
+  return Array.from(sections.values());
+}
 
 export const extractConversationIdFromUrl = ({ url }: { url: string }) => {
   try {
@@ -121,3 +102,9 @@ export const extractConversationIdFromUrl = ({ url }: { url: string }) => {
     return null;
   }
 };
+
+export const isConversationUnread = ({
+  unreadCount,
+  agentLastSeenAt,
+}: Pick<Conversation, 'unreadCount' | 'agentLastSeenAt'>): boolean =>
+  unreadCount > 0 || agentLastSeenAt === 0;

@@ -3,10 +3,12 @@ import { RootState } from '@/store';
 
 interface AudioPlayerState {
   currentPlayingAudioSrc: string;
+  playbackSpeed: number;
 }
 
 const initialState: AudioPlayerState = {
   currentPlayingAudioSrc: '',
+  playbackSpeed: 1,
 };
 
 const audioPlayerSlice = createSlice({
@@ -16,6 +18,9 @@ const audioPlayerSlice = createSlice({
     setCurrentPlayingAudioSrc: (state, action: PayloadAction<string>) => {
       state.currentPlayingAudioSrc = action.payload;
     },
+    setPlaybackSpeed: (state, action: PayloadAction<number>) => {
+      state.playbackSpeed = action.payload;
+    },
   },
 });
 
@@ -24,7 +29,9 @@ export const selectCurrentPlayingAudioSrc = (state: RootState) => {
   return state.audioPlayer?.currentPlayingAudioSrc;
 };
 
+export const selectPlaybackSpeed = (state: RootState) => state.audioPlayer.playbackSpeed;
+
 // Actions
-export const { setCurrentPlayingAudioSrc } = audioPlayerSlice.actions;
+export const { setCurrentPlayingAudioSrc, setPlaybackSpeed } = audioPlayerSlice.actions;
 
 export default audioPlayerSlice.reducer;

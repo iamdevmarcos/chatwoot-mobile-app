@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as MediaLibrary from 'expo-media-library/legacy';
 
-import type { RecentPhoto } from './cameraAsset';
+import type { RecentMedia } from './cameraAsset';
 import type { PhotosAccess } from './useCaptureAccess';
 
 const PAGE_SIZE = 40;
 
-export function useRecentPhotos(access: PhotosAccess) {
+export function useRecentMedia(access: PhotosAccess) {
   const readable = access === 'all' || access === 'limited';
-  const [photos, setPhotos] = useState<RecentPhoto[]>([]);
+  const [media, setMedia] = useState<RecentMedia[]>([]);
   const cursor = useRef<string | undefined>(undefined);
   const latestRequest = useRef(0);
   const loading = useRef(false);
@@ -21,14 +21,14 @@ export function useRecentPhotos(access: PhotosAccess) {
       const page = await MediaLibrary.getAssetsAsync({
         first: PAGE_SIZE,
         after,
-        mediaType: MediaLibrary.MediaType.photo,
+        mediaType: [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video],
         sortBy: MediaLibrary.SortBy.creationTime,
       });
       if (request !== latestRequest.current) return;
       cursor.current = page.hasNextPage ? page.endCursor : undefined;
-      setPhotos(current => (after ? [...current, ...page.assets] : page.assets));
+      setMedia(current => (after ? [...current, ...page.assets] : page.assets));
     } catch {
-      if (request === latestRequest.current && !after) setPhotos([]);
+      if (request === latestRequest.current && !after) setMedia([]);
     } finally {
       if (request === latestRequest.current) loading.current = false;
     }
@@ -36,7 +36,7 @@ export function useRecentPhotos(access: PhotosAccess) {
 
   useEffect(() => {
     if (!readable) {
-      setPhotos([]);
+      setMedia([]);
       return undefined;
     }
     void load();
@@ -52,9 +52,9 @@ export function useRecentPhotos(access: PhotosAccess) {
   }, [load]);
 
   const chooseMore = useCallback(async () => {
-    await MediaLibrary.presentPermissionsPickerAsync(['photo']);
+    await MediaLibrary.presentPermissionsPickerAsync(['photo', 'video']);
     await load();
   }, [load]);
 
-  return { photos, loadMore, chooseMore };
+  return { media, loadMore, chooseMore };
 }

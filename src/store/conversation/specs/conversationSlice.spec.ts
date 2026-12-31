@@ -73,6 +73,28 @@ describe('conversation reducer', () => {
     expect(state.entities[conversation.id]?.priority).toBe('high');
   });
 
+  it('finishes a status change of a conversation that is not loaded', () => {
+    const payload = { status: 'resolved' as const, snoozed_until: null };
+    let state = conversationReducer(
+      undefined,
+      conversationActions.toggleConversationStatus.pending('request-id', {
+        conversationId: 99,
+        payload,
+      }),
+    );
+    expect(state.isChangingConversationStatus).toBe(true);
+
+    state = conversationReducer(
+      state,
+      conversationActions.toggleConversationStatus.fulfilled(
+        { conversationId: 99, currentStatus: 'resolved', snoozedUntil: null },
+        'request-id',
+        { conversationId: 99, payload },
+      ),
+    );
+    expect(state.isChangingConversationStatus).toBe(false);
+  });
+
   it('keeps the status guard after same-second server confirmation', () => {
     const initialConversation = {
       ...conversation,

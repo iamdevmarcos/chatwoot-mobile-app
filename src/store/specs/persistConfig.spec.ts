@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
-import { withoutSessionSlices } from '../persistConfig';
+import { getRootStoredState, releaseRootSnapshot, withoutSessionSlices } from '../persistConfig';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -35,6 +35,7 @@ const session = {
     baseUrl: 'chat.example.com',
     installationUrl: 'https://chat.example.com/',
     webSocketUrl: 'wss://chat.example.com/cable',
+    uiFlags: { isSettingUrl: false, isUpdating: false, isLocaleSet: false },
   },
 };
 
@@ -50,6 +51,31 @@ const loadStore = async () => {
   });
   return loaded;
 };
+
+describe('root snapshot', () => {
+  afterEach(releaseRootSnapshot);
+
+  it('shares one decoded snapshot during startup and releases it after rehydration', async () => {
+    const saved = { labels: { ids: [1] } };
+    await AsyncStorage.setItem('persist:Root', serialize(saved));
+    const [first, second] = await Promise.all([getRootStoredState(), getRootStoredState()]);
+    expect(first).toEqual(saved);
+    expect(second).toBe(first);
+
+    await AsyncStorage.removeItem('persist:Root');
+    expect(await getRootStoredState()).toBe(first);
+    releaseRootSnapshot();
+    expect(await getRootStoredState()).toBeUndefined();
+  });
+
+  it('releases failed reads so a later load can recover', async () => {
+    await AsyncStorage.setItem('persist:Root', '{');
+    await expect(getRootStoredState()).rejects.toThrow(SyntaxError);
+    releaseRootSnapshot();
+    await AsyncStorage.setItem('persist:Root', serialize(session));
+    expect(await getRootStoredState()).toEqual(session);
+  });
+});
 
 describe('store persistence', () => {
   beforeEach(async () => {

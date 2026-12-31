@@ -6,7 +6,7 @@ import {
 describe('conversationContextMenuItems', () => {
   it('shows mark unread when there is no unread count', () => {
     const items = conversationContextMenuItems({
-      unreadCount: 0,
+      unread: false,
       status: 'open',
       isAdmin: false,
     });
@@ -15,7 +15,7 @@ describe('conversationContextMenuItems', () => {
 
   it('shows mark read when the conversation has unread messages', () => {
     const items = conversationContextMenuItems({
-      unreadCount: 2,
+      unread: true,
       status: 'open',
       isAdmin: false,
     });
@@ -24,7 +24,7 @@ describe('conversationContextMenuItems', () => {
 
   it('shows unpin when the conversation is pinned', () => {
     const items = conversationContextMenuItems({
-      unreadCount: 0,
+      unread: false,
       pinned: true,
       status: 'open',
       isAdmin: false,
@@ -34,7 +34,7 @@ describe('conversationContextMenuItems', () => {
 
   it('hides resolved when the conversation is already resolved', () => {
     const items = conversationContextMenuItems({
-      unreadCount: 0,
+      unread: false,
       status: 'resolved',
       isAdmin: false,
     });
@@ -44,12 +44,12 @@ describe('conversationContextMenuItems', () => {
 
   it('shows snooze only for open conversations', () => {
     expect(
-      conversationContextMenuItems({ unreadCount: 0, status: 'open', isAdmin: false }).some(
+      conversationContextMenuItems({ unread: false, status: 'open', isAdmin: false }).some(
         item => item.key === 'snooze',
       ),
     ).toBe(true);
     expect(
-      conversationContextMenuItems({ unreadCount: 0, status: 'pending', isAdmin: false }).some(
+      conversationContextMenuItems({ unread: false, status: 'pending', isAdmin: false }).some(
         item => item.key === 'snooze',
       ),
     ).toBe(false);
@@ -57,12 +57,12 @@ describe('conversationContextMenuItems', () => {
 
   it('includes delete for administrators only', () => {
     const agentItems = conversationContextMenuItems({
-      unreadCount: 0,
+      unread: false,
       status: 'open',
       isAdmin: false,
     });
     const adminItems = conversationContextMenuItems({
-      unreadCount: 0,
+      unread: false,
       status: 'open',
       isAdmin: true,
     });

@@ -15,6 +15,8 @@ export type ChatsListRowData = {
   preview: string;
   timeLabel: string;
   unreadCount: number;
+  unread: boolean;
+  resolved: boolean;
   isNew: boolean;
   initials: string;
   avatarColor: string;

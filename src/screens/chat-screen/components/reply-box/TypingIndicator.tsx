@@ -11,7 +11,10 @@ type TypingIndicatorProps = {
 export const TypingIndicator = ({ typingText }: TypingIndicatorProps) => {
   const tailwind = useTailwind();
   return (
-    <View style={tailwind.style('absolute w-full items-center -top-14')}>
+    <View
+      testID="typing-indicator"
+      pointerEvents="none"
+      style={tailwind.style('w-full items-center')}>
       <View
         style={tailwind.style(
           'flex-row items-center py-1 px-4 shadow-md rounded-full bg-white my-1 mx-auto',

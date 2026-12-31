@@ -1,4 +1,8 @@
-import { getLastMessage } from '@/utils/conversationUtils';
+import {
+  filterDuplicateSourceMessages,
+  getLastMessage,
+  isConversationUnread,
+} from '@/utils/conversationUtils';
 import { ContentType, Conversation, MessageStatus } from '@/types';
 
 export const conversation: Conversation = {
@@ -115,7 +119,31 @@ const lastMessage = {
   shouldRenderAvatar: false,
 };
 
+describe('filterDuplicateSourceMessages', () => {
+  it('keeps the first source ID and every message without a source', () => {
+    const first = { ...lastMessage, sourceId: 'source' };
+    const repeat = { ...first, id: first.id + 1 };
+    const empty = { ...repeat, sourceId: '' };
+    expect(filterDuplicateSourceMessages([first, lastMessage, repeat, empty, lastMessage])).toEqual(
+      [first, lastMessage, empty, lastMessage],
+    );
+  });
+
+  it('accepts a missing list', () => {
+    expect(filterDuplicateSourceMessages()).toEqual([]);
+  });
+});
+
 describe('getLastMessage', () => {
+  it('skips trailing activity and compares the last stored reply with the API preview', () => {
+    const activity = { ...lastMessage, messageType: 2, createdAt: lastMessage.createdAt + 5 };
+    const newer = { ...lastMessage, createdAt: lastMessage.createdAt + 1 };
+    const thread = { ...conversation, messages: [lastMessage, activity] };
+    expect(getLastMessage(thread)).toBe(lastMessage);
+    expect(getLastMessage({ ...thread, lastNonActivityMessage: newer })).toBe(newer);
+    expect(getLastMessage({ ...thread, messages: [activity] })).toBe(activity);
+  });
+
   it("should return last activity message if both api and store doesn't have other messages", () => {
     expect(getLastMessage(conversation)).toEqual(lastMessage);
   });
@@ -160,5 +188,16 @@ describe('getLastMessage', () => {
       lastNonActivityMessage: null,
     } as unknown as Conversation;
     expect(getLastMessage(testConversation)).toBeNull();
+  });
+});
+
+describe('isConversationUnread', () => {
+  it('is unread with new messages, or when marked unread without any received message', () => {
+    expect(isConversationUnread({ unreadCount: 2, agentLastSeenAt: 100 })).toBe(true);
+    expect(isConversationUnread({ unreadCount: 0, agentLastSeenAt: 0 })).toBe(true);
+  });
+
+  it('is read once an agent has seen it', () => {
+    expect(isConversationUnread({ unreadCount: 0, agentLastSeenAt: 100 })).toBe(false);
   });
 });

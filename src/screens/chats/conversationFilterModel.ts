@@ -1,4 +1,8 @@
-import type { SortField } from '@/store/conversation/conversationSort';
+import {
+  type SortDirection,
+  type SortField,
+  sortSelectionFromApi,
+} from '@/store/conversation/conversationSort';
 
 import { type ConversationScope, queryFromScope } from './conversationListFilters';
 
@@ -17,7 +21,13 @@ export const FILTER_SORT_FIELDS: { id: SortField; label: string }[] = [
   { id: 'waiting', label: 'Resposta pendente' },
 ];
 
+export const FILTER_SORT_DIRECTIONS: { id: SortDirection; label: string; arrow: string }[] = [
+  { id: 'desc', label: 'Recentes primeiro', arrow: '↓' },
+  { id: 'asc', label: 'Antigas primeiro', arrow: '↑' },
+];
+
 const SORT_FILTER_COUNT = 1;
+const UNATTENDED_LABEL = 'Não atendidas';
 
 export function activeFilterCount({
   status,
@@ -27,6 +37,28 @@ export function activeFilterCount({
   unattended: boolean;
 }): number {
   return SORT_FILTER_COUNT + Number(status !== 'all') + Number(unattended);
+}
+
+export function filterSummary({
+  status,
+  sortBy,
+  unattended,
+}: {
+  status: string;
+  sortBy: string;
+  unattended: boolean;
+}): { text: string; spoken: string } {
+  const sort = sortSelectionFromApi(sortBy);
+  const direction = FILTER_SORT_DIRECTIONS.find(option => option.id === sort.direction);
+  const segments = [
+    FILTER_STATUS_OPTIONS.find(option => option.id === status)?.label,
+    unattended ? UNATTENDED_LABEL : null,
+    FILTER_SORT_FIELDS.find(option => option.id === sort.field)?.label,
+  ].filter(Boolean);
+  return {
+    text: `${segments.join(' · ')} ${direction?.arrow}`,
+    spoken: [...segments, direction?.label].join(', '),
+  };
 }
 
 export function buildConversationListQuery(input: {
